@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.5",
+  "Category": "Games",
+  "Description": "DEU BICHO! - GATEON Games",
+  "Modules": [
+    {
+      "Name": "DeuBicho",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
