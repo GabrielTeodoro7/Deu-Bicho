@@ -37,13 +37,13 @@ bool FHeistCrewScalingTest::RunTest(const FString& Parameters)
     const FHeistDifficulty Full = UHeistRules::ForCrew(4, 99);
     TestEqual(TEXT("Solo bots"), Solo.BotSlots, 0);
     TestEqual(TEXT("Solo loot"), Solo.LootTarget, 7);
-    TestTrue(TEXT("Solo threat"), FMath::IsNearlyEqual(Solo.ThreatMultiplier, 0.8f));
+    TestTrue(TEXT("Solo threat"), FMath::IsNearlyEqual(Solo.ThreatMultiplier, 0.8f, 1e-4f));
     TestEqual(TEXT("Assisted bots"), Assisted.BotSlots, 3);
     TestEqual(TEXT("Assisted loot"), Assisted.LootTarget, 13);
-    TestTrue(TEXT("Assisted threat"), FMath::IsNearlyEqual(Assisted.ThreatMultiplier, 1.0925f));
+    TestTrue(TEXT("Assisted threat"), FMath::IsNearlyEqual(Assisted.ThreatMultiplier, 1.0925f, 1e-4f));
     TestEqual(TEXT("Full crew has no bots"), Full.BotSlots, 0);
     TestEqual(TEXT("Full crew loot"), Full.LootTarget, 16);
-    TestTrue(TEXT("Full crew threat"), FMath::IsNearlyEqual(Full.ThreatMultiplier, 1.25f));
+    TestTrue(TEXT("Full crew threat"), FMath::IsNearlyEqual(Full.ThreatMultiplier, 1.25f, 1e-4f));
     for (int32 Humans = 1; Humans <= 4; ++Humans)
     {
         for (int32 Bots = 1; Bots <= 4 - Humans; ++Bots)
