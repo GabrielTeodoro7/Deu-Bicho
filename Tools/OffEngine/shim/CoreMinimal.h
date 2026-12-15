@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 using int32 = int32_t;
+using uint8 = uint8_t;
 #define UE_SMALL_NUMBER (1.e-8f)
 #define DEUBICHO_API
 #define UPROPERTY(...)
