@@ -14,3 +14,5 @@ g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R
   "$R/Tools/OffEngine/StealthScenarioHarness.cpp" -o "$O/c" && "$O/c"
 g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
   "$R/Source/DeuBicho/Private/HeistRules.cpp" "$R/Tools/OffEngine/LootBagHarness.cpp" -o "$O/l" && "$O/l"
+g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
+  "$R/Tools/OffEngine/NoiseEventsHarness.cpp" -o "$O/n" && "$O/n"
