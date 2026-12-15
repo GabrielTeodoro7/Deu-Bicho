@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Compila o HeistRules.cpp real com shims (sem Unreal) e roda as checagens. Uso: Tools/OffEngine/run.sh
+# Compile each harness separately against the real rules, without Unreal.
 set -euo pipefail
-R="$(cd "$(dirname "$0")/../.." && pwd)"; O="$(mktemp -d)"
-g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
-  "$R/Source/DeuBicho/Private/HeistRules.cpp" "$R/Tools/OffEngine/HeistRulesHarness.cpp" -o "$O/h" && "$O/h"
-g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
-  "$R/Tools/OffEngine/StealthNoiseHarness.cpp" -o "$O/s" && "$O/s"
-g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
-  "$R/Tools/OffEngine/FiscalAlertHarness.cpp" -o "$O/f" && "$O/f"
-g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
-  "$R/Tools/OffEngine/StealthVisionHarness.cpp" -o "$O/v" && "$O/v"
-g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
-  "$R/Tools/OffEngine/StealthScenarioHarness.cpp" -o "$O/c" && "$O/c"
-g++ -std=c++17 -Wall -Wextra -ffp-contract=off -I"$R/Tools/OffEngine/shim" -I"$R/Source/DeuBicho/Public" \
-  "$R/Source/DeuBicho/Private/HeistRules.cpp" "$R/Tools/OffEngine/LootBagHarness.cpp" -o "$O/l" && "$O/l"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+out="$(mktemp -d)"
+trap 'rm -rf "$out"' EXIT
+flags=(-std=c++17 -Wall -Wextra -Werror -ffp-contract=off)
+if [[ ${SANITIZE:-0} == 1 ]]; then
+  flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -g -no-pie)
+fi
+for test in "$root"/Tools/OffEngine/*Harness.cpp "$root/Prototypes/ExtractionHold/test.cpp"; do
+  echo "Running ${test#"$root"/}"
+  "${CXX:-g++}" "${flags[@]}" -I"$root/Tools/OffEngine/shim" -I"$root/Source/DeuBicho/Public" \
+    "$root/Source/DeuBicho/Private/HeistRules.cpp" "$test" -o "$out/check"
+  "$out/check"
+done
