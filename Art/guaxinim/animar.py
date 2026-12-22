@@ -10,9 +10,9 @@ def pose(f):
     mand = chave(f, [(0, -37), (49, -37), (51, -20), (52, -26), (55, 2), (58, 12), (90, 14)])+t[0]*(.5+2.2*aber)
     # cabeca: caida -> estala para cima em 1 quadro -> tomba devagar alem do possivel -> gira
     rx = chave(f, [(0, 50), (13, 52), (14, -8), (15, 3), (30, 0), (72, 0), (90, -6)]); ry = chave(f, [(0, -10), (13, -10), (14, -6), (30, -10), (36, 30), (37, 24), (46, 78), (47, 92), (56, 96), (66, 100), (73, 165), (90, 178)]); rz = chave(f, [(0, 12), (13, 14), (14, 0), (90, 0)])
-    k = .8+2.*estr; P = dict(mandibula=(girocab(rx=mand), (0, 0, 0)), cabeca=(girocab(rx+t[1]*k, ry+t[2]*k*1.3, rz+t[3]*k), (0, 0, 0)))
+    k = (.8+2.*estr)*(.15 if 16 <= f < 31 else 1); P = dict(mandibula=(girocab(rx=mand), (0, 0, 0)), cabeca=(girocab(rx+t[1]*k, ry+t[2]*k*1.3, rz+t[3]*k), (0, 0, 0)))
     g = chave(f, [(0, .085), (57, .085), (60, .06), (62, .062), (65, .03), (66, .034), (70, 0), (90, -.004)]); P['dedosgarganta'] = (RH@rot('x', t[4]*3*(f > 58))@RH.T, tuple(RH@A(t[5]*.001, g, -.012*(g > .03)))) 
-    alonga = chave(f, [(0, 0), (30, 0), (47, .05), (60, .09), (73, .12), (90, .16)]); P['pescoco1'] = (rot('x', chave(f, [(0, 24), (13, 24), (14, -4), (30, 0), (90, -8)])), (0, 0, 0)); P['pescoco2'] = (rot('z', t[6]*k), (0, -alonga*.7, alonga*.25)); P['cabeca'] = (P['cabeca'][0], (0, -alonga*.5, alonga*.1))
+    alonga = chave(f, [(0, 0), (30, 0), (47, .06), (60, .13), (71, .2), (80, .26), (90, .34)]); P['pescoco1'] = (rot('x', chave(f, [(0, 24), (13, 24), (14, -4), (30, 0), (90, -8)])), (0, 0, 0)); P['pescoco2'] = (rot('z', t[6]*k), (0, -alonga*.7, alonga*.25)); P['cabeca'] = (P['cabeca'][0], (0, -alonga*.5, alonga*.1))
     resp = np.sin(f*.55)*1.3; P['coluna'] = (rot('x', chave(f, [(0, 12), (13, 12), (15, 0), (60, 4), (73, 16), (90, 20)])+resp)@rot('y', t[7]*.7), (0, 0, 0)); P['peito'] = (rot('x', resp+t[8]*.8*estr), (0, 0, 0))
     sobe = chave(f, [(0, 1), (16, 1), (30, 1), (50, .8), (58, .25), (62, .1), (72, 0), (90, -.1)])                         # 1 = braco D caido, 0 = estendido para voce
     P['bracoD'] = (rot('x', 58*sobe)@rot('z', -14*sobe), (0, 0, 0)); P['antebracoD'] = (rot('x', 42*sobe+t[9]*1.5*k*.6), (0, 0, 0)); P['maoD'] = (rot('x', -18*sobe+t[10]*2*k)@rot('y', t[11]*2*k), (0, 0, 0))
@@ -20,7 +20,7 @@ def pose(f):
     for j in range(5):
         for i, n in enumerate('ED'):
             o = np.sin(f*1.1+j*1.4+i)*9*estr+(t[14+j+5*i]*13 if (f+j*3) % 7 < 2 and vivo else 0); ex = 'x' if i else 'z'; P['dedo%d%s1' % (j, n)] = (rot(ex, o), (0, 0, 0)); P['dedo%d%s2' % (j, n)] = (rot(ex, o*1.4), (0, 0, 0))
-    y = 1.45 if f < 70 else chave(f, [(70, 1.0), (71, .55), (72, .3), (80, .22), (81, 0), (84, -.42), (88, -.86), (90, -.9)]); x = 0 if f < 72 else chave(f, [(72, .02), (90, .03)]); return P, (x+t[30]*.002*k, y, 0)
+    y = 1.45 if f < 70 else chave(f, [(70, 1.0), (71, .55), (72, .3), (80, .22), (81, 0), (84, -.32), (88, -.62), (90, -.68)]); x = 0 if f < 72 else chave(f, [(72, .02), (90, .03)]); return P, (x+t[30]*.002*k, y, 0)
 def luz(f):                                        # lampada falhando; f 68-71 escuro total: ele muda de lugar
     p = {5: .15, 6: .7, 11: .08, 12: .05, 13: .02, 14: 1., 15: .5, 16: 1, 33: .3, 34: 1, 44: .2, 45: .9, 46: .15, 53: .25, 61: .3, 66: .5, 67: .1, 68: 0, 69: 0, 70: 0, 71: 0, 72: .05, 73: 1.2, 76: .4, 82: .3, 88: .2, 89: 0}.get(f, 1.); return p*(1+.06*TR_[f][31])
 def baixo(f): return .35 if f < 14 else luz(f)
@@ -32,7 +32,7 @@ def cena_f(c, B, W, fixo, f):
         if 'Garganta' in n and f < 57: continue
         v, nn = posar(V, Nn, w, M); d.add(n, v, F, C*ol if n == 'Globo' else C, m, nn)
     d.h = [cabelo(c.h[0], M, B)]; a, b = luz(f), baixo(f); hy = raiz[1]
-    L = [(.25, max(-1.95, hy-1.75), .55, .06, 2.5*b, 2.0*b, 1.5*b), (.55, .75+hy, 1.75, .08, 5*a, .28*a, .18*a), (-.6, .6+hy, 1.7, .08, 3.6*a, .22*a, .15*a), (-.6, -.7+hy, 2.3, .12, .35*a, .6*a, 1.0*a), (0, 5.0, 1.0, .3, 5*a+.3, .45*a, .3*a)]
+    L = [(.25, max(-1.95, hy-1.75), .55, .06, 1.35*b, 1.1*b, .9*b), (.55, .75+hy, 1.75, .08, 5*a, .28*a, .18*a), (-.6, .6+hy, 1.7, .08, 3.6*a, .22*a, .15*a), (-.6, -.7+hy, 2.3, .12, .35*a, .6*a, 1.0*a), (0, 5.0, 1.0, .3, 3*a+.15, .27*a, .18*a)]
     e = np.array([.05, -2.2+f*.0016, chave(f, [(0, .92), (72, .95), (88, 1.38)])])+TR_[f][32:35]*.0035*(1 if f < 57 else 3); at = np.array([0, 0, 1.2 if f < 72 else chave(f, [(72, 1.36), (80, 1.38), (88, 1.52)])])+TR_[f][35:38]*.004*(1 if f < 72 else 4)
     return d, L, e, at
 if __name__ == '__main__':

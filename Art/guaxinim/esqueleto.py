@@ -21,6 +21,10 @@ def pesos(c, B):
                 w = d**-5.
                 if ('E' in n or 'D' in n) and ('bra' in n or 'mao' in n or 'dedo' in n or 'coxa' in n or 'canela' in n or 'pe' == n[:2] and n[:3] in ('peE', 'peD')): w = w*(lado > (.02 if 'bra' in n else -.02 if n == 'antebracoD' else -.5 if n.startswith('dedo') or n.startswith('mao') else 0))
                 W_[:, ix[n]] = w
+            if nome == 'Corpo':                       # ossos do braco so mandam na carne do proprio braco (a mao passa rente ao quadril)
+                for n, b_, fr in (('E', BR_E, 0), ('D', BR_D, 1)):
+                    k = sm(.05, .008, braco(V, b_, fr))[:, None]; cb = [ix[m] for m in nm if m in ('braco'+n, 'antebraco'+n, 'mao'+n) or (m.startswith('dedo') and m[-2:-1] == n)]; W_[:, cb] *= k
+                    ab = [ix[m] for m in nm if m[:4] in ('coxa', 'cane', 'quad') or m[:2] == 'pe' and len(m) == 3]; W_[:, ab] *= 1-k*(np.abs(V[:, :1]) > .26)
             if nome in ('Cracha', 'Fivela'): W_[:] = W_.mean(0)
             t = np.sort(W_, 1)[:, -4][:, None]; W_[W_ < t] = 0; W.append(W_/W_.sum(1, keepdims=True))
         elif nome == 'Cabeca':

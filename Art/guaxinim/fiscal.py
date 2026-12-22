@@ -77,7 +77,7 @@ def cracha(c, o, R, L=.15):
     tu = (u*1.28+.5); tv = (.5-(v+.04)*1.28*.64*T.shape[1]/T.shape[0]); ok = (tu > 0)&(tu < 1)&(tv > 0)&(tv < 1); t = np.where(ok, T[np.clip((tv*T.shape[0]).astype(int), 0, T.shape[0]-1), np.clip((tu*T.shape[1]).astype(int), 0, T.shape[1]-1)], 0).ravel()
     k = mix(srgb('c9b99a'), srgb('8a765a'), sm(-.5, 1.5, noise(P, 40))); k = mix(k, srgb('120d0b'), t*.95); i = np.arange((m-1)*n).reshape(m-1, n)[:, :-1].ravel(); F = np.concatenate([np.stack([i, i+1, i+n+1], 1), np.stack([i, i+n+1, i+n], 1)])
     c.add('Cracha', P@R.T+A(*o), F, k, 'papel', np.broadcast_to(A(0, -1, 0)@R.T, P.shape))
-OLHO = .42
+OLHO = .2
 def fiscal(rng):
     c = Cena(); V, F = sculpt(corpof, (-.62, -.98, -.01), (.52, .24, 1.84), .0036); col = pele(c, 'Corpo', V, F, normals(V, F)); cV, cF = V, F
     V, F = sculpt(cabeca, H-A(.16, .2, .28), H+A(.16, .2, .2), .0014); pele(c, 'Cabeca', V, F, normals(V, F), 1.25); n, V, F, N, k, m = c.p[-1]; q = loc(V); boca = ell(q, (0, -.04, -.11), (.054, .085, .075)); k = mix(k, srgb('3a0508'), sm(.12, -.1, boca)*.95)
@@ -114,8 +114,8 @@ def fiscal(rng):
     for k in range(4): x = -.03+.0185*k+.002*(k == 3); l = (.0, .009, .006, -.006)[k]; V, F = sculpt(lambda p: smax(ell(loc(p), (x*1.1, -.1262, -.163-l), (.0044, .0022, .0072)), 0*p[..., 0]-1, .001), mundo((x*1.1, -.1262, -.163-l))-.011, mundo((x*1.1, -.1262, -.163-l))+.011, .0008); un_.append((V, F))
     c.add('UnhasGarganta', *join(un_), srgb('4d3a2c'), 'molhado')
     for s in (-1, 1):
-        o = mundo((s*.0345, -.074, .021)); R_ = .0212; V, F = sculpt(lambda p: sph(p, o, R_), o-.024, o+.024, .0009); d = un(V-o); oi = un(A(.04-s*.05, -1, -.16)); a = np.degrees(np.arccos(np.clip(d@oi, -1, 1)))
-        k = mix(A(.95, .80, .58), A(.5, .16, .07), sm(28, 75, a)); k = mix(k, A(.34, .02, .01), np.exp(-(noise(V, 130)/.13)**2)*sm(22, 50, a)*.8); k = mix(k, A(.25, .13, .05), sm(12.5, 10.5, a)); k = mix(k, 0*V+.0003, sm(9.6, 8.4, a)); c.add('Globo', V, F, k*OLHO, 'luz')
+        o = mundo((s*.0345, -.066, .019)); R_ = .0172; V, F = sculpt(lambda p: sph(p, o, R_), o-.024, o+.024, .0009); d = un(V-o); oi = un(A(.04-s*.05, -1, -.10) if s > 0 else A(-.34, -1, .22)); a = np.degrees(np.arccos(np.clip(d@oi, -1, 1)))
+        k = mix(A(.004, .0015, .001)+0*V, A(9, 7.6, 5.2), sm(8.5, 5.5, a)); k = k+A(.10, .012, .004)*np.exp(-((a-17)/7)**2)[:, None]; c.add('Globo', V, F, k*OLHO, 'luz')
     g = [];                                         # garras
     for b, fr in ((BR_E, 0), (BR_D, 1)):
         for j in maoj(b, fr)[4]: g.append(tube([j[2]*.3+j[3]*.7, j[3], (j[3]+j[4])/2+A(0, -.004, 0), j[4]], [.006, .0082, .0055, .0005], 10))
