@@ -47,8 +47,9 @@ struct FFloor {
         ".E....##.##....L.",
         "...L....M.......H"
     };
+    int ClosedDoor = -1;
     char Tile(int p) const { return p >= 0 && p < Count ? Rows[p / Width][p % Width] : '#'; }
-    bool Open(int p) const { return Tile(p) != '#'; }
+    bool Open(int p) const { return Tile(p) != '#' && p != ClosedDoor; }
 
     FRoute Route(int goal) const {
         FRoute r;
@@ -104,7 +105,13 @@ struct FFloor {
         const float dx = float(p % Width - guard % Width) * CellCm;
         const float dy = float(p / Width - guard / Width) * CellCm;
         const float surface = Tile(p) == 'M' ? 1.5f : 1.f;
-        return StealthNoise::IsHeard(surface * StealthNoise::Loudness(move, heavy), dx * dx + dy * dy);
+        // Shelves damp sound. Opening the service door restores a clear path.
+        float gain = 1.f;
+        if (!Clear(guard,p)) {
+            FFloor open;
+            gain = open.Clear(guard,p) ? .35f : .2f;
+        }
+        return StealthNoise::IsHeard(gain * surface * StealthNoise::Loudness(move, heavy), dx * dx + dy * dy);
     }
 };
 }

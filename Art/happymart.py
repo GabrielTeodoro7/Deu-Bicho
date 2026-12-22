@@ -448,11 +448,12 @@ def pack(k):
         b.ops.object.select_all(action='DESELECT')
         ob.select_set(True);roots[k].select_set(True)
         b.context.view_layer.objects.active=roots[k]
-        b.ops.export_scene.gltf(filepath=str(out/(k+'.glb')),use_selection=True,export_format='GLB',export_animations=bool(spec))
+        b.ops.export_scene.gltf(filepath=str(out/(k+'.glb')),use_selection=True,export_format='GLB',export_animations=bool(spec),export_animation_mode='ACTIVE_ACTIONS')
         b.ops.export_scene.fbx(filepath=str(out/(k+'.fbx')),use_selection=True,add_leaf_bones=False,bake_anim=bool(spec),bake_anim_use_all_actions=False,bake_anim_use_nla_strips=False,axis_forward='-Z',axis_up='Y')
 sc.frame_end=73;sc.render.fps=24
 for k in list(roots):
     old=roots[k];pack(k);b.data.objects.remove(old,do_unlink=True)
+if 'assets-only' in args:sys.exit(0)
 def place(k,p,yaw=0,copy=False):
     o=roots[k]
     if copy:
@@ -471,7 +472,7 @@ place('Gerador',(-1.385,3.52,0))
 place('Confinamento',(1.493,4.473,0))
 place('BalcaoRetorno',(-1.17,5.39,0))
 place('Camera',(1.392,5.86,2.54),-.32)
-place('Porta',(0,6,0));place('Letreiro',(-1.64,5.86,3.138))
+place('Porta',(0,6,0));place('Letreiro',(-1.32,5.86,3.138)).scale=(.78,.78,.78)
 place('Palete',(-1.565,2.055,0))
 for s in [-1,1]:
     for i in range(4):place('Gondola',(s*2.115,-1.1+2*i,0),-s*pi/2,i>0 or s>0)
