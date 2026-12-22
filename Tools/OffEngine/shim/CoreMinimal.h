@@ -7,6 +7,7 @@
 using int32 = int32_t;
 using uint8 = uint8_t;
 using int64 = int64_t;
+using uint32 = uint32_t;
 #define UE_SMALL_NUMBER (1.e-8f)
 #define DEUBICHO_API
 #define UPROPERTY(...)
