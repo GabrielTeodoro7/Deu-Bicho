@@ -256,13 +256,16 @@ struct FHeistSession {
     const bool clear=eligibleAtStart && Ready(mask) && mask==before;
     if (!Hold.update(dt,clear,Round.bExitOpen,danger,mask) || !Ready(Occupants())) return;
     int escaped=0;
+    bool carried=false;
+    for (int i=0; i<Humans; ++i) carried|=Crew[i].state==S::Carried && (mask&(1u<<i));
     for (int i=0; i<Humans; ++i) {
       Interrupt(i);
       if (mask&(1u<<i)) { Crew[i].state=S::Extracted; ++escaped; }
       else Drop(i);
     }
-    Outcome=Emergency ? EEscape::Emergency : escaped==Humans ? EEscape::Perfect : EEscape::Partial;
+    Outcome=Emergency ? EEscape::Emergency : escaped==Humans && !carried ? EEscape::Perfect : EEscape::Partial;
     Score=(300+std::min(TotalDelivered(),100)*10)*escaped/Humans;
+    if (carried) Score=Score*3/4; // Saved, yet reviving first pays more.
     if (Emergency) Score/=2;
     Round.Result=EHeistResult::Won;
   }
@@ -307,7 +310,12 @@ private:
   }
   unsigned Occupants() const {
     unsigned mask=0;
-    for (int i=0; i<Humans; ++i) if (Free(i) && Crew[i].inside) mask|=1u<<i;
+    for (int i=0; i<Humans; ++i) {
+      if (!Active(i) || !Crew[i].inside) continue;
+      const int friendly=Passenger(i);
+      if (friendly>=0) mask|=(1u<<i)|(1u<<friendly); // Whoever is carried leaves with the carrier.
+      else if (Free(i)) mask|=1u<<i;
+    }
     return mask;
   }
   bool Ready(unsigned mask) const {

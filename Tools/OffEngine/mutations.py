@@ -13,7 +13,9 @@ for file,old,new,case in [
     ('HeistSession','if (t.helper>=0 || !Rescuable(t))','if (!Rescuable(t))','HeistSession'),
     ('HeistSession','if (!mask || !Evidence ||','if (!mask ||','HeistSession'),
     ('HeistSession','t.prison=prison;', 't.prison=0;', 'HeistSession'),
-    ('HeistSession','if (Emergency) Score/=2;', 'if (Emergency) Score*=1;', 'HeistSession')]:
+    ('HeistSession','if (Emergency) Score/=2;', 'if (Emergency) Score*=1;', 'HeistSession'),
+    ('HeistSession','(1u<<i)|(1u<<friendly)', '(1u<<i)', 'HeistSession'),
+    ('HeistSession','escaped==Humans && !carried', 'escaped==Humans', 'HeistSession')]:
     with TemporaryDirectory() as tmp:
         root=Path(tmp)
         shutil.copytree(src/'Public',root/'include')

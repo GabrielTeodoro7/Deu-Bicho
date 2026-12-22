@@ -97,6 +97,20 @@ int main() {
   advance(s,50);advance(s,1,true);CHECK(s.Progress()==0);
   s.Connect(1,false);advance(s,359);CHECK(s.Running());advance(s,2);
   CHECK(s.Outcome==E::Partial && s.Score==full/2);
+  // Carrying a friend to the exit saves them, but is worth less than reviving them first.
+  s=ready();s.OnDowned(1);CHECK(s.Carry(0,1));advance(s,59);CHECK(s.Running());advance(s,1);
+  CHECK(s.Outcome==E::Partial && s.Crew[0].state==S::Extracted && s.Crew[1].state==S::Extracted);
+  CHECK(s.Crew[1].carrier<0 && s.Score<full && s.Score>full/2);
+  const int saved=s.Score;
+  s=ready();s.OnDowned(1);s.SetEmergency(true);advance(s,60);
+  CHECK(s.Outcome==E::Emergency && s.Crew[1].state!=S::Extracted);
+  const int abandoned=s.Score;
+  s=ready();s.SetEmergency(true);s.OnDowned(1);CHECK(s.Carry(0,1));advance(s,60);
+  CHECK(s.Outcome==E::Emergency && s.Crew[1].state==S::Extracted);
+  CHECK(s.Score>abandoned && s.Score<saved);
+  s=ready();s.OnDowned(1);s.Carry(0,1);advance(s,40);s.Interrupt(0);advance(s,1);CHECK(s.Running() && s.Progress()==0);
+  s=ready();s.Rules.bleed=2;s.OnDowned(1);s.Carry(0,1);advance(s,41);
+  CHECK(s.Crew[1].state==S::Dead && s.Running());advance(s,60);CHECK(s.Outcome==E::Partial && s.Score==full/2);
   s=ready();s.ExpireMission();CHECK(s.Outcome==E::Incomplete && !s.Score);
   s.Start(2,2);Fill(s,64,2);CHECK(!s.Loot.Add(65,1,false));
   ExtractionHold h(.1);
