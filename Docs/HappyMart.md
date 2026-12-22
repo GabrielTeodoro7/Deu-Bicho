@@ -49,3 +49,10 @@ blender -b Saved/Art/HappyMart.blend --python-exit-code 1 -P Art/layout.py -- Sa
 ```
 
 Quatro variações de roupa e equipamento compartilham as proporções do protagonista. Os nomes dos acessórios não definem habilidades. O Fiscal é o primeiro inimigo. A planta extrai os obstáculos da grade C++ e usa uma distribuição ilustrativa para objetos variáveis. Rig rígido e animação de escuta iniciais. Faltam colisões de produção, UVs de textura, LODs, locomoção, captura e gestos de socorro.
+
+## Evidências desta integração
+
+- A rota solo fixa em 256 sementes produziu 76 extrações perfeitas. Ela ignora várias oportunidades de recuperação e não estima a taxa de vitória de pessoas.
+- CoopHarness confere posse, estado, vínculos, energia e pontuação em 64 sessões com quatro membros, e disputa do disjuntor no mesmo passo. Os comandos são serializados, sem sockets.
+- A verificação de mutações deve detectar as sete alterações em cópias temporárias dos cabeçalhos.
+- Ambiente local com LeakSanitizer incompatível com ptrace. ASan e UBSan rodaram com ASAN_OPTIONS=detect_leaks=0. O CI Linux conserva a configuração padrão.

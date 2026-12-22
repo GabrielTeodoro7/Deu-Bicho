@@ -2,7 +2,7 @@ name: HappyMart portable
 on:
   pull_request:
   push:
-    branches: [main, gt/happymart-resgate-3d-22]
+    branches: [main]
 permissions:
   contents: read
 jobs:
