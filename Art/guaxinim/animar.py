@@ -21,6 +21,18 @@ def pose(f):
         for i, n in enumerate('ED'):
             o = np.sin(f*1.1+j*1.4+i)*9*estr+(t[14+j+5*i]*13 if (f+j*3) % 7 < 2 and vivo else 0); ex = 'x' if i else 'z'; P['dedo%d%s1' % (j, n)] = (rot(ex, o), (0, 0, 0)); P['dedo%d%s2' % (j, n)] = (rot(ex, o*1.4), (0, 0, 0))
     y = 1.45 if f < 70 else chave(f, [(70, 1.0), (71, .55), (72, .3), (80, .22), (81, 0), (84, -.32), (88, -.62), (90, -.68)]); x = 0 if f < 72 else chave(f, [(72, .02), (90, .03)]); return P, (x+t[30]*.002*k, y, 0)
+def passo(f, n, corre):                            # ciclo no lugar, n quadros; o corpo manca, a cabeca atrasa e estala
+    a = 2*np.pi*f/n; k = 1.55 if corre else 1.; s = np.sin(a); t2 = np.sin(2*a); X_ = lambda g: (rot('x', g), (0, 0, 0)); P = {}
+    for lado, q in (('E', a), ('D', a+np.pi*.93)):  # nao e meio ciclo exato: manca
+        P['coxa'+lado] = X_(-6*k-24*k*np.sin(q)); P['canela'+lado] = X_(10+34*k*np.clip(np.cos(q), 0, 1)**1.3); P['pe'+lado] = X_(-6-14*np.cos(q))
+    P['coluna'] = (rot('x', (30 if corre else 12)+3*t2)@rot('y', 5*s), (0, 0, 0)); P['peito'] = (rot('z', 9*s), (0, 0, 0)); P['quadril'] = (rot('z', -7*s)@rot('y', 4*s), (0, 0, 0))
+    est = 16*np.exp(-((f/n-.62)*26)**2); al = .2 if corre else .06; P['pescoco1'] = X_(-20 if corre else 2); P['pescoco2'] = (np.eye(3), (0, -al*.7, al*.25)); P['cabeca'] = (girocab(rx=(-8 if corre else 14)+4*t2, ry=(14 if corre else 34)+7*np.sin(a-.9)+est, rz=est), (0, -al*.5, al*.1))
+    P['mandibula'] = (girocab(rx=(4 if corre else -30)+3*t2), (0, 0, 0)); P['dedosgarganta'] = (np.eye(3), tuple(RH@A(0, .085, -.012)))
+    if corre: P['bracoD'] = X_(8+9*s); P['antebracoD'] = X_(6*np.cos(a)); P['bracoE'] = X_(-52-9*s); P['antebracoE'] = X_(-50+7*s)
+    else: P['bracoD'] = (rot('x', 56+15*s)@rot('z', -14), (0, 0, 0)); P['antebracoD'] = X_(38+6*s); P['maoD'] = X_(-18); P['bracoE'] = X_(-15*s); P['antebracoE'] = X_(-8-6*s)
+    for j in range(5):
+        for i, m in enumerate('ED'): o = (13 if corre else 7)*np.sin(a*(2 if corre else 1)+j*1.3+i); P['dedo%d%s1' % (j, m)] = (rot('x' if i else 'z', o), (0, 0, 0))
+    return P, (.02*s, 0, -.035*k+.028*k*t2)
 def luz(f):                                        # lampada falhando; f 68-71 escuro total: ele muda de lugar
     p = {5: .15, 6: .7, 11: .08, 12: .05, 13: .02, 14: 1., 15: .5, 16: 1, 33: .3, 34: 1, 44: .2, 45: .9, 46: .15, 53: .25, 61: .3, 66: .5, 67: .1, 68: 0, 69: 0, 70: 0, 71: 0, 72: .05, 73: 1.2, 76: .4, 82: .3, 88: .2, 89: 0}.get(f, 1.); return p*(1+.06*TR_[f][31])
 def baixo(f): return .35 if f < 14 else luz(f)

@@ -20,6 +20,7 @@ public:
   int Guard() const { return guard; }
   EFiscalState Alert() const { return alert.State; }
   int Cage() const { return cage; }
+  bool Hidden(int m) const { return game.Valid(m) && hidden[m]; }
   bool DoorClosed() const { return floor.ClosedDoor==Door; }
   bool Connect(int m,bool on) { return game.Connect(m,on); }
 

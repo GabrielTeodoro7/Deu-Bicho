@@ -134,7 +134,8 @@ def piso(w, h):
 def pecas():
     d = {'Rack%d' % k: rack(20+k, False) for k in range(3)}; d.update({'RackDuplo%d' % k: rack(40+k, True) for k in range(2)})
     d.update(Geladeira=geladeira(), Acougue=balcao(True), Padaria=balcao(False), Caixa=caixa(), Esconderijo=esconderijo(), Palete=palete(), Gerador=gerador(), Seguranca=seguranca(), Achados=achados(), Jaula=jaula(), Doca=doca(), Portas=portas(), Carrinho=carrinho(), Cestos=cestos(), LampadaOn=lampada(True), LampadaOff=lampada(False), Camera=camera(), Pilar=pilar(), Cavalete=cavalete(), Grade=grade(), Poca=mancha(1, 0), Rastro=mancha(2, 3.2), Piso=piso(36, 28), Letreiro=parede_sinal(0, 8, 2), PlacaAcougue=parede_sinal(1, 4, 1), PlacaPadaria=parede_sinal(2, 4, 1), PlacaSorria=parede_sinal(12, 2.4, .6))
-    d.update({'Aereo%d' % k: aereo(7+k) for k in range(5)}); return d
+    d.update({'Aereo%d' % k: aereo(7+k) for k in range(5)}); d.update({'Item%02d' % i: Peca().prod(i, 0, 0, 0) for i in range(len(P_))})
+    d.update(Kit=Peca().cx(0, 0, 0, .34, .14, .24, 'branco').cx(0, -.073, .05, .05, .006, .14, 'verm').cx(0, -.073, .095, .14, .006, .05, 'verm').cx(0, 0, .25, .12, .03, .02, 'escuro'), Fusivel=Peca().rolo((0, 0, .02), (0, 0, .09), .05, 'inox', n=14).rolo((0, 0, .09), (0, 0, .27), .042, quente, 'luz', n=14).rolo((0, 0, .27), (0, 0, .34), .05, 'inox', n=14)); return d
 def glb(d, saida):
     b = bytearray(); bv = []; ac = []; X = np.float32([(1, 0, 0), (0, 0, 1), (0, -1, 0)])
     def bruto(x, **k):

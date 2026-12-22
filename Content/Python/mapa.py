@@ -3,10 +3,12 @@ import unreal, os, re, random
 E = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); ML = unreal.MaterialEditingLibrary; P = unreal.MaterialProperty
 L = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); V = unreal.Vector
 RAIZ = unreal.SystemLibrary.get_project_directory(); MAPA = '/Game/Mapas/HappyMart'; R = lambda y=0, p=0, r=0: unreal.Rotator(roll=r, pitch=p, yaw=y); g = random.Random(7)
-def importar(nome):
-    d = '/Game/Modelos/' + nome
-    if not E.does_directory_exist(d) or not E.list_assets(d):
-        t = unreal.AssetImportTask(); t.filename = os.path.join(RAIZ, 'Modelos', nome + '.glb'); t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = True; T.import_asset_tasks([t])
+def importar(nome, ext='glb'):
+    """reimporta quando o arquivo em Modelos/ e mais novo que os assets"""
+    d = '/Game/Modelos/' + nome; f = os.path.join(RAIZ, 'Modelos', nome + '.' + ext); disco = os.path.join(RAIZ, 'Content', 'Modelos', nome)
+    datas = [os.path.getmtime(os.path.join(p, x)) for p, _, l in os.walk(disco) for x in l if x.endswith('.uasset')]
+    if not datas or max(datas) < os.path.getmtime(f):
+        t = unreal.AssetImportTask(); t.filename = f; t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = True; T.import_asset_tasks([t])
     return [E.load_asset(a) for a in E.list_assets(d, True)]
 def material(nome, base, rugo, brilho=0, molhado=False):
     """base: textura, cor (r,g,b) ou None para cor de vertice"""
@@ -64,8 +66,7 @@ def montar():
                 else: por('RackDuplo%d' % g.randrange(2), x, y, yaw=0 if lado else 90)
             elif c == 'M': por('Grade', x, y)
             elif c == 'H': por('Jaula' if (i, j) in jaula else 'Esconderijo', x, y, yaw=0)
-            elif c == 'L': por(g.choice(['Cestos', 'Palete']), x+g.uniform(-25, 25), y+g.uniform(-25, 25), yaw=g.uniform(0, 360), k=.8)
-    por('Gerador', 0, -285); por('Portas', 0, 0); por('Seguranca', -800, 545); por('Achados', 800, 570); por('Doca', -1793, 800, yaw=-90)
+    por('Gerador', 0, -285); por('Seguranca', -800, 545); por('Achados', 800, 570); por('Doca', -1793, 800, yaw=-90)
     for y in range(-800, 601, 200): por('Geladeira', -1755, y, yaw=-90)
     for x in (500, 700, 900, 1100, 1300): por('Geladeira', x, -1155)
     for y in range(200, 1001, 200): por('Geladeira', 1755, y, yaw=90)
@@ -79,26 +80,27 @@ def montar():
     for x, y, yaw in ((0, -180, 0), (-1780, 640, -60), (1780, 1100, 120)): por('Camera', x, y, 430, yaw)
     # luz
     def ponto(x, y, z, cor, i, r=900, som=True):
-        a = A.spawn_actor_from_class(unreal.PointLight, V(x, y, z)); c = a.point_light_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_light_color(unreal.LinearColor(*cor)); c.set_intensity(i); c.set_attenuation_radius(r); c.set_editor_property('source_radius', 12.); c.set_cast_shadows(som); a.set_folder_path('Luzes')
+        a = A.spawn_actor_from_class(unreal.PointLight, V(x, y, z)); c = a.point_light_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_light_color(unreal.LinearColor(*cor)); c.set_intensity(i); c.set_attenuation_radius(r); c.set_editor_property('source_radius', 12.); c.set_cast_shadows(som); a.set_folder_path('Luzes'); return a
     acesas = {(-600, 700), (0, 1000), (1000, -100), (-1300, -200), (600, 1300)}
     for x in (-1300, -600, 0, 600, 1000, 1400):
         for y in (-800, -500, -200, -100, 300, 700, 1000, 1300):
-            if (x, y) in acesas: por('LampadaOn', x, y, 380); ponto(x, y, 365, (.6, .85, 1), 2600, 1000)
+            if (x, y) in acesas: por('LampadaOn', x, y, 380).set_editor_property('tags', ['Rede']); ponto(x, y, 365, (.6, .85, 1), 2600, 1000).set_editor_property('tags', ['Rede'])
             elif y in (-800, -200, 300, 700, 1300): por('LampadaOff', x, y, 380, r=g.choice([0, 0, 0, 14]))
     for x, y, z, i in ((0, -900, 330, 7000), (0, -480, 260, 2500), (-900, -1000, 260, 3500), (1500, -900, 300, 2500), (-1600, 820, 300, 2500)): ponto(x, y, z, (1, .045, .025), i)
     for y in (-600, 0, 450): ponto(-1660, y, 130, (.4, .8, 1), 700, 450, False);
     for y in (350, 850): ponto(1660, y, 130, (.4, .8, 1), 700, 450, False)
     for x in (650, 1150): ponto(x, -1060, 130, (.4, .8, 1), 700, 450, False)
-    ponto(1640, -400, 150, (1, .55, .2), 1200, 600, False); ponto(-800, 610, 130, (.3, 1, .55), 350, 350, False); ponto(-1330, 860, 190, (1, .75, .5), 350, 420); ponto(-1390, 60, 240, (.6, .85, 1), 2200, 700)
+    ponto(1640, -400, 150, (1, .55, .2), 1200, 600, False); ponto(-800, 610, 130, (.3, 1, .55), 350, 350, False); ponto(-1390, 60, 240, (.6, .85, 1), 2200, 700)
     for x in (-1200, 0, 1200): ponto(x, 1520, 260, (.2, .4, 1), 2200, 900)
-    # elenco
-    f = next(a for a in fis if isinstance(a, unreal.SkeletalMesh)); an = next(a for a in fis if isinstance(a, unreal.AnimSequence)); a = A.spawn_actor_from_object(f, V(-1390, 330, 0)); a.set_actor_label('O_Fiscal'); c = a.skeletal_mesh_component; c.set_update_animation_in_editor(True)
-    for q in range(c.get_num_materials()): c.set_material(q, pele)
-    c.set_editor_property('animation_mode', unreal.AnimationMode.ANIMATION_SINGLE_NODE); d = c.get_editor_property('animation_data'); d.set_editor_property('anim_to_play', an); d.set_editor_property('saved_looping', True); c.set_editor_property('animation_data', d)
-    for m in gua:
-        if isinstance(m, unreal.StaticMesh):
-            a = A.spawn_actor_from_object(m, V(-1290, 760, 0)); a.set_actor_rotation(R(-15), False); a.set_folder_path('Guaxinim')
-            for q in range(a.static_mesh_component.get_num_materials()): a.static_mesh_component.set_material(q, pele)
+    # elenco: o MartStage (C++) mostra guaxinins, Fiscal, itens e som durante o jogo
+    cena = unreal.load_class(None, '/Script/DeuBicho.MartStage'); modo = unreal.load_class(None, '/Script/DeuBicho.MartGameMode')
+    if not cena or not modo: raise RuntimeError('Modulo C++ DeuBicho nao carregado: abra DeuBicho.uproject e compile')
+    som = {n: importar(n, 'wav')[0] for n in ('Ambiente', 'Perseguicao', 'Grito', 'Passo', 'Pega')}
+    for n in ('Ambiente', 'Perseguicao'): som[n].set_editor_property('looping', True); E.save_loaded_asset(som[n])
+    clipe = lambda n: next(a for a in fis if isinstance(a, unreal.AnimSequence) and n in a.get_name())
+    a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage')
+    for k, v in dict(raccoon=[m for m in gua if isinstance(m, unreal.StaticMesh)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), walk=clipe('Andar'), run=clipe('Correr'), skin=pele, ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
+    unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)
     f = A.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); f.component.set_fog_density(.03); f.component.set_volumetric_fog(True)
     pp = A.spawn_actor_from_class(unreal.PostProcessVolume, V(0, 0, 0)); pp.set_editor_property('unbound', True); s = pp.get_editor_property('settings')
     for k, v in (('auto_exposure_method', unreal.AutoExposureMethod.AEM_MANUAL), ('auto_exposure_bias', 5.6), ('vignette_intensity', .7), ('film_grain_intensity', .3), ('bloom_intensity', .9)): s.set_editor_property('override_' + k, True); s.set_editor_property(k, v)

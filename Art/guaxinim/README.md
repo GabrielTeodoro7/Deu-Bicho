@@ -16,7 +16,7 @@ O vulto do Fiscal em `cena.py` e so silhueta de composicao.
 
 ## O Fiscal e os produtos
 
-- `fiscal.py` escultura, `esqueleto.py` 41 ossos com pesos suaves, `animar.py` a animacao Susto (90 quadros a 12/s), `exportar_fiscal.py` GLB com pele e animacao, `som.py` trilha sintetizada, `final_video.sh` monta o MP4.
+- `fiscal.py` escultura, `esqueleto.py` 41 ossos com pesos suaves, `animar.py` as animacoes Susto (90 quadros a 12/s), Andar e Correr (24/s, no lugar), `exportar_fiscal.py` GLB com pele e animacao, `som.py` trilha sintetizada, `final_video.sh` monta o MP4.
 - `produtos.py` 16 marcas inventadas com rotulo em atlas 2048: `python3 produtos.py --glb Produtos.glb`.
 
 A forma: funcionario palido, sorriso humano de ponta a ponta, sem palpebras. A mandibula solta e dedos de outra pessoa saem da garganta.
@@ -24,6 +24,6 @@ O GLB passou em checagem estrutural (indices, pesos somando 1, quaternios unitar
 
 ## Mapa do HappyMart na Unreal
 
-`python3 loja.py Loja.glb` gera as 37 pecas da loja. Coloque `Loja.glb`, `Fiscal.glb` e `Guaxinim.glb` em `Modelos/`, na raiz do projeto, ative o Python Editor Script Plugin e rode `py mapa.py` no console do editor. O script le a grade de `DockFloor.h` e recria `/Game/Mapas/HappyMart`, apagando o que houver nesse mapa.
+`python3 loja.py Loja.glb` gera as 55 pecas da loja e `python3 som_jogo.py Modelos` os cinco sons. Coloque `Loja.glb`, `Fiscal.glb` (`python3 exportar_fiscal.py Fiscal.glb 2`), `Guaxinim.glb` e os `.wav` em `Modelos/`, na raiz do projeto, compile o modulo DeuBicho e rode `py mapa.py` no console do editor. O script le a grade de `DockFloor.h` e recria `/Game/Mapas/HappyMart`, apagando o que houver nesse mapa.
 
-Testado no editor da Unreal 5.9 em um projeto sem o modulo C++: importacao, montagem e fotos. Ainda sem colisao verificada, personagem jogavel, IA ou compilacao do modulo DeuBicho.
+A versao do commit a32747b foi montada e fotografada no editor da Unreal 5.9, em um projeto sem o modulo C++.

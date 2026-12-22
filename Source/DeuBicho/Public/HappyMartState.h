@@ -27,6 +27,7 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) bool bConnected = false;
     UPROPERTY(BlueprintReadOnly) bool bKit = false;
     UPROPERTY(BlueprintReadOnly) bool bPick = false;
+    UPROPERTY(BlueprintReadOnly) bool bHidden = false;
 };
 
 USTRUCT(BlueprintType)
@@ -69,8 +70,19 @@ class DEUBICHO_API AMartController : public APlayerController {
 public:
     UFUNCTION(Server, Reliable, BlueprintCallable, Category="HappyMart")
     void ServerAct(EMartAction Action, int32 Target, uint8 Stance);
+    AMartController();
+    virtual void BeginPlay() override;
+    virtual void PlayerTick(float DeltaTime) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    int32 GetSlot() const { return Slot; }
+    UPROPERTY() TObjectPtr<class AMartStage> Stage;
 private:
-    double NextInputTime = 0;
+    friend class AHappyMartState;
+    UPROPERTY(Replicated) int32 Slot = -1; // which crew member this player drives
+    double NextInputTime = 0, NextSend = 0;
+    EMartAction Pending = EMartAction::Use;
+    int32 PendingTarget = -1;
+    bool bPending = false;
 };
 
 UCLASS()

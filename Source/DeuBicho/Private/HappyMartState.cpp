@@ -14,6 +14,11 @@ void AHappyMartState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AHappyMartState,View);
 }
 
+void AMartController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME_CONDITION(AMartController,Slot,COND_OwnerOnly);
+}
+
 bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 Seed) {
     if (!HasAuthority() || Slots.Num() || Players.Num()<1 || Players.Num()>4) return false;
     TArray<FUniqueNetIdRepl> Incoming;
@@ -27,7 +32,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
         Incoming.Add(Id);
     }
     Ids=MoveTemp(Incoming);
-    for (auto* PC:Players) Slots.Emplace(PC);
+    for (auto* PC:Players) PC->Slot=Slots.Emplace(PC);
     Mission.Start(static_cast<unsigned>(Seed),Players.Num());
     Publish();
     return Mission.State().Running();
@@ -50,6 +55,7 @@ bool AHappyMartState::Rejoin(AMartController* Player) {
     const int32 Index=Ids.Find(PS->GetUniqueId());
     if (Index==INDEX_NONE || Slots[Index].IsValid() || !Mission.Connect(Index,true)) return false;
     Slots[Index]=Player;
+    Player->Slot=Index;
     Publish();
     return true;
 }
@@ -98,6 +104,7 @@ void AHappyMartState::Publish() {
         V.bConnected=M.online;
         V.bKit=M.kit;
         V.bPick=M.pick;
+        V.bHidden=Mission.Hidden(i);
     }
     View.Loot.Reset();
     for (int i=0;i<G.Loot.Count;++i) {
