@@ -13,6 +13,7 @@ int main() {
   using namespace ExtractionRules;
   CHECK(Evaluate(In(3, 0, 0, 0, 100)).Outcome == O::Perfect);
   CHECK(Evaluate(In(3, 0, 0, 0, 130)).Outcome == O::Perfect);                       // saque extra não piora
+  { FExtractionInput C = In(3, 0, 0, 0, 100); C.CarriedOut = 1; CHECK(Evaluate(C).Outcome == O::Partial); } // caído levado nos braços: salvo, porém não perfeita
   CHECK(Evaluate(In(3, 0, 0, 0, 99)).Outcome == O::Partial && Evaluate(In(3, 0, 0, 0, 50)).Outcome == O::Partial);
   CHECK(Evaluate(In(2, 0, 0, 1, 100)).Outcome == O::Partial);                       // baixa sem recuperação: parcial
   CHECK(Evaluate(In(3, 0, 1, 0, 100)).Outcome == O::Emergency);                     // caído/capturado ficou para trás

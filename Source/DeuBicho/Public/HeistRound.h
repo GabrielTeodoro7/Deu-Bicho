@@ -23,6 +23,7 @@ struct FHeistRound {
     if (Result != EHeistResult::InProgress || CrewAlive <= 0) return;
     if (--CrewAlive == 0) Result = EHeistResult::Lost;
   }
+  void Finish(bool bWon) { if (Result == EHeistResult::InProgress) Result = bWon ? EHeistResult::Won : EHeistResult::Lost; }
   void OnPlayerExited() {
     if (Result == EHeistResult::InProgress && bExitOpen && CrewAlive > 0) Result = EHeistResult::Won;
   }

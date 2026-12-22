@@ -14,6 +14,7 @@ struct FExtractionConfig {
 
 struct FExtractionInput {
   int32 Extractable = 0;    // aptos dentro da zona (mais carregados cujo carregador está na zona)
+  int32 CarriedOut = 0;     // subconjunto de Extractable: caídos levados nos braços (salvo, mas não é "perfeita")
   int32 AbleOutside = 0;    // aptos fora da zona: ficariam para trás
   int32 Incapacitated = 0;  // caídos, capturados ou em recuperação: ficariam para trás
   int32 Dead = 0;           // baixas sem recuperação em andamento
@@ -39,7 +40,7 @@ inline FExtractionEval Evaluate(const FExtractionInput& In, const FExtractionCon
   const bool bLeftBehind = In.AbleOutside > 0 || In.Incapacitated > 0;
   if (!In.bObjectivesDone || In.LootPercent < Cfg.PartialMinLootPercent) E.Outcome = EExtractionOutcome::MissionIncomplete; // emergência não vale sem objetivo obrigatório
   else if (bLeftBehind) E.Outcome = EExtractionOutcome::Emergency;
-  else if (In.Dead == 0 && In.LootPercent >= 100) E.Outcome = EExtractionOutcome::Perfect;
+  else if (In.Dead == 0 && In.CarriedOut == 0 && In.LootPercent >= 100) E.Outcome = EExtractionOutcome::Perfect;
   else E.Outcome = EExtractionOutcome::Partial;
   return E;
 }
