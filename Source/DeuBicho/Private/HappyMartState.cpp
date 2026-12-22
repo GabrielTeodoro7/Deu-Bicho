@@ -1,0 +1,129 @@
+#include "HappyMartState.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerState.h"
+#include "Net/UnrealNetwork.h"
+
+AHappyMartState::AHappyMartState() {
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.TickInterval=.05f;
+    bReplicates=true;
+}
+
+void AHappyMartState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AHappyMartState,View);
+}
+
+bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 Seed) {
+    if (!HasAuthority() || Slots.Num() || Players.Num()<1 || Players.Num()>4) return false;
+    TArray<FUniqueNetIdRepl> Incoming;
+    for (int32 i=0;i<Players.Num();i++) {
+        AMartController* PC=Players[i];
+        if (!IsValid(PC) || PC->GetWorld()!=GetWorld() || Players.Find(PC)!=i) return false;
+        const APlayerState* PS=PC->GetPlayerState<APlayerState>();
+        if (!PS) return false;
+        const FUniqueNetIdRepl Id=PS->GetUniqueId();
+        if (Id.IsValid() && Incoming.Contains(Id)) return false;
+        Incoming.Add(Id);
+    }
+    Ids=MoveTemp(Incoming);
+    for (auto* PC:Players) Slots.Emplace(PC);
+    Mission.Start(static_cast<unsigned>(Seed),Players.Num());
+    Publish();
+    return Mission.State().Running();
+}
+
+void AHappyMartState::Leave(AMartController* Player) {
+    if (!HasAuthority() || !Player) return;
+    for (int32 i=0;i<Slots.Num();++i) if (Slots[i].Get()==Player) {
+        Slots[i].Reset();
+        Mission.Connect(i,false);
+        Publish();
+        return;
+    }
+}
+
+bool AHappyMartState::Rejoin(AMartController* Player) {
+    if (!HasAuthority() || !IsValid(Player) || Player->GetWorld()!=GetWorld()) return false;
+    const APlayerState* PS=Player->GetPlayerState<APlayerState>();
+    if (!PS || !PS->GetUniqueId().IsValid()) return false;
+    const int32 Index=Ids.Find(PS->GetUniqueId());
+    if (Index==INDEX_NONE || Slots[Index].IsValid() || !Mission.Connect(Index,true)) return false;
+    Slots[Index]=Player;
+    Publish();
+    return true;
+}
+
+void AMartController::ServerAct_Implementation(EMartAction Action,int32 Target,uint8 Stance) {
+    const double Now=GetWorld()->GetTimeSeconds();
+    if (Now<NextInputTime) return;
+    NextInputTime=Now+.05;
+    if (auto* GS=GetWorld()->GetGameState<AHappyMartState>()) GS->Apply(this,Action,Target,Stance);
+}
+
+void AHappyMartState::Apply(AMartController* Sender,EMartAction Action,int32 Target,uint8 Stance) {
+    if (!HasAuthority() || !IsValid(Sender) || Action>EMartAction::Throw || Stance>2) return;
+    using Cmd=deubicho::HappyMart::Command;
+    static_assert(uint8(EMartAction::Throw)==uint8(Cmd::Throw));
+    for (int32 i=0;i<Slots.Num();++i) if (Slots[i].Get()==Sender) {
+        if (Mission.Do(i,static_cast<Cmd>(Action),Target,static_cast<EStealthMove>(Stance))) Publish();
+        return;
+    }
+}
+
+void AHappyMartState::Tick(float DeltaSeconds) {
+    Super::Tick(DeltaSeconds);
+    if (!HasAuthority() || !Mission.State().Running()) return;
+    for (int32 i=0;i<Slots.Num();++i)
+        if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
+    Mission.Tick(DeltaSeconds);
+    Publish();
+}
+
+void AHappyMartState::Publish() {
+    const auto& G=Mission.State();
+    View.Crew.Reset();
+    for (int i=0;i<G.Humans;++i) {
+        const auto& M=G.Crew[i];
+        auto& V=View.Crew.AddDefaulted_GetRef();
+        V.Cell=M.cell;
+        V.Status=int32(M.state);
+        V.PackValue=G.Bags[i].Carried;
+        V.Carrier=M.carrier;
+        V.Helper=M.helper;
+        V.Ping=M.pingLife>0 ? int32(M.ping) : -1;
+        V.SecondsLeft=float(FMath::Max(0.,M.expiry));
+        V.AidSeconds=float(M.progress);
+        V.Stamina=float(M.stamina.energy());
+        V.bConnected=M.online;
+        V.bKit=M.kit;
+        V.bPick=M.pick;
+    }
+    View.Loot.Reset();
+    for (int i=0;i<G.Loot.Count;++i) {
+        const auto& Item=G.Loot.Items[i];
+        auto& V=View.Loot.AddDefaulted_GetRef();
+        V.Id=Item.Id;
+        V.Cell=Item.Cell;
+        V.Owner=Item.Owner;
+        V.Value=Item.Value;
+        V.bHeavy=Item.bHeavy;
+        V.bDelivered=Item.State==ELootState::Delivered;
+    }
+    View.GuardCell=Mission.Guard();
+    View.Alert=int32(Mission.Alert());
+    View.Delivered=G.TotalDelivered();
+    View.Required=G.Round.LootTarget;
+    View.Score=G.Score;
+    View.Outcome=int32(G.Outcome);
+    View.Cage=Mission.Cage();
+    View.Medical=Mission.Medical();
+    View.Spare=Mission.Spare();
+    View.Hold=float(G.Progress());
+    View.bEvidence=G.Evidence;
+    View.bDoorClosed=Mission.DoorClosed();
+    View.bEmergency=G.Emergency;
+    View.bPowered=G.Power.powered(deubicho::PowerGrid::Circuit::Lights);
+    View.bCameras=G.Power.powered(deubicho::PowerGrid::Circuit::Cameras);
+    View.bFuse=G.Fuse;
+}
