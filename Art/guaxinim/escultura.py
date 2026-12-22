@@ -45,11 +45,19 @@ def normals(V, F):
     return un(N).astype(np.float32)
 def grad(f, p, e=1e-3): return un(np.stack([f(p+e*np.eye(3, dtype=np.float32)[i])-f(p-e*np.eye(3, dtype=np.float32)[i]) for i in range(3)], -1))
 MATS = dict(pele=(.7, .03, 0, 0, 0), tecido=(.95, .02, 0, 0, 2), olho=(.06, .045, 0, 0, 0), nariz=(.24, .05, 0, 0, 3), boca=(.3, .04, 0, 0, 0), dente=(.22, .05, 0, 0, 0),
-    couro=(.5, .045, 0, 0, 3), metal=(.38, .3, .55, 0, 0), luz=(1, 0, 0, 1, 0), piso=(.3, .05, 0, 0, 1), plastico=(.35, .045, 0, 0, 0), papel=(.75, .03, 0, 0, 0), lata=(.2, .08, 0, 0, 0))
+    couro=(.5, .045, 0, 0, 3), metal=(.38, .3, .55, 0, 0), luz=(1, 0, 0, 1, 0), piso=(.3, .05, 0, 0, 1), plastico=(.35, .045, 0, 0, 0), papel=(.75, .03, 0, 0, 0), lata=(.2, .08, 0, 0, 0), carne=(.36, .045, 0, 0, 4), molhado=(.12, .05, 0, 0, 0))
 MI = {k: i for i, k in enumerate(MATS)}
+def cavidade(V, F, N, it=3):                       # >0 em dobras, <0 em saliencias; medida em varias escalas
+    from scipy.sparse import coo_matrix
+    n = len(V); e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); M_ = coo_matrix((np.ones(len(e)*2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); g = np.asarray(M_.sum(1)).ravel()[:, None]+1e-9
+    P = V.astype(np.float64)
+    for _ in range(it): P = M_@P/g
+    return ((P-V)*N).sum(1).astype(np.float32)
 class Cena:
-    def __init__(s): s.p = []; s.h = []
-    def add(s, nome, V, F, cor, mat, N=None):
+    tex = None                                         # atlas RGB uint8 usado pelas pecas com uv
+    def __init__(s): s.p = []; s.h = []; s.uv = {}
+    def add(s, nome, V, F, cor, mat, N=None, uv=None):
+        if uv is not None: s.uv[len(s.p)] = np.asarray(uv, np.float32)
         N = normals(V, F) if N is None else N; cor = np.broadcast_to(np.asarray(cor, np.float32), V.shape).copy(); s.p.append((nome, V.astype(np.float32), F.astype(np.int32), N.astype(np.float32), cor, mat)); return V, F, N
     def pack(s):
         o = 0; V = []; F = []; N = []; C = []; M = []
@@ -85,7 +93,8 @@ def lib():
     return _so
 def render(cena, w, h, spp, eye, at, fov, luzes, sky=(.004, .005, .009, .01, .01, .02), ap=0, foco=1., fog=0., depth=5, seed=1):
     V, N, C, F, M, H = cena.pack(); mt = np.array(list(MATS.values()), np.float32); p = lambda a: a.ctypes.data_as(ctypes.c_void_p)
-    l = lib(); l.setup(p(V), p(N), p(C), p(F), p(M), len(F), p(H), len(H), p(mt)); img = np.zeros((h, w, 3), np.float32)
+    U = np.concatenate([c.uv[i] if i in c.uv else np.full((len(q[1]), 2), -1, np.float32) for c in [cena] for i, q in enumerate(c.p)]); U = np.ascontiguousarray(U.astype(np.float32)); X = None if cena.tex is None else np.ascontiguousarray(cena.tex)
+    l = lib(); l.textura(p(U), None if X is None else p(X), *((0, 0) if X is None else X.shape[1::-1])); l.setup(p(V), p(N), p(C), p(F), p(M), len(F), p(H), len(H), p(mt)); img = np.zeros((h, w, 3), np.float32)
     cam = A(*eye, *at, np.tan(np.radians(fov)/2), ap, foco, fog); lz = np.array(luzes, np.float32); sk = A(*sky)
     l.render(p(img), w, h, spp, p(cam), p(lz), len(lz), p(sk), depth, seed); print('tris', len(F), 'segmentos de pelo', len(H), flush=True); return np.clip(np.nan_to_num(img, posinf=0), 0, 50)
 def tone(img, ex=1., bloom=.06):

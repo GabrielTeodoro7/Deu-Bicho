@@ -13,3 +13,11 @@ python3 cena.py heroi.png 1500 1000 9 1 1 1      # largura altura amostras quali
 Estado: malha estatica com cor por vertice, UV por projecao e pelo em mechas de geometria. O GLB foi conferido estruturalmente e reimportado no tracador proprio.
 Falta: esqueleto e pesos, blendshapes de expressao, retopologia, UV de textura, colisao, Groom (Alembic) e importacao na Unreal 5.5. As previas nao sao capturas da Unreal.
 O vulto do Fiscal em `cena.py` e so silhueta de composicao.
+
+## O Fiscal e os produtos
+
+- `fiscal.py` escultura, `esqueleto.py` 41 ossos com pesos suaves, `animar.py` a animacao Susto (90 quadros a 12/s), `exportar_fiscal.py` GLB com pele e animacao, `som.py` trilha sintetizada, `final_video.sh` monta o MP4.
+- `produtos.py` 16 marcas inventadas com rotulo em atlas 2048: `python3 produtos.py --glb Produtos.glb`.
+
+A forma: funcionario palido, sorriso humano de ponta a ponta, sem palpebras. A mandibula solta e dedos de outra pessoa saem da garganta.
+O GLB passou em checagem estrutural (indices, pesos somando 1, quaternios unitarios). Nao foi aberto no Blender nem importado na Unreal.

@@ -9,19 +9,23 @@ def mechas(H, seg, frac, rng):                      # fios (concatenados por seg
     V.append(P[-1]); K.append(C[-1]); F = []; a = np.arange(m)
     for k in range(seg-1): F += [np.stack([2*k*m+a, (2*k+1)*m+a, (2*k+3)*m+a], 1), np.stack([2*k*m+a, (2*k+3)*m+a, (2*k+2)*m+a], 1)]
     k = seg-1; F.append(np.stack([2*k*m+a, (2*k+1)*m+a, 2*seg*m+a], 1)); N = np.tile(un(np.cross(side, d)), (2*seg+1, 1)); return np.concatenate(V), np.concatenate(F), N, np.concatenate(K)
-def glb(pecas, saida):
+def glb(pecas, saida, png=None):
+    pecas = [q if len(q) == 7 else (*q, None) for q in pecas]
     b = bytearray(); bv = []; ac = []; me = []; nd = []; mats = []; idx = {}
     def put(a, alvo, tipo, ct, **k):
         while len(b) % 4: b.append(0)
         r = a.tobytes(); bv.append(dict(buffer=0, byteOffset=len(b), byteLength=len(r), target=alvo)); b.extend(r); ac.append(dict(bufferView=len(bv)-1, componentType=ct, count=a.size if tipo == 'SCALAR' else len(a), type=tipo, **k)); return len(ac)-1
-    for nome, V, F, N, C, m in pecas:
-        y = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1).astype('<f4'); P = y(V); Nn = y(un(N)); ax = np.abs(N).argmax(1); U = np.where((ax == 0)[:, None], V[:, 1:], np.where((ax == 1)[:, None], V[:, [0, 2]], V[:, :2])).astype('<f4')
-        if m not in idx: ro, f0, me_, em, _ = MATS[m]; idx[m] = len(mats); mats.append(dict(name='M_'+m, doubleSided=m == 'pelo', pbrMetallicRoughness=dict(baseColorFactor=[1, 1, 1, 1], metallicFactor=me_, roughnessFactor=ro), **(dict(emissiveFactor=[1, .8, .5]) if em else {})))
+    for nome, V, F, N, C, m, uv in pecas:
+        y = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1).astype('<f4'); P = y(V); Nn = y(un(N)); ax = np.abs(N).argmax(1); U = np.where((ax == 0)[:, None], V[:, 1:], np.where((ax == 1)[:, None], V[:, [0, 2]], V[:, :2])).astype('<f4') if uv is None else uv.astype('<f4'); mat = m; m = m+('_rotulo' if uv is not None else '')
+        if m not in idx: ro, f0, me_, em, _ = MATS[mat]; idx[m] = len(mats); mats.append(dict(name='M_'+m, doubleSided=m == 'pelo', pbrMetallicRoughness=dict(baseColorFactor=[1, 1, 1, 1], **(dict(baseColorTexture=dict(index=0)) if uv is not None else {}), metallicFactor=me_, roughnessFactor=ro), **(dict(emissiveFactor=[1, .8, .5]) if em else {})))
         col = np.c_[np.clip(C, 0, 1), np.ones(len(C))]; at = dict(POSITION=put(P, 34962, 'VEC3', 5126, min=P.min(0).tolist(), max=P.max(0).tolist()), NORMAL=put(Nn, 34962, 'VEC3', 5126), TEXCOORD_0=put(U, 34962, 'VEC2', 5126), COLOR_0=put((col*65535).astype('<u2'), 34962, 'VEC4', 5123, normalized=True))
         me.append(dict(name='SM_'+nome, primitives=[dict(attributes=at, indices=put(F.astype('<u4').ravel(), 34963, 'SCALAR', 5125), material=idx[m])])); nd.append(dict(name='SM_'+nome, mesh=len(me)-1))
-    n = len(nd); nd.append(dict(name='Guaxinim', children=list(range(n)))); 
+    n = len(nd); nd.append(dict(name=Path(saida).stem, children=list(range(n)))); 
     while len(b) % 4: b.append(0)
-    j = json.dumps(dict(asset=dict(version='2.0', generator='DEU BICHO! Gabriel Teodoro / GATEON Games'), scene=0, scenes=[dict(nodes=[n])], nodes=nd, meshes=me, materials=mats, accessors=ac, bufferViews=bv, buffers=[dict(byteLength=len(b))])).encode(); j += b' '*(-len(j) % 4)
+    ex = {}
+    if png: bv.append(dict(buffer=0, byteOffset=len(b), byteLength=len(png))); b.extend(png); ex = dict(images=[dict(bufferView=len(bv)-1, mimeType='image/png')], samplers=[{}], textures=[dict(source=0, sampler=0)])
+    while len(b) % 4: b.append(0)
+    j = json.dumps(dict(**ex, asset=dict(version='2.0', generator='DEU BICHO! Gabriel Teodoro / GATEON Games'), scene=0, scenes=[dict(nodes=[n])], nodes=nd, meshes=me, materials=mats, accessors=ac, bufferViews=bv, buffers=[dict(byteLength=len(b))])).encode(); j += b' '*(-len(j) % 4)
     open(saida, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28+len(j)+len(b))+struct.pack('<II', len(j), 0x4E4F534A)+j+struct.pack('<II', len(b), 0x004E4942)+bytes(b))
 if __name__ == '__main__':
     E.Q = float(sys.argv[2]); frac = float(sys.argv[3]); rng = np.random.default_rng(1)

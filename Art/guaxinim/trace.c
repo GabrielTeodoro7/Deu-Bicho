@@ -13,6 +13,8 @@ static inline float mx(float a,float b){return a>b?a:b;} static inline float mn(
 typedef struct{float lo[3],hi[3];int a,n;}Node; // n>0 folha; senao filhos a,a+1
 static const float *P,*N,*C;static const int *F,*M;static int nt;      // malha: pos, normal, cor, faces, material por face
 static const float *H;static int nh;                                   // fio: p0 p1 r0 r1 cor(3) = 11 floats
+static const float *UV;static const unsigned char*TX;static int tw,th; // textura opcional (uv<0 = sem)
+void textura(const float*u,const unsigned char*x,int w,int h){UV=u;TX=x;tw=w;th=h;}
 static const float *MT;                                                // material: rough, f0, metal, emissao, tipo(0 padrao,1 piso molhado)
 static Node*B;static int*ix;static int nn;static float*cen,*bb;
 static void prim(int i,float*b){
@@ -89,9 +91,12 @@ void render(float*img,int w,int h,int spp,const float*cam,const float*L,int nl,c
           #define IP(A) v(A[3*q3[0]]*a+A[3*q3[1]]*g.u+A[3*q3[2]]*g.w,A[3*q3[0]+1]*a+A[3*q3[1]+1]*g.u+A[3*q3[2]+1]*g.w,A[3*q3[0]+2]*a+A[3*q3[1]+2]*g.u+A[3*q3[2]+2]*g.w)
           V n=nrm(IP(N)),c=IP(C);if(dot(n,W)<0)n=mul(n,-1);float ro=m[0],f0=m[1],me=m[2];
           if(m[3]>0){float e=mx(c.x,mx(c.y,c.z));if(b>0&&!sp_)break;if(b>0&&e>4)c=mul(c,4/e);res=add(res,had(T,mul(c,m[3])));break;}
+          if(TX){float u=UV[2*q3[0]]*a+UV[2*q3[1]]*g.u+UV[2*q3[2]]*g.w,vv=UV[2*q3[0]+1]*a+UV[2*q3[1]+1]*g.u+UV[2*q3[2]+1]*g.w;if(u>=0){u=u*tw-.5f;vv=vv*th-.5f;int x0=u<0?0:u>tw-2?tw-2:(int)u,y0=vv<0?0:vv>th-2?th-2:(int)vv;float fx=u-x0,fy=vv-y0;V s=v(0,0,0);
+            for(int z=0;z<4;z++){const unsigned char*t=TX+3*((y0+(z>>1))*tw+x0+(z&1));float w=((z&1)?fx:1-fx)*((z>>1)?fy:1-fy);s=add(s,mul(v(t[0]*t[0],t[1]*t[1],t[2]*t[2]),w/65025.f));}c=had(c,s);}}
           if(m[4]==1){float z=noise(mul(p,2.3f))*.65f+noise(mul(p,7.1f))*.35f;float wet=mn(1,mx(0,(z-.40f)*6));ro=.34f*(1-wet)+.035f;f0=.045f;c=mul(c,1-.45f*wet);
             float e=.03f*(1-wet)+.004f;n=nrm(add(n,v(e*(noise(mul(p,90))-.5f),e*(noise(add(mul(p,90),v(9,9,9)))-.5f),0)));}
           if(m[4]==2){V z=mul(p,650);n=nrm(add(n,mul(v(noise(z)-.5f,noise(add(z,v(5,1,7)))-.5f,noise(add(z,v(2,8,3)))-.5f),.55f)));}
+          if(m[4]==4){V z=mul(p,170),y=mul(p,520);float A1=noise(z),B1=noise(y);n=nrm(add(n,add(mul(v(A1-.5f,noise(add(z,v(5,1,7)))-.5f,noise(add(z,v(2,8,3)))-.5f),.42f),mul(v(B1-.5f,noise(add(y,v(5,1,7)))-.5f,noise(add(y,v(2,8,3)))-.5f),.5f))));ro=.27f+.4f*A1;c=mul(c,.80f+.75f*B1*A1);}
           if(m[4]==3){V z=mul(p,420);n=nrm(add(n,mul(v(noise(z)-.5f,noise(add(z,v(5,1,7)))-.5f,noise(add(z,v(2,8,3)))-.5f),.28f)));}
           V F0=add(mul(v(f0,f0,f0),1-me),mul(c,me)),dc=mul(c,(1-me)/3.14159f);float al=mx(ro*ro,1e-3f),a2=al*al,nv=mx(dot(n,W),1e-3f);
           for(int i=0;i<nl;i++){const float*l=L+7*i;float zz=1-2*rn(&q),an=6.2831853f*rn(&q),e=sqrtf(1-zz*zz);V lp=v(l[0]+l[3]*e*cosf(an),l[1]+l[3]*e*sinf(an),l[2]+l[3]*zz),D=sub(lp,p);float d2=dot(D,D);D=mul(D,1/sqrtf(d2));float nl_=dot(n,D);
