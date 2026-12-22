@@ -1,0 +1,120 @@
+"""Monta o HappyMart inteiro a partir da grade de DockFloor.h.  No editor: py mapa.py"""
+import unreal, os, re, random
+E = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); ML = unreal.MaterialEditingLibrary; P = unreal.MaterialProperty
+L = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); V = unreal.Vector
+RAIZ = unreal.SystemLibrary.get_project_directory(); MAPA = '/Game/Mapas/HappyMart'; R = lambda y=0, p=0, r=0: unreal.Rotator(roll=r, pitch=p, yaw=y); g = random.Random(7)
+def importar(nome):
+    d = '/Game/Modelos/' + nome
+    if not E.does_directory_exist(d) or not E.list_assets(d):
+        t = unreal.AssetImportTask(); t.filename = os.path.join(RAIZ, 'Modelos', nome + '.glb'); t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = True; T.import_asset_tasks([t])
+    return [E.load_asset(a) for a in E.list_assets(d, True)]
+def material(nome, base, rugo, brilho=0, molhado=False):
+    """base: textura, cor (r,g,b) ou None para cor de vertice"""
+    p = '/Game/Materiais/' + nome
+    if E.does_asset_exist(p): return E.load_asset(p)
+    m = T.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-700: ML.create_material_expression(m, c, x, y)
+    if isinstance(base, unreal.Texture): b = no(unreal.MaterialExpressionTextureSample, 0); b.set_editor_property('texture', base); s = 'RGB'
+    elif base: b = no(unreal.MaterialExpressionConstant3Vector, 0); b.set_editor_property('constant', unreal.LinearColor(*base)); s = ''
+    else: b = no(unreal.MaterialExpressionVertexColor, 0); s = ''
+    ML.connect_material_property(b, s, P.MP_BASE_COLOR)
+    if brilho:
+        k = no(unreal.MaterialExpressionConstant, 300); k.set_editor_property('r', brilho); x = no(unreal.MaterialExpressionMultiply, 250, -400); ML.connect_material_expressions(b, s, x, 'A'); ML.connect_material_expressions(k, '', x, 'B'); ML.connect_material_property(x, '', P.MP_EMISSIVE_COLOR)
+    if molhado:
+        n = no(unreal.MaterialExpressionNoise, 500); n.set_editor_property('scale', .006); n.set_editor_property('levels', 4); n.set_editor_property('output_min', .04); n.set_editor_property('output_max', .5); ML.connect_material_property(n, '', P.MP_ROUGHNESS)
+    else: r = no(unreal.MaterialExpressionConstant, 500); r.set_editor_property('r', rugo); ML.connect_material_property(r, '', P.MP_ROUGHNESS)
+    m.set_editor_property('used_with_skeletal_mesh', True); ML.recompile_material(m); E.save_loaded_asset(m); return m
+def grade():
+    t = open(os.path.join(RAIZ, 'Source/DeuBicho/Public/DockFloor.h'), encoding='utf-8').read(); r = re.findall(r'"([.H#MLE]{17})"', t); assert len(r) == 11, len(r); return r
+def montar():
+    loja, fis, gua = importar('Loja'), importar('Fiscal'), importar('Guaxinim')
+    tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
+    ach = lambda s: next(t for n, t in tex.items() if s in n)
+    mats = {'cor': material('M_HM_Cor', None, .55), 'rotulo': material('M_HM_Rotulo', ach('Rotulo'), .38), 'placa': material('M_HM_Placa', ach('Placa'), .5, .6), 'luz': material('M_HM_Luz', None, .5, 14)}
+    pele = material('M_Pele', None, .5); mpiso = material('M_HM_PisoMolhado', None, .3, molhado=True); poca = material('M_HM_Sangue', (.03, .0015, .002), .06); par = material('M_HM_Parede', (.045, .05, .055), .75); teto = material('M_HM_Teto', (.012, .013, .016), .85); viga = material('M_HM_Viga', (.03, .032, .036), .5); noite = material('M_HM_Janela', (.05, .13, .3), .2, 1.2)
+    S = {}
+    for a in loja:
+        if not isinstance(a, unreal.StaticMesh): continue
+        n = a.get_name().replace('SM_', '')
+        for i, sm in enumerate(a.get_editor_property('static_materials')):
+            s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); a.set_material(i, mpiso if n == 'Piso' else poca if n in ('Poca', 'Rastro') else next((m for k, m in mats.items() if k in s), mats['cor']))
+        try: a.get_editor_property('body_setup').set_editor_property('collision_trace_flag', unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        except Exception as e: unreal.log_warning('colisao %s: %s' % (n, e))
+        E.save_loaded_asset(a); S[n] = a
+    unreal.log('PECAS %d' % len(S))
+    if E.does_asset_exist(MAPA): L.load_level(MAPA); A.destroy_actors(A.get_all_level_actors())
+    else: L.new_level(MAPA)
+    cubo = E.load_asset('/Engine/BasicShapes/Cube')
+    def por(n, x, y, z=0, yaw=0, r=0, p=0, k=1., pasta='Loja'):
+        a = A.spawn_actor_from_object(S[n], V(x, y, z)); a.set_actor_rotation(R(yaw, p, r), False); a.set_actor_scale3d(V(k, k, k)); a.set_actor_label(n); a.set_folder_path(pasta); return a
+    def caixa(x, y, z, w, d, h, m, n):
+        a = A.spawn_actor_from_object(cubo, V(x, y, z)); a.set_actor_scale3d(V(w/100, d/100, h/100)); a.static_mesh_component.set_material(0, m); a.set_actor_label(n); a.set_folder_path('Predio'); return a
+    # predio: 36 x 28 m, x -1800..1800, y -1200..1600, pe direito 5 m
+    por('Piso', 0, 200, pasta='Predio'); caixa(0, 200, 505, 3600, 2800, 10, teto, 'Teto')
+    caixa(-1805, 200, 250, 10, 2800, 500, par, 'ParedeEsq'); caixa(1805, 200, 250, 10, 2800, 500, par, 'ParedeDir'); caixa(0, -1205, 250, 3600, 10, 500, par, 'Fundo'); caixa(0, 1605, 430, 3600, 10, 140, par, 'FrenteAlta'); caixa(0, 1605, 25, 3600, 10, 50, par, 'FrenteBaixa')
+    for x in range(-1600, 1601, 400): caixa(x, 1604, 205, 380, 4, 310, noite, 'Vidro'); caixa(x-200, 1598, 205, 18, 20, 310, viga, 'Montante')
+    for y in range(-1000, 1601, 400): caixa(0, y, 478, 3600, 18, 40, viga, 'Viga')
+    for x in (-1100, 1100): caixa(x, 200, 440, 60, 2780, 45, viga, 'Duto')
+    G = grade(); W = lambda i, j: (i*200-1600, j*200-1000); tem = lambda i, j: 0 <= i < 17 and 0 <= j < 11 and G[j][i] == '#'; jaula = {(0, 0), (16, 0)}
+    for j in range(11):
+        for i in range(17):
+            c = G[j][i]; x, y = W(i, j)
+            if c == '#':
+                cima, baixo, lado = tem(i, j-1), tem(i, j+1), tem(i-1, j) or tem(i+1, j)
+                if lado and (cima or baixo): por('Rack%d' % g.randrange(3), x, y, yaw=0 if cima else 180)
+                else: por('RackDuplo%d' % g.randrange(2), x, y, yaw=0 if lado else 90)
+            elif c == 'M': por('Grade', x, y)
+            elif c == 'H': por('Jaula' if (i, j) in jaula else 'Esconderijo', x, y, yaw=0)
+            elif c == 'L': por(g.choice(['Cestos', 'Palete']), x+g.uniform(-25, 25), y+g.uniform(-25, 25), yaw=g.uniform(0, 360), k=.8)
+    por('Gerador', 0, -285); por('Portas', 0, 0); por('Seguranca', -800, 545); por('Achados', 800, 570); por('Doca', -1793, 800, yaw=-90)
+    for y in range(-800, 601, 200): por('Geladeira', -1755, y, yaw=-90)
+    for x in (500, 700, 900, 1100, 1300): por('Geladeira', x, -1155)
+    for y in range(200, 1001, 200): por('Geladeira', 1755, y, yaw=90)
+    for x in (-1300, -1100, -900, -700, -500): por('Acougue', x, -1140)
+    for y in (-700, -500, -300, -100): por('Padaria', 1740, y, yaw=90)
+    por('PlacaAcougue', -900, -1194, 300); por('PlacaPadaria', 1794, -400, 270, yaw=90); por('Letreiro', 0, -1194, 235); por('PlacaSorria', -1794, 250, 290, yaw=-90)
+    for k, x in enumerate((-1000, -600, 600, 1000, 1400)): por('Caixa', x, 1250); por('Aereo%d' % k, x, 1000 if k % 2 else 940, 300)
+    for x, y in ((-600, 200), (600, 200), (-1200, 1050), (1200, 1050), (-600, -1000), (600, -900)): por('Pilar', x, y, pasta='Predio')
+    for x, y, yaw, tomb in ((-250, 760, 30, 0), (330, 1180, 200, 0), (1240, 60, 80, 90), (-1230, 0, 140, 0), (200, 1420, 10, 0), (240, 1450, 14, 0)): por('Carrinho', x, y, 30 if tomb else 0, yaw, tomb)
+    por('Cavalete', 170, 760, yaw=-20); por('Cavalete', -1250, 420, yaw=60); por('Rastro', 60, 420, yaw=180); por('Poca', 60, 420, k=1.5); por('Poca', -900, -1010, k=1.8); por('Rastro', -1500, -800, yaw=35); por('Poca', 1320, 30)
+    for x, y, yaw in ((0, -180, 0), (-1780, 640, -60), (1780, 1100, 120)): por('Camera', x, y, 430, yaw)
+    # luz
+    def ponto(x, y, z, cor, i, r=900, som=True):
+        a = A.spawn_actor_from_class(unreal.PointLight, V(x, y, z)); c = a.point_light_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_light_color(unreal.LinearColor(*cor)); c.set_intensity(i); c.set_attenuation_radius(r); c.set_editor_property('source_radius', 12.); c.set_cast_shadows(som); a.set_folder_path('Luzes')
+    acesas = {(-600, 700), (0, 1000), (1000, -100), (-1300, -200), (600, 1300)}
+    for x in (-1300, -600, 0, 600, 1000, 1400):
+        for y in (-800, -500, -200, -100, 300, 700, 1000, 1300):
+            if (x, y) in acesas: por('LampadaOn', x, y, 380); ponto(x, y, 365, (.6, .85, 1), 2600, 1000)
+            elif y in (-800, -200, 300, 700, 1300): por('LampadaOff', x, y, 380, r=g.choice([0, 0, 0, 14]))
+    for x, y, z, i in ((0, -900, 330, 7000), (0, -480, 260, 2500), (-900, -1000, 260, 3500), (1500, -900, 300, 2500), (-1600, 820, 300, 2500)): ponto(x, y, z, (1, .045, .025), i)
+    for y in (-600, 0, 450): ponto(-1660, y, 130, (.4, .8, 1), 700, 450, False);
+    for y in (350, 850): ponto(1660, y, 130, (.4, .8, 1), 700, 450, False)
+    for x in (650, 1150): ponto(x, -1060, 130, (.4, .8, 1), 700, 450, False)
+    ponto(1640, -400, 150, (1, .55, .2), 1200, 600, False); ponto(-800, 610, 130, (.3, 1, .55), 350, 350, False); ponto(-1330, 860, 190, (1, .75, .5), 350, 420); ponto(-1390, 60, 240, (.6, .85, 1), 2200, 700)
+    for x in (-1200, 0, 1200): ponto(x, 1520, 260, (.2, .4, 1), 2200, 900)
+    # elenco
+    f = next(a for a in fis if isinstance(a, unreal.SkeletalMesh)); an = next(a for a in fis if isinstance(a, unreal.AnimSequence)); a = A.spawn_actor_from_object(f, V(-1390, 330, 0)); a.set_actor_label('O_Fiscal'); c = a.skeletal_mesh_component; c.set_update_animation_in_editor(True)
+    for q in range(c.get_num_materials()): c.set_material(q, pele)
+    c.set_editor_property('animation_mode', unreal.AnimationMode.ANIMATION_SINGLE_NODE); d = c.get_editor_property('animation_data'); d.set_editor_property('anim_to_play', an); d.set_editor_property('saved_looping', True); c.set_editor_property('animation_data', d)
+    for m in gua:
+        if isinstance(m, unreal.StaticMesh):
+            a = A.spawn_actor_from_object(m, V(-1290, 760, 0)); a.set_actor_rotation(R(-15), False); a.set_folder_path('Guaxinim')
+            for q in range(a.static_mesh_component.get_num_materials()): a.static_mesh_component.set_material(q, pele)
+    f = A.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); f.component.set_fog_density(.03); f.component.set_volumetric_fog(True)
+    pp = A.spawn_actor_from_class(unreal.PostProcessVolume, V(0, 0, 0)); pp.set_editor_property('unbound', True); s = pp.get_editor_property('settings')
+    for k, v in (('auto_exposure_method', unreal.AutoExposureMethod.AEM_MANUAL), ('auto_exposure_bias', 5.6), ('vignette_intensity', .7), ('film_grain_intensity', .3), ('bloom_intensity', .9)): s.set_editor_property('override_' + k, True); s.set_editor_property(k, v)
+    pp.set_editor_property('settings', s); a = A.spawn_actor_from_class(unreal.PlayerStart, V(0, 1450, 110)); a.set_actor_rotation(R(-90), False)
+    cams = []
+    for n, p, r in (('Entrada', (-150, 1540, 175), R(-74, -2)), ('Acougue', (-560, -560, 150), R(-118, 2)), ('Corredor', (-1470, 1050, 120), R(-83, 2)), ('Planta', (0, 2050, 1500), R(-90, -47))): a = A.spawn_actor_from_class(unreal.CameraActor, V(*p)); a.set_actor_rotation(r, False); a.set_actor_label('Cam_' + n); a.camera_component.set_field_of_view(78); a.set_folder_path('Cameras'); cams.append((n, a))
+    unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(V(30, 1290, 150), R(-91, -3)); A.set_selected_level_actors([]); L.editor_set_game_view(True); L.save_current_level(); unreal.log('MAPA OK atores=%d' % len(A.get_all_level_actors())); fotos(cams)
+def fotos(cams):
+    """uma foto por camera; espera a iluminacao assentar entre elas"""
+    st = {'t': 0., 'k': 0}
+    def tick(dt):
+        st['t'] += dt
+        if st['t'] < (12 if st['k'] == 0 else 7): return
+        st['t'] = 0.
+        if st['k'] == len(cams): unreal.unregister_slate_post_tick_callback(h); unreal.log('FOTOS OK'); return
+        n, c = cams[st['k']]; st['k'] += 1; [a.set_is_temporarily_hidden_in_editor(n == 'Planta') for a in A.get_all_level_actors() if a.get_actor_label() in ('Teto', 'Viga', 'Duto', 'FrenteAlta')]
+        unreal.AutomationLibrary.take_high_res_screenshot(1600, 900, 'mapa_%s.png' % n, c)
+    h = unreal.register_slate_post_tick_callback(tick)
+montar()

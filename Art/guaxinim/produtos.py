@@ -3,7 +3,7 @@ python3 produtos.py mostruario.png w h spp      python3 produtos.py --glb Produt
 from guaxinim import *
 import escultura as E, sys, glob, math
 from PIL import Image, ImageDraw, ImageFont
-CEL, GR = 512, 4
+CEL, GR = 512, 4; MALHA = (34, 44)       # resolucao dos sacos
 def fonte(n, t): return ImageFont.truetype([f for f in glob.glob('/usr/share/fonts/**/*', recursive=True) if f.endswith('/'+n)][0], t)
 # nome, frase, forma, medidas (m), fundo, faixa, texto, fonte, desenho, rodape
 P_ = [
@@ -90,7 +90,7 @@ def modelo(i):
             for sy in (1, -1): q((s*(x-b), sy*y, b), (s*x, sy*(y-b), b), (s*x, sy*(y-b), h-b), (s*(x-b), sy*y, h-b), c1*.8)
             q((-x+b, s*y, h-b), (x-b, s*y, h-b), (x-b, s*(y-b), h), (-x+b, s*(y-b), h), c1*.8); q((s*x, -y+b, h-b), (s*x, y-b, h-b), (s*(x-b), y-b, h), (s*(x-b), -y+b, h), c1*.8)
     def almofada(w, h, p, solda=.011, sy=1.8):           # saco e pacote: duas chapas infladas com vincos
-        n, m = 34, 44; g, t = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m)); e = np.clip(1-np.abs(g)**sy, 0, 1)**.55*np.clip(1-np.abs(t/(1-2*solda/h))**(sy*1.5), 0, 1)**.55
+        n, m = MALHA; g, t = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m)); e = np.clip(1-np.abs(g)**sy, 0, 1)**.55*np.clip(1-np.abs(t/(1-2*solda/h))**(sy*1.5), 0, 1)**.55
         for s in (1, -1):
             B = np.stack([g*3+i, t*4, 0*g+s*2], -1).astype(np.float32); vin = 1+.09*noise(B.reshape(-1, 3), 9).reshape(g.shape)+.1*np.sin(g*26+t*3)*np.clip(np.abs(t)*2.2-1, 0, 1); x = g*w/2*(1-.05*e); y = -s*(e*p/2*vin+.0007); z = h/2+t*h/2+.0012*np.sin(g*60)*(np.abs(t) > .985); V = np.stack([x, y, z], -1).reshape(-1, 3); a = np.arange((m-1)*n).reshape(m-1, n)[:, :-1].ravel(); F = np.concatenate([np.stack([a, a+1, a+n+1], 1), np.stack([a, a+n+1, a+n], 1)]); F = F if s == 1 else F[:, ::-1]
             out.append((V.astype(np.float32), F, uvc(i, (.5+s*g/2).ravel(), (.5-t/2).ravel()), W1, 'lata', None))

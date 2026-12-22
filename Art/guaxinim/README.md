@@ -21,3 +21,9 @@ O vulto do Fiscal em `cena.py` e so silhueta de composicao.
 
 A forma: funcionario palido, sorriso humano de ponta a ponta, sem palpebras. A mandibula solta e dedos de outra pessoa saem da garganta.
 O GLB passou em checagem estrutural (indices, pesos somando 1, quaternios unitarios). Nao foi aberto no Blender nem importado na Unreal.
+
+## Mapa do HappyMart na Unreal
+
+`python3 loja.py Loja.glb` gera as 37 pecas da loja. Coloque `Loja.glb`, `Fiscal.glb` e `Guaxinim.glb` em `Modelos/`, na raiz do projeto, ative o Python Editor Script Plugin e rode `py mapa.py` no console do editor. O script le a grade de `DockFloor.h` e recria `/Game/Mapas/HappyMart`, apagando o que houver nesse mapa.
+
+Testado no editor da Unreal 5.9 em um projeto sem o modulo C++: importacao, montagem e fotos. Ainda sem colisao verificada, personagem jogavel, IA ou compilacao do modulo DeuBicho.
