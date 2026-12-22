@@ -1,5 +1,4 @@
-// Partida simulada: equipe + registro de saque + rodada + ExtractionHold (protótipo) + alerta do Fiscal.
-#include "../../Prototypes/ExtractionHold/ExtractionHold.hpp"
+// Server-side inventory, survival and extraction invariants.
 #include "HeistRules.h"
 #include "HeistSession.h"
 #include <cmath>
@@ -25,71 +24,86 @@ static bool Consistent(const FHeistSession& S) {
 }
 static void Fill(FHeistSession& S, int32 Items, int32 Value) { for (int32 id = 1; id <= Items; ++id) S.Loot.Add(id, Value, false); }
 
+using S=ECrewStatus;
+using E=EEscape;
+static void advance(FHeistSession& s,int steps,bool danger=false) {
+  for(int i=0;i<steps;++i) { s.Step(.05,danger); CHECK(Consistent(s)); }
+}
+static FHeistSession ready() {
+  FHeistSession s;
+  s.Start(2,2);
+  Fill(s,3,2);
+  CHECK(s.PickUp(0,1,0) && !s.PickUp(1,1,0));
+  CHECK(s.Deliver(0,0)==2 && s.Deliver(0,0)==0);
+  s.Evidence=true;
+  s.SetInZone(0,true);
+  s.SetInZone(1,true);
+  return s;
+}
 int main() {
-  { // partida completa, 2 jogadores: meta 10 (5 itens de valor 2)
-    FHeistSession S; S.Start(UHeistRules::ForCrew(2, 0).LootTarget, 2); Fill(S, 5, 2);
-    CHECK(S.PickUp(0, 1, 0.f) && S.PickUp(0, 2, 0.f) && !S.PickUp(1, 1, 0.f) && S.PickUp(1, 3, 0.f)); // item 1 já é do jogador 0
-    CHECK(Consistent(S));
-    CHECK(S.Deliver(0, 0.f) == 4 && S.Deliver(1, 0.f) == 2 && !S.Round.bExitOpen && Consistent(S));      // 6 de 10
-    CHECK(S.PickUp(0, 4, 0.f) && S.PickUp(1, 5, 0.f) && S.Deliver(0, 0.f) == 2 && S.Deliver(1, 0.f) == 2);
-    CHECK(S.Round.bExitOpen && S.TotalDelivered() == 10 && Consistent(S));
-    ExtractionHold H(3.0);
-    S.SetInZone(0, true); CHECK(!S.ExtractionZoneReady());                                               // falta o jogador 1
-    S.SetInZone(1, true); CHECK(S.ExtractionZoneReady());
-    bool Done = false; int Ticks = 0;
-    while (!Done && Ticks < 100) { ++Ticks; Done = H.update(0.5, S.ExtractionZoneReady(), S.Round.bExitOpen, FHeistSession::ExtractionContested(EFiscalState::Patrol)); }
-    CHECK(Done && Ticks == 6 && S.OnExtractionHoldComplete() && S.Round.Result == R::Won);
-    CHECK(!S.PickUp(0, 1, 0.f) && S.Deliver(0, 0.f) == 0);                                               // rodada encerrada
-  }
-  { // perseguição reinicia a extração; saída fechada não vence
-    FHeistSession S; S.Start(4, 1); Fill(S, 2, 2); S.SetInZone(0, true);
-    CHECK(!S.OnExtractionHoldComplete());                                                                // meta não batida
-    S.PickUp(0, 1, 0.f); S.PickUp(0, 2, 0.f); S.Deliver(0, 0.f);
-    ExtractionHold H(3.0);
-    H.update(2.0, S.ExtractionZoneReady(), S.Round.bExitOpen, false);
-    H.update(0.5, S.ExtractionZoneReady(), S.Round.bExitOpen, FHeistSession::ExtractionContested(EFiscalState::Chase));
-    CHECK(H.progress() == 0.0);
-    CHECK(FHeistSession::ExtractionContested(EFiscalState::Chase) && !FHeistSession::ExtractionContested(EFiscalState::Search));
-  }
-  { // caído bloqueia a extração; reviver libera; pego solta o saque e deixa de ser exigido
-    FHeistSession S; S.Start(2, 2); Fill(S, 3, 1);
-    S.PickUp(1, 3, 0.f); CHECK(S.Bags[1].Carried == 1);
-    S.OnDowned(1);
-    CHECK(S.Bags[1].Carried == 0 && S.Loot.Items[S.Loot.Find(3)].State == ELootState::World && Consistent(S)); // soltou o item
-    CHECK(S.PickUp(0, 3, 0.f));                                                                            // outro jogador pode pegar
-    CHECK(!S.PickUp(1, 1, 0.f));                                                                           // caído não age
-    S.PickUp(0, 1, 0.f); S.Deliver(0, 0.f); S.SetInZone(0, true); S.SetInZone(1, true);
-    CHECK(S.Round.bExitOpen && !S.ExtractionZoneReady() && !S.OnExtractionHoldComplete());                 // caído bloqueia
-    S.OnRevived(1); CHECK(S.ExtractionZoneReady());
-    S.OnDowned(1); S.OnCaught(1); CHECK(S.Status[1] == ECrewStatus::Caught && S.ExtractionZoneReady() && S.Round.CrewAlive == 1); // pego sai da conta
-    S.OnRevived(1); CHECK(S.Status[1] == ECrewStatus::Caught);                                             // pego não revive
-    S.OnCaught(1); CHECK(S.Round.CrewAlive == 1);                                                          // pego duas vezes conta uma
-    CHECK(Consistent(S));
-  }
-  { // equipe toda pega: derrota final
-    FHeistSession S; S.Start(5, 2); Fill(S, 2, 3); S.PickUp(0, 1, 0.f);
-    S.OnCaught(0);
-    CHECK(S.Bags[0].Carried == 0 && S.Loot.Items[S.Loot.Find(1)].State == ELootState::World && S.Loot.Items[S.Loot.Find(1)].Owner == -1); // pego solta o saque
-    S.OnCaught(1);
-    CHECK(S.Round.Result == R::Lost && Consistent(S) && !S.PickUp(0, 2, 0.f));
-    S.SetInZone(0, true); S.SetInZone(1, true); CHECK(!S.OnExtractionHoldComplete());
-  }
-  { // sem Start e entradas inválidas
-    FHeistSession S; CHECK(!S.PickUp(0, 1, 0.f) && S.Deliver(0, 0.f) == 0 && !S.ExtractionZoneReady() && !S.OnExtractionHoldComplete());
-    S.Start(2, 2); Fill(S, 1, 1);
-    CHECK(!S.PickUp(-1, 1, 0.f) && !S.PickUp(2, 1, 0.f) && !S.PickUp(0, 0, 0.f) && !S.PickUp(0, 99, 0.f));
-    CHECK(!S.PickUp(0, 1, std::numeric_limits<float>::quiet_NaN()) && !S.PickUp(0, 1, 1e9f) && S.Bags[0].Carried == 0 && Consistent(S));
-    CHECK(S.Deliver(5, 0.f) == 0); S.OnDowned(9); S.OnCaught(-3); S.SetInZone(7, true);
-    CHECK(!S.Loot.Add(1, 1, false) && !S.Loot.Add(0, 1, false) && !S.Loot.Add(5, 0, false));                // id repetido/inválido/valor 0
-    for (int32 id = 2; id <= FLootRegistry::MaxItems; ++id) CHECK(S.Loot.Add(id, 1, false));
-    CHECK(!S.Loot.Add(FLootRegistry::MaxItems + 1, 1, false));                                              // capacidade
-  }
-  { // item pesado: só com mãos livres; ficar sem nada para entregar não faz nada
-    FHeistSession S; S.Start(9, 1); S.Loot.Add(1, 5, true); S.Loot.Add(2, 1, false);
-    CHECK(S.PickUp(0, 2, 0.f) && !S.PickUp(0, 1, 0.f) && S.Loot.Items[S.Loot.Find(1)].State == ELootState::World);
-    CHECK(S.Deliver(0, 500.f * 500.f) == 0 && S.Bags[0].Carried == 1 && Consistent(S));                     // fora da zona
-    CHECK(S.Deliver(0, 0.f) == 1 && S.PickUp(0, 1, 0.f) && S.Bags[0].bCarryingHeavy);
-  }
-  std::printf("%s (%d falhas)\n", Fails ? "FAIL" : "OK", Fails);
-  return Fails != 0;
+  FHeistSession s;
+  CHECK(!s.PickUp(0,0,0) && !s.SelfHelp(0) && !s.Carry(-1,8));
+  s.Start(2,3); Fill(s,3,1);
+  CHECK(!s.Loot.Add(1,1,false) && !s.Loot.Add(0,1,false) && !s.Loot.Add(4,0,false));
+  CHECK(!s.PickUp(-1,1,0) && !s.PickUp(3,1,0) && !s.PickUp(1,0,0));
+  CHECK(!s.PickUp(0,1,NAN) && !s.PickUp(1,1,1e9f) && !s.PickUp(2,99,0));
+  s.OnDowned(99);s.SetInZone(-1,true);
+  CHECK(s.PickUp(1,1,0) && !s.Deliver(1,1e9f));
+  s.OnDowned(1);
+  CHECK(s.Bags[1].Carried==1 && !s.PickUp(1,2,0) && Consistent(s));
+  CHECK(s.Ping(1,EPingKind::Help) && !s.Ping(1,EPingKind::Help));
+  CHECK(s.Rescue(0,1) && !s.Rescue(2,1) && !s.Carry(2,1));
+  advance(s,57);advance(s,1,true);
+  CHECK(s.Crew[1].helper<0 && s.Rescue(2,1));
+  advance(s,40);s.Connect(2,false);
+  CHECK(s.Crew[1].progress==0 && s.Connect(2,true));
+  CHECK(s.Rescue(0,1));advance(s,59);CHECK(s.Crew[1].Fallen());
+  advance(s,1);CHECK(s.Crew[1].state==S::Recovering && !s.Active(1));
+  advance(s,20);CHECK(s.Crew[1].state==S::Recovered && s.Bags[1].Carried==1);
+  s.Damage(1);CHECK(s.Crew[1].Fallen());
+  CHECK(s.PickUp(0,2,0) && s.Carry(0,1) && s.Bags[0].Carried==0 && !s.PickUp(0,2,0));
+  advance(s,20);CHECK(s.Crew[1].expiry<40 && s.Crew[1].state==S::Carried);
+  s.Connect(0,false);CHECK(s.Crew[1].Fallen());s.Connect(0,true);
+  CHECK(s.OnCaught(1,3) && !s.OnCaught(1,3) && s.Bags[1].Carried==0);
+  CHECK(s.Loot.Items[0].Cell==0 && s.PickUp(2,1,0) && !s.Rescue(0,1));
+  s.Crew[0].cell=s.Crew[1].cell=3;
+  CHECK(s.Rescue(0,1));advance(s,80);CHECK(s.Active(1) && Consistent(s));
+  s.Start(8,2);s.Loot.Add(1,4,true);
+  CHECK(s.PickUp(1,1,0));s.OnDowned(1);CHECK(s.Bags[1].Carried==0 && s.PickUp(0,1,0));
+  s.OnDowned(0);CHECK(s.Outcome==E::Defeat);
+  s.Start(8,1);s.OnDowned(0);CHECK(s.Running() && s.SelfHelp(0));advance(s,20);
+  s.OnDowned(0);CHECK(s.Outcome==E::Defeat && !s.SelfHelp(0));
+  s.Start(8,1);s.OnCaught(0,2);CHECK(s.Running() && !s.SelfHelp(0));
+  s.Crew[0].cell=2;CHECK(s.SelfHelp(0));advance(s,20);
+  s.OnCaught(0,2);CHECK(s.Outcome==E::Defeat);
+  s=ready();s.Rules.bleed=3;
+  s.PickUp(1,2,0);s.OnDowned(1);CHECK(s.Rescue(0,1));advance(s,60);
+  CHECK(s.Crew[1].state==S::Dead && !s.ReturnAtCounter(0,1,0));
+  s.Fuse=true;
+  CHECK(s.ReturnAtCounter(0,1,0) && !s.ReturnAtCounter(0,1,0));
+  CHECK(!s.Power.powered(FHeistSession::Circuit::Exit));
+  advance(s,20);CHECK(s.Bags[1].Carried==0 && s.PickUp(0,2,0) && !s.PickUp(1,2,0));
+  s.OnDowned(1);advance(s,60);s.Fuse=true;
+  CHECK(!s.ReturnAtCounter(0,1,0) && Consistent(s));
+  s=ready();advance(s,59);CHECK(s.Running());advance(s,1);
+  CHECK(s.Outcome==E::Perfect && s.Crew[1].state==S::Extracted);
+  int full=s.Score;advance(s,100);CHECK(s.Score==full && !s.Connect(0,false));
+  s=ready();advance(s,59);s.OnCaught(1,1);advance(s,64);CHECK(s.Progress()==0);
+  s.SetEmergency(true);s.Evidence=false;advance(s,60);CHECK(s.Running());
+  s.Evidence=true;advance(s,60);CHECK(s.Outcome==E::Emergency && s.Score<full/2);
+  s=ready();advance(s,40);s.Power.setGenerator(false);advance(s,60);CHECK(s.Progress()==0);
+  s.Power.setGenerator(true);advance(s,50);s.Connect(1,false);s.Connect(1,true);
+  CHECK(s.Progress()==0 && s.TotalDelivered()==2);s.SetInZone(1,true);
+  advance(s,50);advance(s,1,true);CHECK(s.Progress()==0);
+  s.Connect(1,false);advance(s,359);CHECK(s.Running());advance(s,2);
+  CHECK(s.Outcome==E::Partial && s.Score==full/2);
+  s=ready();s.ExpireMission();CHECK(s.Outcome==E::Incomplete && !s.Score);
+  s.Start(2,2);Fill(s,64,2);CHECK(!s.Loot.Add(65,1,false));
+  ExtractionHold h(.1);
+  CHECK(!h.update(.05,true,true,false,3));
+  CHECK(!h.update(.05,true,true,false,5));
+  CHECK(h.update(.1,true,true,false,9));
+  CHECK(!h.update(.1,true,true,false,16));
+  std::printf("HeistSession: %d failures\n",Fails);
+  return Fails!=0;
 }

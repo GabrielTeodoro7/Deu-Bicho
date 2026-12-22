@@ -1,0 +1,99 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/PlayerController.h"
+#include "HappyMart.h"
+#include "HappyMartState.generated.h"
+
+UENUM(BlueprintType)
+enum class EMartAction : uint8 {
+    Right, Down, Left, Up, Use, Aid, Carry, Release, SelfAid, ReturnAtCounter,
+    Help, Emergency, CancelEmergency, Throw
+};
+
+USTRUCT(BlueprintType)
+struct FMartMemberView {
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly) int32 Cell = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Status = 0;
+    UPROPERTY(BlueprintReadOnly) int32 PackValue = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Carrier = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Helper = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Ping = -1;
+    UPROPERTY(BlueprintReadOnly) float SecondsLeft = 0;
+    UPROPERTY(BlueprintReadOnly) float AidSeconds = 0;
+    UPROPERTY(BlueprintReadOnly) float Stamina = 0;
+    UPROPERTY(BlueprintReadOnly) bool bConnected = false;
+    UPROPERTY(BlueprintReadOnly) bool bKit = false;
+    UPROPERTY(BlueprintReadOnly) bool bPick = false;
+};
+
+USTRUCT(BlueprintType)
+struct FMartLootView {
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly) int32 Id = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Cell = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Owner = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Value = 0;
+    UPROPERTY(BlueprintReadOnly) bool bHeavy = false;
+    UPROPERTY(BlueprintReadOnly) bool bDelivered = false;
+};
+
+USTRUCT(BlueprintType)
+struct FMartView {
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly) TArray<FMartMemberView> Crew;
+    UPROPERTY(BlueprintReadOnly) TArray<FMartLootView> Loot;
+    UPROPERTY(BlueprintReadOnly) int32 GuardCell = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Alert = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Delivered = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Required = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Score = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Outcome = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Cage = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Medical = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Spare = -1;
+    UPROPERTY(BlueprintReadOnly) float Hold = 0;
+    UPROPERTY(BlueprintReadOnly) bool bEvidence = false;
+    UPROPERTY(BlueprintReadOnly) bool bPowered = false;
+    UPROPERTY(BlueprintReadOnly) bool bCameras = false;
+    UPROPERTY(BlueprintReadOnly) bool bDoorClosed = false;
+    UPROPERTY(BlueprintReadOnly) bool bEmergency = false;
+    UPROPERTY(BlueprintReadOnly) bool bFuse = false;
+};
+
+UCLASS()
+class DEUBICHO_API AMartController : public APlayerController {
+    GENERATED_BODY()
+public:
+    UFUNCTION(Server, Reliable, BlueprintCallable, Category="HappyMart")
+    void ServerAct(EMartAction Action, int32 Target, uint8 Stance);
+private:
+    double NextInputTime = 0;
+};
+
+UCLASS()
+class DEUBICHO_API AHappyMartState : public AGameStateBase {
+    GENERATED_BODY()
+public:
+    AHappyMartState();
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
+    bool BeginShift(const TArray<AMartController*>& Players, int32 Seed);
+    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
+    bool Rejoin(AMartController* Player);
+    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
+    void Leave(AMartController* Player);
+    UPROPERTY(BlueprintReadOnly, Replicated, Category="HappyMart")
+    FMartView View;
+
+    void Apply(AMartController* Sender, EMartAction Action, int32 Target, uint8 Stance);
+private:
+    deubicho::HappyMart Mission;
+    TArray<TWeakObjectPtr<AMartController>> Slots;
+    TArray<FUniqueNetIdRepl> Ids;
+    void Publish();
+};

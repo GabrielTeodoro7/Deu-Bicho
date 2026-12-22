@@ -1,0 +1,20 @@
+name: HappyMart portable
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  gameplay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash Tools/OffEngine/run.sh
+      - run: echo q | bash Tools/OffEngine/play.sh 0 1
+      - run: SANITIZE=1 bash Tools/OffEngine/run.sh
+      - run: bash Prototypes/Doca/check.sh
+      - run: python3 Tools/OffEngine/mutations.py

@@ -2,43 +2,93 @@
 #include "CoreMinimal.h"
 #include "FiscalAlert.h"
 #include "HeistRound.h"
-#include "LootBag.h"
 #include "LootInteraction.h"
 #include "LootRegistry.h"
+#include "Rules/ExtractionHold.h"
+#include "Rules/PowerGrid.h"
+#include "Rules/SprintStamina.h"
 
-// Sessão do assalto, pura e autoritativa (servidor): junta equipe, saque, registro de itens e rodada.
-// O cronômetro de extração NÃO mora aqui: o chamador usa ExtractionHold com ExtractionZoneReady()/Round.bExitOpen
-// e avisa OnExtractionHoldComplete(). Revive/sangramento também são externos (OnDowned/OnRevived/OnCaught).
-// Regras marcadas "placeholder" são decisões de design em aberto.
-enum class ECrewStatus : uint8 { Active, Downed, Caught };
+enum class ECrewStatus : uint8 {
+  Healthy, Wounded, Downed, Bleeding, Carried, Captured, Recovering, Dead, Recovered, Extracted
+};
+enum class EEscape : uint8 { None, Perfect, Partial, Emergency, Incomplete, Defeat };
+enum class EPingKind : uint8 { Help, Danger, Objective };
 
+namespace deubicho {
+struct Tuning {
+  double bleed = 40, revive = 3, hold = 3, confinement = 45, grace = 15, vulnerable = 5;
+  bool soloKit = true;
+  bool Valid() const {
+    for (double t : {bleed, revive, hold, confinement, grace, vulnerable})
+      if (!std::isfinite(t) || t < .05 || t > 3600) return false;
+    return true;
+  }
+};
+struct Member {
+  ECrewStatus state = ECrewStatus::Healthy;
+  int cell = 0, carrier = -1, helper = -1, prison = -1;
+  bool online = true, inside = false, kit = false, pick = false;
+  double expiry = 0, progress = 0, offline = 0, weakness = 0;
+  SprintStamina stamina;
+  EPingKind ping = EPingKind::Help;
+  double pingLife = 0;
+  bool Standing() const {
+    return state == ECrewStatus::Healthy || state == ECrewStatus::Wounded ||
+           state == ECrewStatus::Recovered;
+  }
+  bool Fallen() const {
+    return state == ECrewStatus::Downed || state == ECrewStatus::Bleeding;
+  }
+};
+}
+
+// Single writer on the server game thread. Distances and membership come from the world.
 struct FHeistSession {
+  using S = ECrewStatus;
+  using Circuit = deubicho::PowerGrid::Circuit;
   FHeistRound Round;
   FLootRegistry Loot;
   FLootBag Bags[4];
-  ECrewStatus Status[4] = {ECrewStatus::Active, ECrewStatus::Active, ECrewStatus::Active, ECrewStatus::Active};
-  bool bInZone[4] = {false, false, false, false};
-  int32 Humans = 0; // 0 = sem Start(): toda operação é rejeitada
+  deubicho::Member Crew[4];
+  deubicho::PowerGrid Power;
+  deubicho::Tuning Rules;
+  int Humans = 0, Score = 0;
+  EEscape Outcome = EEscape::None;
+  bool Evidence = false, Emergency = false, Fuse = false, Returned = false;
 
-  void Start(int32 LootTarget, int32 InHumans) {
-    Round.Start(LootTarget, InHumans);
+  void Start(int target, int count, deubicho::Tuning tuning = {}) {
+    *this = FHeistSession{};
+    if (tuning.Valid()) Rules = tuning;
+    Hold = deubicho::ExtractionHold(Rules.hold);
+    Round.Start(target, count);
     Humans = Round.CrewAlive;
-    Loot = FLootRegistry{};
-    for (int32 i = 0; i < 4; ++i) { Bags[i] = FLootBag{}; Status[i] = ECrewStatus::Active; bInZone[i] = false; }
+    if (Humans == 1 && Rules.soloKit) Crew[0].kit = Crew[0].pick = true;
   }
-
+  bool Running() const { return Humans > 0 && Round.Result == EHeistResult::InProgress; }
+  bool Valid(int m) const { return m >= 0 && m < Humans; }
+  int Passenger(int m) const {
+    if (Valid(m)) for (int i=0; i<Humans; ++i) if (Crew[i].carrier == m) return i;
+    return -1;
+  }
+  bool Active(int m) const { return Running() && Valid(m) && Crew[m].online && Crew[m].Standing(); }
+  bool Free(int m) const {
+    if (!Active(m) || Passenger(m)>=0) return false;
+    for (int i=0; i<Humans; ++i) if (Crew[i].helper==m) return false;
+    return true;
+  }
   bool PickUp(int32 Member, int32 ItemId, float ItemDistanceSq) {
-    if (!CanAct(Member)) return false;
+    if (!Free(Member)) return false;
     const int32 i = Loot.Find(ItemId);
-    if (i < 0 || Loot.Items[i].State != ELootState::World) return false; // já pego/entregue por alguém
+    if (i < 0 || Loot.Items[i].Cell != Crew[Member].cell || Loot.Items[i].State != ELootState::World) return false; // já pego/entregue por alguém
     if (!LootInteraction::TryPickUp(Bags[Member], ItemDistanceSq, Loot.Items[i].Value, Loot.Items[i].bHeavy)) return false;
     Loot.Items[i].State = ELootState::Carried;
     Loot.Items[i].Owner = Member;
+    Loot.Items[i].Cell = -1;
     return true;
   }
   // Devolve o valor entregue (0 se nada).
   int32 Deliver(int32 Member, float ZoneDistanceSq) {
-    if (!CanAct(Member)) return 0;
+    if (!Free(Member)) return 0;
     const int32 Value = LootInteraction::TryDeliver(Bags[Member], ZoneDistanceSq);
     if (Value <= 0) return 0;
     for (int32 i = 0; i < Loot.Count; ++i)
@@ -54,52 +104,218 @@ struct FHeistSession {
     return Sum > 0x7fffffff ? 0x7fffffff : static_cast<int32>(Sum);
   }
 
-  // Placeholder: caído e pego soltam o que carregam (o item volta ao mundo).
-  void OnDowned(int32 Member) {
-    if (!CanAct(Member)) return;
-    Status[Member] = ECrewStatus::Downed;
-    DropCarried(Member);
-  }
-  void OnRevived(int32 Member) {
-    if (Round.Result == EHeistResult::InProgress && Valid(Member) && Status[Member] == ECrewStatus::Downed)
-      Status[Member] = ECrewStatus::Active;
-  }
-  void OnCaught(int32 Member) {
-    if (Round.Result != EHeistResult::InProgress || !Valid(Member) || Status[Member] == ECrewStatus::Caught) return;
-    Status[Member] = ECrewStatus::Caught;
-    DropCarried(Member);
-    Round.OnPlayerCaught();
-  }
-  void SetInZone(int32 Member, bool bInside) { if (Valid(Member)) bInZone[Member] = bInside; }
-
-  // Todos os não pegos ativos e dentro da zona; caído bloqueia (placeholder) até reviver ou ser pego.
-  bool ExtractionZoneReady() const {
-    int32 Eligible = 0;
-    for (int32 i = 0; i < Humans; ++i) {
-      if (Status[i] == ECrewStatus::Caught) continue;
-      if (Status[i] != ECrewStatus::Active || !bInZone[i]) return false;
-      ++Eligible;
+  void Drop(int m) {
+    if (!Running() || !Valid(m)) return;
+    Bags[m].DropAll();
+    for (int i=0; i<Loot.Count; ++i) {
+      auto& item=Loot.Items[i];
+      if (item.Owner!=m) continue;
+      item.State=ELootState::World;
+      item.Owner=-1;
+      item.Cell=Crew[m].cell;
     }
-    return Eligible > 0;
   }
-  static bool ExtractionContested(EFiscalState Fiscal) { return Fiscal == EFiscalState::Chase; }
-  // O chamador diz que o ExtractionHold terminou; revalida o estado antes de vencer (dado possivelmente velho).
-  bool OnExtractionHoldComplete() {
-    if (Round.Result != EHeistResult::InProgress || !Round.bExitOpen || !ExtractionZoneReady()) return false;
-    Round.OnPlayerExited();
-    return Round.Result == EHeistResult::Won;
+  bool Ping(int m, EPingKind kind) {
+    if (!Running() || !Valid(m) || !Crew[m].online || Crew[m].state==S::Dead ||
+        Crew[m].pingLife>6 || kind>EPingKind::Objective) return false;
+    Crew[m].ping=kind;
+    Crew[m].pingLife=8;
+    return true;
+  }
+  void Interrupt(int m) {
+    if (!Running() || !Valid(m)) return;
+    for (int i=0; i<Humans; ++i) {
+      auto& t=Crew[i];
+      if (t.helper==m || i==m) { t.helper=-1; t.progress=0; }
+      if (t.carrier==m || i==m) {
+        if (t.state==S::Carried) t.state=S::Bleeding;
+        t.carrier=-1;
+      }
+    }
+  }
+  void OnDowned(int m) {
+    if (!Active(m)) return;
+    Interrupt(m);
+    if (Bags[m].bCarryingHeavy) Drop(m); // Heavy = hands. Small items stay in the pack.
+    auto& t=Crew[m];
+    t.state=S::Downed;
+    t.expiry=Rules.bleed;
+    t.weakness=0;
+    t.inside=false;
+    Hold.reset();
+    Resolve();
+  }
+  void Damage(int m) {
+    if (!Active(m)) return;
+    if (Crew[m].state!=S::Healthy) { OnDowned(m); return; }
+    Interrupt(m);
+    Hold.reset();
+    Crew[m].state=S::Wounded;
+  }
+  bool Carry(int m,int target) {
+    if (!Free(m) || !Near(m,target) || !Crew[target].Fallen() || Crew[target].helper>=0) return false;
+    Drop(m);
+    Crew[target].carrier=m;
+    Crew[target].state=S::Carried;
+    return true;
+  }
+  bool OnCaught(int m,int prison) {
+    if (!Running() || !Valid(m) || prison<0) return false;
+    auto& t=Crew[m];
+    if (t.state==S::Captured || t.state==S::Dead) return false;
+    Interrupt(m);
+    Drop(m);
+    t.inside=false;
+    t.state=S::Captured;
+    t.prison=prison;
+    t.expiry=Rules.confinement;
+    t.weakness=0;
+    Hold.reset();
+    Resolve();
+    return true;
+  }
+  bool Rescue(int m,int target) {
+    if (!Free(m) || !Near(m,target) || Bags[m].bCarryingHeavy) return false;
+    auto& t=Crew[target];
+    if (t.helper>=0 || !Rescuable(t)) return false;
+    t.helper=m;
+    t.progress=0;
+    return true;
+  }
+  bool SelfHelp(int m) {
+    if (!Running() || !Valid(m) || !Crew[m].online || !SelfPossible(Crew[m])) return false;
+    auto& t=Crew[m];
+    if (t.Fallen()) t.kit=false;
+    else t.pick=false;
+    Recover(m);
+    return true;
+  }
+  // Achados e Perdidos costs the only spare fuse and blacks out the store.
+  bool ReturnAtCounter(int m,int target,int counter) {
+    if (!Free(m) || !Valid(target) || Crew[m].cell!=counter || !Crew[target].online ||
+        !Fuse || Returned || Crew[target].state!=S::Dead || !Power.powered(Circuit::Lights)) return false;
+    Fuse=false;
+    Returned=true;
+    Power.setGenerator(false);
+    Crew[target].cell=counter;
+    Recover(target);
+    Hold.reset();
+    Resolve();
+    return true;
+  }
+  bool Connect(int m,bool online) {
+    if (!Running() || !Valid(m) || online==Crew[m].online) return false;
+    auto& t=Crew[m];
+    Interrupt(m);
+    t.online=online;
+    t.inside=false;
+    t.offline=online ? 0 : Rules.grace;
+    Hold.reset();
+    Resolve();
+    return true;
+  }
+  void SetInZone(int m,bool inside) {
+    if (!Running() || !Valid(m) || Crew[m].inside==inside) return;
+    Crew[m].inside=inside;
+    Hold.reset();
+  }
+  void SetEmergency(bool on) {
+    if (Running() && on!=Emergency) { Emergency=on; Hold.reset(); }
+  }
+  double Progress() const { return Hold.progress(); }
+  void ExpireMission() { if (Running()) Fail(EEscape::Incomplete); }
+
+  // Mission simulation supplies fixed substeps. Expiry wins a tie with aid.
+  void Step(double dt,bool danger) {
+    if (!Running() || !std::isfinite(dt) || dt<=0 || dt>.25) return;
+    const unsigned before=Occupants();
+    const bool eligibleAtStart=Ready(before);
+    for (int i=0; i<Humans; ++i) {
+      auto& t=Crew[i];
+      t.pingLife=std::max(0.,t.pingLife-dt);
+      if (!t.online && t.state!=S::Dead && (t.offline-=dt)<=1e-9) { Die(i); continue; }
+      if (t.state==S::Recovered && (t.weakness-=dt)<=1e-9) t.state=S::Healthy;
+      if (t.state==S::Recovering && (t.expiry-=dt)<=1e-9) {
+        t.state=S::Recovered;
+        t.weakness=Rules.vulnerable;
+      }
+      if (t.state==S::Downed) t.state=S::Bleeding;
+      if ((t.Fallen() || t.state==S::Carried || t.state==S::Captured) && (t.expiry-=dt)<=1e-9)
+        Die(i);
+    }
+    for (int i=0; i<Humans; ++i) {
+      auto& t=Crew[i];
+      const int h=t.helper;
+      if (h<0) continue;
+      if (danger || !Active(h) || !Near(h,i) || !Rescuable(t)) { Interrupt(i); continue; }
+      if ((t.progress+=dt)+1e-9 >= Rules.revive) Recover(i);
+    }
+    Resolve();
+    if (!Running()) return;
+    const unsigned mask=Occupants();
+    const bool clear=eligibleAtStart && Ready(mask) && mask==before;
+    if (!Hold.update(dt,clear,Round.bExitOpen,danger,mask) || !Ready(Occupants())) return;
+    int escaped=0;
+    for (int i=0; i<Humans; ++i) {
+      Interrupt(i);
+      if (mask&(1u<<i)) { Crew[i].state=S::Extracted; ++escaped; }
+      else Drop(i);
+    }
+    Outcome=Emergency ? EEscape::Emergency : escaped==Humans ? EEscape::Perfect : EEscape::Partial;
+    Score=(300+std::min(TotalDelivered(),100)*10)*escaped/Humans;
+    if (Emergency) Score/=2;
+    Round.Result=EHeistResult::Won;
   }
 
 private:
-  bool Valid(int32 Member) const { return Member >= 0 && Member < Humans; }
-  bool CanAct(int32 Member) const {
-    return Round.Result == EHeistResult::InProgress && Valid(Member) && Status[Member] == ECrewStatus::Active;
+  deubicho::ExtractionHold Hold;
+  bool Near(int a,int b) const {
+    return Valid(a) && Valid(b) && a!=b && Crew[b].online && Crew[a].cell==Crew[b].cell;
   }
-  void DropCarried(int32 Member) {
-    Bags[Member].DropAll();
-    for (int32 i = 0; i < Loot.Count; ++i)
-      if (Loot.Items[i].State == ELootState::Carried && Loot.Items[i].Owner == Member) {
-        Loot.Items[i].State = ELootState::World; Loot.Items[i].Owner = -1;
-      }
+  static bool AtCage(const deubicho::Member& t) { return t.state==S::Captured && t.cell==t.prison; }
+  static bool Rescuable(const deubicho::Member& t) { return t.Fallen() || AtCage(t); }
+  static bool SelfPossible(const deubicho::Member& t) { return (t.Fallen() && t.kit) || (AtCage(t) && t.pick); }
+  void Recover(int m) {
+    Interrupt(m);
+    auto& t=Crew[m];
+    t.state=S::Recovering;
+    t.expiry=1;
+    t.prison=-1;
+    t.inside=false;
+  }
+  void Die(int m) {
+    Interrupt(m);
+    Drop(m);
+    auto& t=Crew[m];
+    t.state=S::Dead;
+    t.inside=false;
+    t.prison=-1;
+    Hold.reset();
+  }
+  void Fail(EEscape result) { Round.Result=EHeistResult::Lost; Outcome=result; Hold.reset(); }
+  void Resolve() {
+    bool hope=false;
+    Round.CrewAlive=0;
+    for (int i=0; i<Humans; ++i) {
+      const auto& t=Crew[i];
+      if (t.state==S::Dead) continue;
+      ++Round.CrewAlive;
+      hope |= t.Standing() || t.state==S::Recovering || (t.Fallen() && t.kit) ||
+              (t.state==S::Captured && t.pick);
+    }
+    if (!hope) Fail(EEscape::Defeat);
+  }
+  unsigned Occupants() const {
+    unsigned mask=0;
+    for (int i=0; i<Humans; ++i) if (Free(i) && Crew[i].inside) mask|=1u<<i;
+    return mask;
+  }
+  bool Ready(unsigned mask) const {
+    if (!mask || !Evidence || !Round.bExitOpen) return false;
+    if (Emergency) return Power.emergencyExitAvailable();
+    if (!Power.powered(Circuit::Exit)) return false;
+    for (int i=0; i<Humans; ++i)
+      if (Crew[i].state!=S::Dead && !(mask&(1u<<i))) return false;
+    return true;
   }
 };

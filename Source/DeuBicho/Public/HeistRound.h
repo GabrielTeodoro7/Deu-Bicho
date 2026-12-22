@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 
-// Estado da rodada, puro: meta batida abre a saída; sair com a saída aberta vence; equipe toda pega perde.
+// Only the session decides victory and defeat after resolving rescue opportunities.
 enum class EHeistResult : uint8 { InProgress, Won, Lost };
 
 struct FHeistRound {
@@ -18,12 +18,5 @@ struct FHeistRound {
   }
   void OnLootDelivered(int32 TotalDelivered) {
     if (Result == EHeistResult::InProgress && LootTarget > 0 && TotalDelivered >= LootTarget) bExitOpen = true;
-  }
-  void OnPlayerCaught() {
-    if (Result != EHeistResult::InProgress || CrewAlive <= 0) return;
-    if (--CrewAlive == 0) Result = EHeistResult::Lost;
-  }
-  void OnPlayerExited() {
-    if (Result == EHeistResult::InProgress && bExitOpen && CrewAlive > 0) Result = EHeistResult::Won;
   }
 };
