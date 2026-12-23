@@ -147,6 +147,16 @@ void AHappyMartState::Drive(int32 Index) {
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
         return;
     }
+    Mission.Lamp(Index,R->bLamp);
+    if (int32(M.state)!=R->Felt) {
+        R->Felt=int32(M.state);
+        if (M.state==ECrewStatus::Wounded || M.state==ECrewStatus::Downed) R->Struck(AMartStage::World(Mission.Body().x,Mission.Body().y));
+    }
+    if (Mission.Locker(Index)>=0) {
+        if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->StopMovementImmediately(); R->GetCharacterMovement()->DisableMovement(); }
+        if (FVector::DistSquared2D(R->GetActorLocation(),Home)>1) R->SetActorLocation(Home);
+        return;
+    }
     if (!M.Standing() && !M.Fallen()) {
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
         if (bCarried) R->SetActorLocation(Home+FVector(0,0,52));
@@ -194,6 +204,8 @@ void AHappyMartState::Publish() {
         V.bHidden=Mission.Hidden(i);
         V.bWinded=Mission.Winded(i);
         V.bStale=Mission.Stale(i);
+        V.Locker=Mission.Locker(i);
+        V.bFound=Mission.Found(i);
         V.Tosses=Mission.Tosses(i);
     }
     View.Loot.Reset();

@@ -41,6 +41,8 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) bool bHidden = false;
     UPROPERTY(BlueprintReadOnly) bool bWinded = false;
     UPROPERTY(BlueprintReadOnly) bool bStale = false; // he has learnt this hiding place
+    UPROPERTY(BlueprintReadOnly) int32 Locker = -1; // shut inside this one
+    UPROPERTY(BlueprintReadOnly) bool bFound = false; // and he knows it
     UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
 };
 
@@ -103,13 +105,14 @@ public:
     virtual void PlayerTick(float DeltaTime) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     int32 GetSlot() const { return Slot; }
+    UFUNCTION(Exec) void Noite(int32 Night);
     UPROPERTY() TObjectPtr<class AMartStage> Stage;
 private:
     friend class AHappyMartState;
     UPROPERTY(Replicated) int32 Slot = -1; // which crew member this player drives
     double NextInputTime = 0;
     void Watch(const struct FMartMemberView& Self, const struct FMartView& View);
-    int32 Seen = 0;
+    int32 Seen = 0, Shut = -1;
     double ScareEnds = 0, NextWord = 0, NextShout = 0;
     TSharedPtr<class IVoiceCapture> Mic;
     float Loud = 0;

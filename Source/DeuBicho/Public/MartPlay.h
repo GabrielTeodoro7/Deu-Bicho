@@ -34,7 +34,9 @@ public:
     static FVector At(int32 Cell) { return World(Cell % Dock::Width * Dock::CellCm, Cell / Dock::Width * Dock::CellCm); }
     const UAnimSequence* Clip(const FName& Name) const;
     void Sound(USoundBase* What, const FVector& Where, float Volume, float Pitch = 1) const;
-    FVector Trail() const { return GuardPos - FRotator(0, GuardYaw, 0).Vector() * 95; } // where a captive is dragged
+    FVector Grip() const; // his right fist
+    const UPrimitiveComponent* Bulk() const;
+    float AlertAge = 0; // seconds since his mood changed
     float GuardFacing() const { return GuardYaw; }
     float Dread(const FVector& Where) const {
         const double Near2D = FMath::Min(FVector::Dist2D(GuardPos, Where), bButcher ? FVector::Dist2D(ButcherPos, Where) : 1.e9);
@@ -55,6 +57,9 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Fuse;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Door;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> CageDoor;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Torch; // the paw holding it, seen in first person
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Locker;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> LockerDoor;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cart;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Carton;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Skin;
@@ -79,11 +84,17 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> FuseView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> DoorView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Bars[2];
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Hinges[5];
+    float Swing[5] = {}, Ajar[5] = {};
+    int32 Inside[5] = {-1, -1, -1, -1, -1};
+    TArray<int32> Mood; // last status seen of each member
+    bool bStruck = false;
     UPROPERTY() TObjectPtr<UBoxComponent> DoorWall;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Guard;
     UPROPERTY() TObjectPtr<UCapsuleComponent> GuardBody;
     UPROPERTY() TObjectPtr<UAudioComponent> ChaseVoice;
     UPROPERTY() TObjectPtr<AActor> Shutter; // the dock's roller door, tagged Doca by mapa.py
+    UPROPERTY() TArray<TObjectPtr<AActor>> Eyes; // security cameras, tagged Vigia
     UPROPERTY() TArray<TObjectPtr<AActor>> Mains; // lights on the store's power
     FVector GuardPos = FVector::ZeroVector;
     float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100, Lift = 0;
@@ -103,6 +114,7 @@ private:
     UBoxComponent* Wall(const FVector& Centre, const FVector& Half, FName Tag = NAME_None, bool bCamera = true);
     void ShowGuard(const AHappyMartState& State, float Dt);
     void ShowButcher(const AHappyMartState& State, float Dt);
+    void ShowLockers(const AHappyMartState& State, float Dt);
     USkeletalMeshComponent* Monster(USkeletalMesh* Mesh, float Size);
     void ShowItems(const AHappyMartState& State, float Dt);
 };

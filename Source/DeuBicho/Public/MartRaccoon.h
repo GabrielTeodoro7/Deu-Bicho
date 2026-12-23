@@ -11,6 +11,7 @@ class UAnimSequence;
 class UBoxComponent;
 class UCameraComponent;
 class UPointLightComponent;
+class USpotLightComponent;
 class USpringArmComponent;
 class UVOIPTalker;
 class UStaticMeshComponent;
@@ -31,6 +32,7 @@ public:
     float Mouth = 0; // 0..1
     const UAnimSequence* Arms = nullptr; // replaces the arms of whatever is playing
     float ArmsWeight = 0;
+    float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
@@ -71,10 +73,27 @@ public:
     UPROPERTY(Replicated) int32 Slot = -1;
     UPROPERTY(Replicated) uint8 Voice = 0; // how loud this player is speaking
     bool Dragged() const;
+    UPROPERTY(Replicated) bool bLamp = false;
+    UFUNCTION(Server, Reliable) void ServerView(bool bFirst, bool bLight);
+    void Look(bool bFirst, bool bLight) { bEyes = bFirst; bLamp = bLight; ServerView(bFirst, bLight); }
+    bool Eyes() const { return bEyes; }
+    bool FirstPerson() const; // seen from inside his head right now
+    void Struck(const FVector& From); // server: thrown back by a blow
+    void Jolt(const FVector& From); // owner: the head snaps with it
+    int32 Felt = 0; // last status the server reacted to
     bool bDriven = false;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 private:
+    bool bEyes = true, bPulled = false;
+    float EyeBlend = 1, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
+    FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector; // the free end of a body held by the ankle
+    FRotator Aim = FRotator::ZeroRotator;
+    FQuat Sway = FQuat::Identity;
+    UPROPERTY() TObjectPtr<USpotLightComponent> Torch;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;
+    void Pull(float Dt);
+    void Shine(float Dt);
     UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
     UPROPERTY() TObjectPtr<AMartStage> Stage;
     UPROPERTY() TObjectPtr<UVOIPTalker> Talker;

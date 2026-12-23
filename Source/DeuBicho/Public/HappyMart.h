@@ -8,7 +8,7 @@
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
 enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag, Tidy };
 // What the store's loudspeaker is saying.
-enum class ECall : uint8 { None, Midnight, Overtime, Truck, Spill };
+enum class ECall : uint8 { None, Midnight, Overtime, Truck, Spill, Cut };
 
 namespace deubicho {
 class HappyMart : Walker {
@@ -37,7 +37,13 @@ public:
     const Point c=Centre(cell);
     return d<0 ? c : Point{c.x+Dock::DX[d]*106,c.y+Dock::DY[d]*106};
   }
-  static constexpr double Reach=125,Hauling=240;
+  // Lockers. Shut inside one, nobody sees you. Your voice still comes through the vents.
+  struct FLocker { int cell; double x,y,yaw; };
+  static constexpr int Lockers=5;
+  static constexpr FLocker LockerAt[Lockers]={{Dock::Index(6,0),1200,-68,90},{Dock::Index(9,0),1800,-68,90},{Dock::Index(0,10),-62,2000,0},{Dock::Index(11,9),2128,1800,0},{Dock::Index(5,9),1072,1800,180}};
+  static int LockerNear(Point p) { for (int i=0;i<Lockers;++i) if (Gap(p,{LockerAt[i].x,LockerAt[i].y})<LockerReach) return i; return -1; }
+  int Locker(int m) const { return game.Valid(m) ? locker[m] : -1; }
+  static constexpr double Reach=125,Hauling=240,LockerReach=135;
   // cm per second. The pawn and the rehearsal share these.
   static constexpr double Pace(EStealthMove s) { return s==EStealthMove::Run ? 340 : s==EStealthMove::Walk ? 150 : 80; }
   // A full pack is slower than he is. Greed has to be a choice.
@@ -47,7 +53,7 @@ public:
   bool Place(int m,double x,double y,EStealthMove stance,bool moving) {
     if (!game.Running() || !game.Valid(m) || !std::isfinite(x) || !std::isfinite(y) || stance>EStealthMove::Run) return false;
     auto& a=game.Crew[m];
-    if (!a.Standing() && !a.Fallen()) return false;
+    if ((!a.Standing() && !a.Fallen()) || locker[m]>=0) return false;
     int next=CellAt({x,y});
     if (next<0) return false;
     if (!floor.Open(next)) next=a.cell; // leaning on a shut door still counts as this side of it
@@ -67,6 +73,7 @@ public:
     return true;
   }
   int Cargo() const { return cargo; }
+  void Lamp(int m,bool on) { if (game.Valid(m)) lamp[m]=on; }
   double Wriggle() const { return double(wriggle)/Fight; }
   const Butcher& Blind() const { return butcher; }
   int Tosses(int m) const { return distractions[m]; }
@@ -82,7 +89,10 @@ public:
   }
   void Clatter(double x,double y) { // also a player's own voice
     const int c=CellAt({x,y});
-    if (c<0 || ticks<=Calm || !Sound(c)) return;
+    if (c<0 || ticks<=Calm) return;
+    const bool heard=Sound(c);
+    Betray(c);
+    if (!heard) return;
     for (int i=0;i<game.Humans;++i) if (game.Crew[i].cell==c) loud[i]=ticks+10;
   }
   bool Trip() { // a cart to the shins: 2 s on the floor, then 15 s of balance
@@ -96,6 +106,7 @@ public:
   Point Stands(int m) const { return at[m]; }
   // He remembers. The third time somebody uses the same spot, it is on his round.
   static constexpr int Known=3;
+  bool Found(int m) const { return found[m]; }
   bool Stale(int m) const { return Hidden(m) && habit[game.Crew[m].cell]>=Known-1; }
   bool Hidden(int m) const { return game.Valid(m) && hidden[m]; }
   bool DoorClosed() const { return floor.ClosedDoor==Door; }
@@ -103,7 +114,7 @@ public:
 
   void Start(unsigned seed,int count,Tuning rules={},int night=1) {
     *this=HappyMart{};
-    night=std::clamp(night,1,99);
+    shift=night=std::clamp(night,1,99);
     game.Start(UHeistRules::ForCrew(count,0).LootTarget+2*std::min(night-1,5),count,rules);
     rng=seed;
     cage=Next()%2 ? Dock::Index(0,0) : Dock::Index(16,0);
@@ -169,6 +180,16 @@ public:
     if (!game.Free(m)) return false;
     const int p=a.cell;
     if (action==Command::Use) {
+      if (locker[m]>=0) { Leave(m); return true; }
+      if (const int l=LockerNear(at[m]); l>=0 && LockerAt[l].cell==p && a.Standing() && game.Passenger(m)<0 && !game.Bags[m].bCarryingHeavy) {
+        for (int i=0;i<game.Humans;++i) if (locker[i]==l) return false; // one raccoon per locker
+        found[m]=(Danger() && floor.Clear(guard,p)) || habit[p]>=Known-1; // he watched the door close, or he knows this one
+        locker[m]=l;
+        at[m]={LockerAt[l].x,LockerAt[l].y};
+        Hide(m,true);
+        Sound(p,EStealthMove::Walk,false);
+        return true;
+      }
       if (p==Exit && game.Deliver(m,0)>0) return true;
       if (p==Security && !game.Evidence && game.Power.powered(C::Cameras)) {
         game.Evidence=true; // The register recorded a sale after the store closed.
@@ -221,10 +242,13 @@ public:
 private:
   static constexpr double Limit=600;
   // The shift runs from 23:00 to 06:00. Hours past midnight count on from 24.
-  static constexpr int At(int hour) { return int((hour-23)*Limit/7/Step); }
+  static constexpr int At(double hour) { return int((hour-23)*Limit/7/Step); }
   bool Late() const { return ticks>=At(26); }
   void Announce(ECall what,int cell=-1) { call=what; callCell=cell; callEnds=ticks+120; }
   int callCell=-1;
+  int shift=1,firm=0;
+  bool lamp[4]={}, cutting=false, found[4]={};
+  int locker[4]={-1,-1,-1,-1};
   // Ticks of 50 ms: 20 s asleep, 1 s of warning, .55 s of wind-up, 3 s to run after a blow.
   static constexpr int Calm=400,Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14,Order=50;
   FHeistSession game;
@@ -286,6 +310,10 @@ private:
     if (now && !hidden[m]) ++habit[game.Crew[m].cell];
     hidden[m]=now;
   }
+  void Leave(int m) { if (locker[m]>=0) { at[m]=Centre(LockerAt[locker[m]].cell); locker[m]=-1; found[m]=hidden[m]=false; } }
+  void Betray(int cell) { // a voice inside a locker carries four cells
+    for (int i=0;i<game.Humans;++i) if (locker[i]>=0 && game.Crew[i].cell==cell && Dock::Manhattan(guard,cell)<=4) found[i]=true;
+  }
   // The habit he has not checked yet that is closest to him.
   int Suspect() const {
     int best=-1;
@@ -293,7 +321,7 @@ private:
       if (habit[c]>=Known && c!=guard && c!=cage && (best<0 || Dock::Manhattan(c,guard)<Dock::Manhattan(best,guard))) best=c;
     return best;
   }
-  bool Exposed(int i) const { return !hidden[i] || Danger() || (clue==game.Crew[i].cell && habit[clue]>=Known); }
+  bool Exposed(int i) const { return locker[i]>=0 ? found[i] : !hidden[i] || Danger() || (clue==game.Crew[i].cell && habit[clue]>=Known); }
   bool Prey(int i,double reach) const {
     const auto& a=game.Crew[i];
     return (a.Standing() || a.Fallen()) && Gap(at[i],body)<reach && floor.Clear(guard,a.cell);
@@ -304,13 +332,16 @@ private:
     if (a.state!=S::Captured) { cargo=-1; Begin(EFiscalAct::Recover,Miss); return; }
     act=EFiscalAct::Drag;
     timer=0;
+    if (ticks<firm) { Turn(at[cargo]); return; } // the hand closes before he walks
     const int gate=Dock::Neighbor(cage,Dock::Down);
     Point to=Centre(gate);
     if (!Toward(floor,gate,to)) to=Centre(gate);
     Advance(floor,to,Hauling);
     a.cell=guard;
-    at[cargo]={body.x-std::cos(heading)*95,body.y-std::sin(heading)*95};
-    if (!floor.Open(CellAt(at[cargo]))) at[cargo]=body;
+    Point tail={body.x-std::cos(heading)*95,body.y-std::sin(heading)*95};
+    if (!floor.Open(CellAt(tail))) tail=body;
+    const double slack=Gap(at[cargo],tail),pull=slack>30 ? 30/slack : 1; // the body swings round behind him, it does not jump
+    at[cargo]={at[cargo].x+(tail.x-at[cargo].x)*pull,at[cargo].y+(tail.y-at[cargo].y)*pull};
     if (Gap(body,Centre(gate))>12) return;
     a.cell=cage;
     at[cargo]=Centre(cage);
@@ -340,6 +371,7 @@ private:
       return;
     }
     constexpr int route[]={1,15,86,100,173,185};
+    if (cutting && alert.State==EFiscalState::Patrol) clue=Switch; // he has decided the lights are a waste
     if (clue<0 || !floor.Open(clue)) clue=route[Next()%6];
     Dock::FFloor mine=floor;
     mine.bTables=floor.Tile(clue)!='H' && floor.Tile(guard)!='H';
@@ -348,6 +380,11 @@ private:
     Point to=goal;
     if (!Toward(mine,clue,to)) { clue=-1; return; }
     if (Gap(body,goal)<8) {
+      if (cutting && guard==Switch) {
+        cutting=false;
+        game.Power.setGenerator(false);
+        Announce(ECall::Cut);
+      }
       Begin(EFiscalAct::Look,Glance);
       if (guard==clue) habit[clue]=0;
       const int suspect=Suspect();
@@ -360,10 +397,11 @@ private:
   // The wind-up is readable, so stepping away makes him miss.
   void Land() {
     if (!Prey(victim,180)) { Begin(EFiscalAct::Recover,Miss); return; }
+    Leave(victim); // dragged out by the leg
     const auto& a=game.Crew[victim];
     if (a.Fallen() || a.state==S::Recovered) {
       game.OnCaught(victim,cage);
-      if (a.state==S::Captured) { cargo=victim; wriggle=0; Haul(); return; }
+      if (a.state==S::Captured) { cargo=victim; wriggle=0; firm=ticks+14; Haul(); return; }
     } else game.Damage(victim);
     immunity[victim]=Stagger;
     Begin(EFiscalAct::Recover,Stagger);
@@ -374,6 +412,8 @@ private:
     lock=std::max(0.,lock-Step);
     if (ticks==At(24)) Announce(ECall::Midnight);
     if (ticks==At(26)) Announce(ECall::Overtime);
+    if ((shift>1 && ticks==At(23.5)) || ticks==At(25.5) || ticks==At(27.5)) cutting=true;
+    if (!game.Power.powered(C::Lights)) cutting=false;
     if (ticks==At(29)) { Announce(ECall::Truck); noise=Exit; } // he goes to meet the truck, right where you leave
     if (spill>=0 && ticks>=spillAt) { Announce(ECall::Spill,spill); noise=spill; spill=-1; }
     if (lock<1e-8) lock=0;
@@ -388,9 +428,9 @@ private:
       if (!a.Standing() && !a.Fallen()) continue;
       game.SetInZone(i,a.cell==Exit);
       const bool loaded=game.Passenger(i)>=0;
-      const bool dark=!game.Power.powered(C::Lights) && Dock::Manhattan(guard,a.cell)>(loaded?4:2);
+      const bool dark=!game.Power.powered(C::Lights) && Dock::Manhattan(guard,a.cell)>(lamp[i]?6:loaded?4:2); // a torch gives you away
       const bool camera=game.Power.powered(C::Cameras) && floor.Sees(Switch,Dock::Down,a.cell,hidden[i]);
-      if (camera || (!dark && floor.Sees(guard,facing,a.cell,hidden[i] && !loaded))) {
+      if (locker[i]<0 && (camera || (!dark && floor.Sees(guard,facing,a.cell,hidden[i] && !loaded)))) {
         if (seen<0 || Gap(at[i],body)<Gap(quarry,body)) { seen=a.cell; quarry=at[i]; }
         close|=Gap(at[i],body)<350;
       }
@@ -416,7 +456,7 @@ private:
     if (butcher.Here() && ticks>Calm) {
       int near=-1;
       for (int i=0;i<game.Humans;++i)
-        if (game.Crew[i].Standing() && immunity[i]<=0 && (near<0 || Gap(at[i],butcher.body)<Gap(at[near],butcher.body))) near=i;
+        if (game.Crew[i].Standing() && locker[i]<0 && immunity[i]<=0 && (near<0 || Gap(at[i],butcher.body)<Gap(at[near],butcher.body))) near=i;
       const bool reach=near>=0 && floor.Clear(butcher.guard,game.Crew[near].cell);
       // He does not take prisoners. Whoever he hits stays on the floor for a friend, or for the Fiscal.
       if (butcher.Tick(floor,reach ? Gap(at[near],butcher.body) : 9999,near>=0 ? at[near] : Point{},near>=0 && ticks<loud[near])) {

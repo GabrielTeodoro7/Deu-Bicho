@@ -110,6 +110,7 @@ int main() {
     n.Start(5,1);
     assert(m.State().Round.LootTarget==n.State().Round.LootTarget+6 && m.State().Loot.Count>n.State().Loot.Count);
     assert(M::Burden(0)==1 && M::Burden(12)*M::Pace(EStealthMove::Run)<300 && M::Burden(3)<1);
+    m.Start(5,1); // from night 2 on he may cut the power before midnight
     m.Tick(85); assert(m.State().Power.powered(M::C::Lights) && m.Call()==ECall::None);
     m.Tick(1);  assert(!m.State().Power.powered(M::C::Lights) && m.Call()==ECall::Midnight && m.Hour()>=24);
     m.Tick(8);  assert(m.Call()==ECall::None);
@@ -117,6 +118,46 @@ int main() {
     m.Spill(at.x,at.y);
     m.Tick(3.9); assert(m.Call()==ECall::None);
     m.Tick(.2);  assert(m.Call()==ECall::Spill && m.CallCell()==Dock::Index(13,8));
+  }
+  { // lockers: reachable, one each, blind to his eyes, not to a voice
+    int safe=0,caught=0;
+    for (int l=0;l<M::Lockers;++l) { assert(floor.Tile(M::LockerAt[l].cell)=='.'); assert(M::LockerNear(M::Centre(M::LockerAt[l].cell))==l); }
+    for (unsigned seed=0;seed<64;++seed) for (int talk=0;talk<2;++talk) {
+      m.Start(seed,2);
+      const auto c=M::Centre(M::LockerAt[3].cell);
+      m.Place(0,c.x,c.y,EStealthMove::Walk,false);
+      m.Place(1,c.x,c.y,EStealthMove::Walk,false);
+      assert(m.Do(0,A::Use) && m.Locker(0)==3 && m.Hidden(0) && !m.Do(1,A::Use) && !m.Place(0,c.x,c.y,EStealthMove::Walk,true));
+      const auto far=M::Centre(M::Exit);
+      m.Place(1,far.x,far.y,EStealthMove::Walk,false);
+      for (int t=0;t<9000 && m.State().Running() && m.State().Crew[0].state==ECrewStatus::Healthy;++t) {
+        if (talk && t%20==0) m.Clatter(c.x,c.y);
+        m.Tick(.05);
+      }
+      const bool hurt=m.State().Crew[0].state!=ECrewStatus::Healthy;
+      if (talk) caught+=hurt; else safe+=!hurt;
+      if (!hurt && m.State().Running()) assert(m.Do(0,A::Use) && m.Locker(0)<0 && !m.Hidden(0));
+      if (hurt) assert(m.Locker(0)<0);
+    }
+    printf("armario: %d/64 a salvo calado, %d/64 pego falando\n",safe,caught);
+    assert(safe==64 && caught>=60);
+    // With the generator back on after midnight he walks over and kills the lights himself.
+    int own=0;
+    for (unsigned seed=0;seed<32;++seed) {
+      m.Start(seed,1);
+      const auto hide=[&] { const auto l=M::Centre(M::LockerAt[2].cell); m.Place(0,l.x,l.y,EStealthMove::Walk,false); assert(m.Do(0,A::Use)); };
+      hide();
+      m.Tick(90);
+      assert(!m.State().Power.powered(M::C::Lights) && m.Do(0,A::Use));
+      const auto g=M::Centre(M::Switch);
+      m.Place(0,g.x,g.y,EStealthMove::Walk,false);
+      if (!m.Do(0,A::Use) || !m.State().Power.powered(M::C::Lights)) continue; // he is standing in the doorway
+      hide();
+      for (int t=0;t<4000 && m.Call()!=ECall::Cut;++t) m.Tick(.05);
+      if (m.Call()==ECall::Cut) { assert(!m.State().Power.powered(M::C::Lights) && m.Guard()==M::Switch); ++own; }
+    }
+    printf("apagou a luz sozinho em %d/32\n",own);
+    assert(own>=20);
   }
   int tidied=0;
   for (unsigned seed=0;seed<64;++seed) {

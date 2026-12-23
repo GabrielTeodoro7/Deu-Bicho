@@ -100,6 +100,15 @@ def achados():
     p = Peca(); g = np.random.default_rng(3); p.cx(0, -.2, 0, 1.9, .5, 1.05, 'azul').cx(0, -.2, 1.05, 2, .6, .05, 'madeira').cx(0, .55, 0, 1.9, .35, 2.1, 'escuro')
     for z in (.4, .95, 1.5): p.cx(0, .36, z, 1.85, .04, .03, 'aco'); [p.cx(x, .33, z+.03, .28, .1, g.uniform(.12, .35), ('papelao', 'verm', 'verde', 'creme')[int(g.integers(4))]) for x in (-.7, -.35, 0, .35, .7)]
     return p.rolo((.6, -.25, 1.1), (.6, -.25, 1.16), .06, 'amarelo', n=14).placa(5, 0, .36, 2.12, 1.9, .42)
+def armario():                                      # armario de funcionario, sem a porta; frente em -Y
+    p = Peca(); p.cx(0, .245, .08, .66, .02, 1.82, 'aco').cx(-.325, 0, .08, .02, .5, 1.82, 'aco').cx(.325, 0, .08, .02, .5, 1.82, 'aco').cx(0, 0, 1.9, .7, .54, .03, 'aco').cx(0, 0, .06, .66, .5, .03, 'escuro').cx(0, 0, 0, .6, .44, .06, 'preto').cx(0, .16, 1.55, .6, .16, .02, 'escuro')
+    [p.rolo((x, .2, 1.5), (x, .17, 1.44), .006, 'inox', n=6) for x in (-.18, 0, .18)]; p.cx(.16, .2, .75, .2, .05, .72, 'verm').cx(-.18, .12, 1.57, .16, .14, .12, 'papelao'); return p.placa(13, 0, -.262, 1.935, .6, .14).cx(0, -.255, 1.925, .62, .01, .16, 'escuro')
+def armario_porta():                                # dobradica em x=0, abre para -Y; a fresta fica na altura do olho do guaxinim
+    p = Peca(); L = .62; c = 'azul'; p.cx(L/2, 0, 0, L, .016, .5, c).cx(L/2, 0, .92, L, .016, .86, c)
+    for x in (.05, L-.05): p.cx(x, 0, .5, .1, .016, .42, c)
+    for k in range(5): p.cx(L/2, 0, .515+k*.085, L-.2, .02, .032, c)
+    for k in range(4): p.cx(L/2, -.01, 1.5+k*.05, .3, .008, .018, 'preto')
+    return p.cx(L-.06, -.02, .98, .03, .03, .14, 'inox').cx(L/2, -.012, 1.32, .2, .006, .07, 'creme').cx(.3, -.011, .2, .5, .004, .012, 'escuro')
 def jaula_porta():                                  # frente da jaula; o jogo abre quando ela esta vazia
     p = Peca(); [p.rolo((t, 0, 0), (t, 0, 2.4), .018, 'aco', n=6) for t in np.arange(0, 1.91, .19)]; [p.cx(.95, 0, z, 1.95, .05, .05, 'verm') for z in (.03, 1.2, 2.37)]; return p.cx(1.75, -.04, 1.0, .16, .06, .2, 'amarelo')
 def grade_loja():                                   # porta de enrolar vazada: a loja esta fechada
@@ -144,7 +153,7 @@ def piso(w, h):
     return p.add(V, np.concatenate([a+(0, 1, 2), a+(0, 2, 3)]), np.repeat(c, 4, 0)).cx(0, 0, -.2, w, h, .197, 'preto')
 def pecas():
     d = {'Rack%d' % k: rack(20+k, False) for k in range(3)}; d.update({'RackDuplo%d' % k: rack(40+k, True) for k in range(2)})
-    d.update(Geladeira=geladeira(), Acougue=balcao(True), Padaria=balcao(False), Caixa=caixa(), Esconderijo=esconderijo(), Palete=palete(), Gerador=gerador(), Seguranca=seguranca(), Achados=achados(), Jaula=jaula(), JaulaPorta=jaula_porta(), GradeLoja=grade_loja(), CaixaPapelao=papelao(), MesaPromo=mesa_promo(), Doca=doca(), DocaPorta=doca_porta(), Portas=portas(), Carrinho=carrinho(), Cestos=cestos(), LampadaOn=lampada(True), LampadaOff=lampada(False), Camera=camera(), Pilar=pilar(), Cavalete=cavalete(), Grade=grade(), Poca=mancha(1, 0), Rastro=mancha(2, 3.2), Piso=piso(36, 28), Letreiro=parede_sinal(0, 8, 2), PlacaAcougue=parede_sinal(1, 4, 1), PlacaPadaria=parede_sinal(2, 4, 1), PlacaSorria=parede_sinal(12, 2.4, .6))
+    d.update(Geladeira=geladeira(), Acougue=balcao(True), Padaria=balcao(False), Caixa=caixa(), Esconderijo=esconderijo(), Palete=palete(), Gerador=gerador(), Seguranca=seguranca(), Achados=achados(), Jaula=jaula(), JaulaPorta=jaula_porta(), Armario=armario(), ArmarioPorta=armario_porta(), GradeLoja=grade_loja(), CaixaPapelao=papelao(), MesaPromo=mesa_promo(), Doca=doca(), DocaPorta=doca_porta(), Portas=portas(), Carrinho=carrinho(), Cestos=cestos(), LampadaOn=lampada(True), LampadaOff=lampada(False), Camera=camera(), Pilar=pilar(), Cavalete=cavalete(), Grade=grade(), Poca=mancha(1, 0), Rastro=mancha(2, 3.2), Piso=piso(36, 28), Letreiro=parede_sinal(0, 8, 2), PlacaAcougue=parede_sinal(1, 4, 1), PlacaPadaria=parede_sinal(2, 4, 1), PlacaSorria=parede_sinal(12, 2.4, .6))
     d.update({'Aereo%d' % k: aereo(7+k) for k in range(5)}); d.update({'Item%02d' % i: Peca().prod(i, 0, 0, 0) for i in range(len(P_))})
     d.update(Kit=Peca().cx(0, 0, 0, .34, .14, .24, 'branco').cx(0, -.073, .05, .05, .006, .14, 'verm').cx(0, -.073, .095, .14, .006, .05, 'verm').cx(0, 0, .25, .12, .03, .02, 'escuro'), Fusivel=Peca().rolo((0, 0, .02), (0, 0, .09), .05, 'inox', n=14).rolo((0, 0, .09), (0, 0, .27), .042, quente, 'luz', n=14).rolo((0, 0, .27), (0, 0, .34), .05, 'inox', n=14)); return d
 def glb(d, saida):

@@ -125,9 +125,15 @@ def prateleira(B, f, n=22):                         # estica na ponta dos pes, p
     P0, _ = parado(B, 0, 90); P1 = dict(P0); P1['quadril'] = (rot('x', 6)@rot('z', 12), (0, -.03, .035)); P1['coluna'] = gira(8); P1['peito'] = gira(4, 0, 16); P1['cabeca'] = gira(-20); P1['bracoD'] = (rot('x', -128)@rot('y', 6), O); P1['antebracoD'] = X_(-6); P1['maoD'] = X_(18); P1['bracoE'] = (rot('x', -70)@rot('y', -10), O); P1['antebracoE'] = X_(-30); [perna(P1, B, l, (.03, .05*AL+.05), 34) for l in 'ED']
     P2 = dict(P0); P2['bracoD'] = (rot('x', -150)@rot('y', 16), O); P2['antebracoD'] = X_(-100); P2['peito'] = gira(-4, 0, -14); P2['cabeca'] = gira(0, 0, -26); e = lambda x: x*x*(3-2*x); k = np.interp(f, [0, 6, 9, 15, n], [0, 1, 1, 2, 3])
     return (junta(P0, P1, e(k)) if k <= 1 else junta(P1, P2, e(k-1)) if k <= 2 else junta(P2, P0, e(k-2))), O
+def puxado(B, f, n=24):                             # pendurado pelo tornozelo direito: a outra perna esperneia, as patas arranham o chao
+    w = 2*np.pi*f/n; P = dict(quadril=(rot('z', 9*np.sin(w)), O), coluna=gira(-9+4*np.sin(w), 0, 9*np.sin(w)), peito=gira(-12, 0, 13*np.sin(w-.5)), cabeca=gira(-26+7*np.sin(2*w), 0, 20*np.sin(w-1))); P['coxaD'] = (rot('y', 6), O); P['canelaD'] = X_(0); P['peD'] = X_(38)
+    q = np.sin(2*w); P['coxaE'] = (rot('x', -34-34*q)@rot('y', -14), O); P['canelaE'] = X_(62+34*np.cos(2*w)); P['peE'] = X_(20)
+    for lado, g in (('E', 1), ('D', -1)): c = np.sin(w+(np.pi if g < 0 else 0)); P['braco'+lado] = (rot('x', -132-30*c)@rot('y', -20*g), O); P['antebraco'+lado] = X_(-34+26*c); P['mao'+lado] = X_(24)
+    for i in range(4): P['rabo%d' % (i+1)] = gira(x=-10, z=14*np.sin(w-i*.8))
+    return P, O
 def clipes(B):
     laco = lambda g, n: [g(k % n) for k in range(n+1)]; o = [('Parado', FPS, laco(lambda f: parado(B, f, 90), 90), 'LINEAR'), ('FurtivoParado', FPS, laco(lambda f: parado(B, f, 60, True), 60), 'LINEAR')]
-    o += [(k, FPS, laco(lambda f, k=k: marcha(B, k, f), CICLO[k][0]), 'LINEAR') for k in ('Andar', 'Correr', 'Furtivo')]+[('Mancar', FPS, laco(lambda f: mancar(B, f), 14), 'LINEAR'), ('Tremer', FPS, laco(lambda f: tremer(B, f), 48), 'LINEAR'), ('Ofegar', FPS, laco(lambda f: ofegar(B, f), 24), 'LINEAR'), ('Segurar', FPS, [segurar(B, 0)]*2, 'LINEAR'), ('Ar', FPS, laco(lambda f: no_ar(B, f), 30), 'LINEAR'), ('Caido', FPS, laco(lambda f: chao_(B, f, 60, False), 60), 'LINEAR'), ('Rastejar', FPS, laco(lambda f: chao_(B, f, 30, True), 30), 'LINEAR')]
+    o += [(k, FPS, laco(lambda f, k=k: marcha(B, k, f), CICLO[k][0]), 'LINEAR') for k in ('Andar', 'Correr', 'Furtivo')]+[('Mancar', FPS, laco(lambda f: mancar(B, f), 14), 'LINEAR'), ('Tremer', FPS, laco(lambda f: tremer(B, f), 48), 'LINEAR'), ('Ofegar', FPS, laco(lambda f: ofegar(B, f), 24), 'LINEAR'), ('Puxado', FPS, laco(lambda f: puxado(B, f), 24), 'LINEAR'), ('Segurar', FPS, [segurar(B, 0)]*2, 'LINEAR'), ('Ar', FPS, laco(lambda f: no_ar(B, f), 30), 'LINEAR'), ('Caido', FPS, laco(lambda f: chao_(B, f, 60, False), 60), 'LINEAR'), ('Rastejar', FPS, laco(lambda f: chao_(B, f, 30, True), 30), 'LINEAR')]
     return o+[(k, FPS, [g(B, f) for f in range(n+1)], 'LINEAR') for k, g, n in (('Cocar', cocar, 75), ('PegarPrateleira', prateleira, 22), ('Cair', cair, 24), ('Levantar', levantar, 30), ('Pegar', pegar, 16), ('Apanhar', apanhar, 16))]
 def modelo(q, frac, dens=.5):
     import escultura as E
