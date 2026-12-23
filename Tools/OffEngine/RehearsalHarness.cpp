@@ -9,12 +9,12 @@ using A=M::Command;
 using S=ECrewStatus;
 struct Night { bool won=false; int chases=0,blows=0,caught=0,escapes=0; double seconds=0,firstChase=-1; };
 
-static Night play(unsigned seed,bool flees) {
+static Night play(unsigned seed,bool flees,int night=1) {
   M m;
-  m.Start(seed,1);
+  m.Start(seed,1,{},night);
   Night n;
   bool chased=false;
-  int strike=0,refuge=-1,since=0,known=m.Guard();
+  int chop=0,strike=0,refuge=-1,since=0,known=m.Guard();
   unsigned luck=seed*7919u+13;
   P was=m.Body();
   auto state=m.State().Crew[0].state;
@@ -73,10 +73,11 @@ static Night play(unsigned seed,bool flees) {
     was=now;
     const auto next=m.State().Crew[0].state;
     if (next!=state && (next==S::Wounded || next==S::Downed || next==S::Captured)) {
-      assert(strike>=10); // never without a readable wind-up
+      assert(strike>=10 || chop>=11); // never without a readable wind-up
       ++(next==S::Captured ? n.caught : n.blows);
     }
     strike=m.Act()==EFiscalAct::Strike ? strike+1 : 0;
+    chop=m.Blind().act==EButcherAct::Strike ? chop+1 : 0;
     state=next;
     const bool chase=m.Alert()==EFiscalState::Chase;
     if (chase && !chased) { ++n.chases; if (n.firstChase<0) n.firstChase=t*.05; assert(m.Act()==EFiscalAct::Notice || m.Act()==EFiscalAct::Strike); }
@@ -101,6 +102,10 @@ int main() {
     std::printf("%s: %d/256 wins, %.0f s a night, first chase at %.0f s in %d nights, %.1f chases, %.0f%% shaken off, %.1f blows, %.1f caught\n",
       flees?"runs away":"ignores him",wins[flees],seconds/256,first/std::max(1,seen),seen,chases/256.,100.*escapes/std::max(1,chases),blows/256.,caught/256.);
   }
+  int third=0;
+  for (unsigned seed=0;seed<256;++seed) third+=play(seed,true,3).won;
+  std::printf("night 3, with the butcher: %d/256 wins\n",third);
+  assert(third>=90 && third<wins[1]); // harder, never hopeless, even for a player who does not know his rule
   assert(wins[1]>wins[0]);          // running has to matter
   assert(wins[1]>=205); // a careful player can always make it out
 }
