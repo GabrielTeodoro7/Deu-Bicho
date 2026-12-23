@@ -66,6 +66,8 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) int32 Hero = 0; // 0 Bandit, 1 Chonky, 2 Sneaky, 3 Sparky
     UPROPERTY(BlueprintReadOnly) int32 Bot = -1; // personality of a computer raccoon, -1 for people
     UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
+    UPROPERTY(BlueprintReadOnly) float Gait = 1; // what water, load and who he is leave of his pace
+    UPROPERTY(BlueprintReadOnly) bool bSwept = false; // in the cage, and nobody saw him being dragged there
 };
 
 USTRUCT(BlueprintType)
@@ -88,6 +90,10 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) FVector2D GuardAt = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float GuardYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 GuardAct = 0;
+    UPROPERTY(BlueprintReadOnly) float GuardGlare = 0; // light gathered on his face, 1 blinds him
+    UPROPERTY(BlueprintReadOnly) float GuardWary = 0; // above 0 he keeps an arm over his eyes
+    UPROPERTY(BlueprintReadOnly) bool bAnnoyed = false; // squinting, slower, still coming
+    UPROPERTY(BlueprintReadOnly) int32 Fined = 0; // items he took back from the dock tonight
     UPROPERTY(BlueprintReadOnly) FVector2D ButcherAt = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float ButcherYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 ButcherAct = 0; // EButcherAct, 0 while he is not on shift
@@ -120,7 +126,6 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) uint8 Flashes = 0; // lightning so far
     UPROPERTY(BlueprintReadOnly) bool bDip = false;
     UPROPERTY(BlueprintReadOnly) bool bDead = false; // no torch works
-    UPROPERTY(BlueprintReadOnly) float Wade = 1; // walking pace left by the water
     UPROPERTY(BlueprintReadOnly) FVector DoubleAt = FVector::ZeroVector; // the impostor, zero when there is none
     UPROPERTY(BlueprintReadOnly) float DoubleYaw = 0;
     UPROPERTY(BlueprintReadOnly) bool bHumming = false; // the trainee, wherever he walks

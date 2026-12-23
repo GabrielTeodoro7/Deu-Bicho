@@ -34,7 +34,7 @@ public:
     float Gaze = 0, GazeUp = 0; // degrees the head turns on top of the clip
     void Look(const FVector* At, float Most, float Dt); // null looks ahead again
     const UAnimSequence* Arms = nullptr; // replaces the arms of whatever is playing
-    float ArmsWeight = 0;
+    float ArmsWeight = 0, ArmsAt = 0; // seconds into that clip
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;
@@ -70,6 +70,7 @@ public:
     float Pace() const;
     float OwnPace() const; // before the night has its say
     void Throw();
+    void Lob(const FVector& Where); // a computer raccoon: up and over, to that spot
     void Drive(const FVector& Stick, bool bRun, bool bCrouch, float FovBase, bool bCalm, float Fear);
     UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 floor, 1 throw, 2 shelf
     void Shake(float Amount) { Trauma = FMath::Min(1.f, Trauma + Amount); }
@@ -108,6 +109,7 @@ public:
     UFUNCTION(NetMulticast, Unreliable) void Say(uint8 What);
     FString Words; // what he is saying, for the subtitles
     double WordsEnd = 0;
+    void Utter(const TCHAR* Throat, int32 Variants, float Volume, float Pitch = 1); // Words, out of his mouth: the recording if there is one, else that noise
     bool bLed = false; // somebody else is moving this body
     int32 Felt = 0; // last status the server reacted to
     bool bDriven = false;

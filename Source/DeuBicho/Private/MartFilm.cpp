@@ -3,7 +3,6 @@
 #include "HappyMartState.h"
 #include "MartRaccoon.h"
 #include "Rules/Script.h"
-#include "Rules/Voices.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraActor.h"
@@ -259,9 +258,7 @@ void AMartFilm::Cues() {
         if (S.at <= Last || S.at > Clock) continue;
         static const TCHAR* Throat[] = {TEXT("VozBandit"), TEXT("VozChonky"), TEXT("VozSneaky"), TEXT("VozSparky"), nullptr, TEXT("GuaFeliz"), TEXT("VozLocutor"), TEXT("VozDom")};
         if (S.who >= 8 || !Throat[S.who] ) continue;
-        const char* Take = nullptr;
-        for (const auto& T : deubicho::Takes) if (T.who == S.who && FCStringAnsi::Strcmp(T.text, S.text) == 0) Take = T.sound;
-        if (USoundBase* Own = Take ? Stage->Noise(UTF8_TO_TCHAR(Take)) : nullptr) { UGameplayStatics::PlaySound2D(this, Own, 1); continue; } // the author's own performance
+        if (USoundBase* Own = Stage->Spoken(S.who, UTF8_TO_TCHAR(S.text))) { UGameplayStatics::PlaySound2D(this, Own, 1); continue; } // the author's own performance
         const int32 Kind = S.who < 4 ? int32(S.mood) + 1 : 1 + int32(S.at) % 2;
         Stage->Hear2D(*FString::Printf(TEXT("%s%d"), Throat[S.who], Kind), 0, .8f);
     }

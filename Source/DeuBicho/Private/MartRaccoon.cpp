@@ -39,7 +39,7 @@ static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32
 struct FMartAnimProxy : public FAnimInstanceProxy {
     explicit FMartAnimProxy(UAnimInstance* Owner) : FAnimInstanceProxy(Owner) {}
     TArray<UMartAnim::FLayer> Layers;
-    float Tail = 0, Mouth = 0, ArmsWeight = 0, Gaze = 0, GazeUp = 0;
+    float Tail = 0, Mouth = 0, ArmsWeight = 0, ArmsAt = 0, Gaze = 0, GazeUp = 0;
     const UAnimSequence* Arms = nullptr;
     // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
     static void Bend(FPoseContext& Out, FCSPose<FCompactPose>& World, FName Name, const FVector& Axis, float Degrees) {
@@ -61,6 +61,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         GazeUp = A->GazeUp;
         Arms = A->Arms;
         ArmsWeight = A->ArmsWeight;
+        ArmsAt = A->ArmsAt;
     }
     virtual bool Evaluate(FPoseContext& Out) override {
         Out.ResetToRefPose();
@@ -77,7 +78,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             FPoseContext Held(Out);
             Held.ResetToRefPose();
             FAnimationPoseData Data(Held);
-            Arms->GetAnimationPose(Data, FAnimExtractContext(0., false));
+            Arms->GetAnimationPose(Data, FAnimExtractContext(double(ArmsAt), false));
             const FBoneContainer& Container = Out.Pose.GetBoneContainer();
             for (const FCompactPoseBoneIndex B : Out.Pose.ForEachBoneIndex()) {
                 const FString Name = Container.GetReferenceSkeleton().GetBoneName(Container.MakeMeshPoseIndex(B).GetInt()).ToString();
@@ -298,8 +299,8 @@ const FMartMemberView* AMartRaccoon::Self() const {
 }
 
 float AMartRaccoon::Pace() const {
-    const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
-    return OwnPace() * (Tonight ? Tonight->View.Wade : 1); // the water takes its share
+    const auto* Me = Self();
+    return OwnPace() * (Me ? Me->Gait : 1);
 }
 float AMartRaccoon::OwnPace() const {
     const auto* Me = Self();
@@ -344,9 +345,13 @@ void AMartRaccoon::Say_Implementation(uint8 What) {
     const bool bCalm = What == uint8(EBuddySay::Found) || What == uint8(EBuddySay::Coming) || What == uint8(EBuddySay::Hiding);
     Words = bCalm && FMath::FRand() < .35f ? FString(UTF8_TO_TCHAR(deubicho::Bots[Kind % 6][FMath::RandRange(0, 4)].text)) : FString(Short[What]);
     WordsEnd = GetWorld()->GetTimeSeconds() + 1.8 + Words.Len() * .05;
-    if (!Stage) return;
     const bool bBad = What == uint8(EBuddySay::SawHim) || What == uint8(EBuddySay::Scared) || What == uint8(EBuddySay::HelpMe);
-    Stage->Hear(bBad ? TEXT("GuaSusto") : TEXT("GuaFeliz"), bBad ? 3 : 2, GetActorLocation(), .8f, .85f + .07f * Kind);
+    Utter(bBad ? TEXT("GuaSusto") : TEXT("GuaFeliz"), bBad ? 3 : 2, .8f, .85f + .07f * Kind);
+}
+void AMartRaccoon::Utter(const TCHAR* Throat, int32 Variants, float Volume, float Pitch) {
+    if (!Stage) return;
+    if (USoundBase* Take = Stage->Spoken(Hero, Words)) UGameplayStatics::SpawnSoundAttached(Take, GetMesh(), TEXT("cabeca"), FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, 1, 1, 0, Stage->GetNear());
+    else Stage->Hear(Throat, Variants, GetMesh()->GetSocketLocation(TEXT("cabeca")), Volume, Pitch);
 }
 
 AMartProp* AMartRaccoon::CartNear() const {
@@ -512,6 +517,13 @@ void AMartRaccoon::Throw() {
     AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(Toss, GetActorLocation() + FVector(0, 0, 34) + Toss.Vector() * 38), Toss.Vector() * 950 + GetVelocity() * .5f);
     ShowOnce(1);
 }
+void AMartRaccoon::Lob(const FVector& Where) {
+    const FVector From = GetActorLocation() + FVector(0, 0, 60), To = Where + FVector(0, 0, 15) - From;
+    const double Air = .35 + To.Size2D() / 900;
+    SetActorRotation(FRotator(0, To.Rotation().Yaw, 0));
+    AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(From), FVector(To.X, To.Y, To.Z + 490 * Air * Air) / Air);
+    ShowOnce(1);
+}
 
 // Sprinting into a shelf brings some of it down, and he hears it.
 void AMartRaccoon::MoveBlockedBy(const FHitResult& Impact) {
@@ -534,7 +546,8 @@ void AMartRaccoon::Tailor(USkeletalMeshComponent* Body, int32 Hero, const AMartS
     static const FLinearColor Hood[] = {{1, .08f, .06f}, {.95f, .55f, .06f}, {.12f, .42f, .16f}, {.42f, .16f, .7f}};
     static const FVector Build[] = {{1.05, 1.02, 1.05}, {1.16, 1.18, .97}, {.97, .97, 1.06}, {.90, .90, .87}};
     const int32 h = FMath::Clamp(Hero, 0, 3);
-    if (From->Breeds.IsValidIndex(h) && From->Breeds[h] && Body->GetSkeletalMeshAsset() != From->Breeds[h]) Body->SetSkeletalMesh(From->Breeds[h]); // four raccoons, four faces, the same bones
+    USkeletalMesh* Breed = From->Breeds.IsValidIndex(h) && From->Breeds[h] ? From->Breeds[h].Get() : From->Raccoon.Get();
+    if (Breed && Body->GetSkeletalMeshAsset() != Breed) Body->SetSkeletalMesh(Breed); // four raccoons, four faces, the same bones
     Body->SetRelativeScale3D(Build[h] * .85);
     for (int32 i = 0; i < Body->GetNumMaterials(); ++i) {
         if (!Cast<UMaterialInstanceDynamic>(Body->GetMaterial(i)) && From->Coat) Body->SetMaterial(i, From->Coat);

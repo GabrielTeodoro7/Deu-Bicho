@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
 static const FVector GSeats[] = {{38, 52, 26.5}, {-38, 52, 26.5}, {38, -30, 26.5}, {-38, -30, 26.5}}; // see MEDIDAS.txt
@@ -248,7 +249,7 @@ void AMartYard::Chat_Implementation(uint8 Which) {
             R->WordsEnd = GetWorld()->GetTimeSeconds() + 1.6 + R->Words.Len() * .055;
             static const TCHAR* Throat[] = {TEXT("VozBandit"), TEXT("VozChonky"), TEXT("VozSneaky"), TEXT("VozSparky")};
             const int32 Mood = R->Words.EndsWith(TEXT("?")) ? 2 : R->Words.EndsWith(TEXT("!")) ? 3 : 1;
-            if (Stage) Stage->Hear(*FString::Printf(TEXT("%s%d"), Throat[Who], Mood), 0, R->GetActorLocation() + FVector(0, 0, 30), .8f);
+            R->Utter(*FString::Printf(TEXT("%s%d"), Throat[Who], Mood), 0, .8f);
         }
     };
     const auto& T = deubicho::Talks[Which];
@@ -257,7 +258,8 @@ void AMartYard::Chat_Implementation(uint8 Which) {
     FTimerHandle Later;
     const int32 Other = T.other;
     const char* Answer = T.answer;
-    GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [Speak, Other, Answer] { Speak(Other, Answer); }), 1.1f + .05f * FCStringAnsi::Strlen(T.line), false);
+    const USoundBase* Take = Stage ? Stage->Spoken(T.who, UTF8_TO_TCHAR(T.line)) : nullptr; // nobody talks over a recording
+    GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [Speak, Other, Answer] { Speak(Other, Answer); }), Take ? Take->GetDuration() + .2f : 1.1f + .05f * FCStringAnsi::Strlen(T.line), false);
 }
 
 AMartYard::FReach AMartYard::Reach(const AMartRaccoon& Who, const FVector& Eye, const FVector& Way) const {
@@ -304,7 +306,7 @@ void AMartYard::Show(float Dt) {
     const FVector Door = Origin() + GDoor + FVector(0, 0, 140);
     if (bNew) {
         if (Peeking == uint8(ESign::LightDies)) Stage->Hear2D(TEXT("LuzCai"), 0, .35f);
-        if (Peeking == uint8(ESign::Chain)) Stage->Hear(TEXT("CorrenteTilinta"), 0, Door, .5f);
+        if (Peeking == uint8(ESign::Chain)) Stage->Hear(TEXT("CorrenteTilinta"), 4, Door, .5f);
         if (Peeking == uint8(ESign::Speaker)) Stage->Hear(TEXT("ChamadaErrada"), 0, Door, .35f);
         if (!Peeking) { Stage->Lurk(false); Stage->Neons(true); }
     }

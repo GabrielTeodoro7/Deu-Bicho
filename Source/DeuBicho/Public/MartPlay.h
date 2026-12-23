@@ -64,6 +64,7 @@ public:
     USoundBase* Noise(const TCHAR* Name, int32 Variants = 0) const;
     void Hear(const TCHAR* Name, int32 Variants, const FVector& Where, float Volume, float Pitch = 1) const { Sound(Noise(Name, Variants), Where, Volume, Pitch); }
     void Hear2D(const TCHAR* Name, int32 Variants, float Volume) const;
+    USoundBase* Spoken(int32 Who, const FString& Said) const; // the author's recording of that line, by hero. Null when there is none
     const deubicho::FAnnouncement* Ad = nullptr; // what the loudspeaker is saying between orders
     const deubicho::FLine* Radio = nullptr;
     float AdAge = 0;
@@ -186,6 +187,7 @@ private:
     float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100, Lift = 0;
     int32 LastAlert = 0;
     uint8 LastAct = 0, LastCall = 0;
+    double NextGrunt = 0;
     FName Idle = TEXT("F_Procurar");
     TMap<int32, FVector> Shown; // where each item was last drawn, so a grab can be seen
     TMap<int32, float> Flying;
@@ -216,6 +218,7 @@ private:
     void ShowEvent(const AHappyMartState& State, float Dt);
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Pool;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Double; // the impostor
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Borrowed; // and what it wears on its head
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Stranger;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Stare[2];
     UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Sky; // lightning through the glass
@@ -287,6 +290,7 @@ public:
 private:
     int32 Trophies = -1;
     float Unroll = 0; // the receipt in the corner
+    float Scorch = 0; // how much of this player's light his face is taking
     double OutUntil = 0, HintAt = 0, FaceAt[4] = {-9, -9, -9, -9};
     int32 Known = -1, Faces[4] = {0, 0, 0, 0};
     FString Hinted;

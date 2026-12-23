@@ -1,6 +1,7 @@
 #undef NDEBUG
 #pragma GCC diagnostic error "-Wshadow"
 #include "Rules/Lobby.h"
+#include "Rules/Voices.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -32,6 +33,10 @@ int main() {
   }
   { FSmallTalk t; int horn=0; for (double at=0;at<60;at+=.1) { t.Age(.1); horn+=t.Tick(.1,15,ETopic::Horn)>=0; } assert(horn>=2 && horn<=4); } // leaning on the horn for a minute
   for (const auto& t:Talks) { assert(std::strlen(t.line)<100 && (t.other>=0)==(*t.answer!=0) && t.other!=t.who); }
+  // A line here with no recording falls back to the made up voice. The number only changes when somebody records or writes one.
+  int mute=0; const auto Voiced=[&](int who,const char* text) { for (const auto& t:Takes) if (t.who==who && !std::strcmp(t.text,text)) return; ++mute; std::printf("sem gravacao: %d \"%s\"\n",who,text); };
+  for (const auto& t:Talks) { Voiced(t.who,t.line); if (t.other>=0) Voiced(t.other,t.answer); }
+  assert(mute==16);
   // The sign: it takes a while, the first one is never him, and he is gone as soon as somebody really looks.
   int watchers=0, nights=4000;
   for (int n=1;n<=nights;++n) {

@@ -91,6 +91,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
         const int32 Want=Players.IsValidIndex(i) ? Players[i]->Hero : -1;
         Roles[i]=Free.Contains(Want) ? Want : Free[0];
         Free.Remove(Roles[i]);
+        Mission.Cast(i,Roles[i]);
     }
     for (int32 i=Players.Num();i<Total;++i) {
         const int32 Kind=deubicho::Heroes[Roles[i]];
@@ -334,7 +335,9 @@ void AHappyMartState::Lead(int32 Index) {
     if (Next.command<0) return;
     const int32 Before=Mission.State().Bags[Index].Carried;
     const auto What=static_cast<deubicho::HappyMart::Command>(Next.command);
-    if (!Mission.Do(Index,What,Next.target,Next.stance) || What!=deubicho::HappyMart::Command::Use) return;
+    if (!Mission.Do(Index,What,Next.target,Next.stance)) return;
+    if (What==deubicho::HappyMart::Command::Throw) R->Lob(AMartStage::At(Next.target)); // the rules made the noise, this is the can everybody sees
+    if (What!=deubicho::HappyMart::Command::Use) return;
     const int32 Side=Dock::FFloor{}.Shelf(Mission.State().Crew[Index].cell);
     const bool bShelf=Mission.State().Bags[Index].Carried>Before && Side>=0;
     if (bShelf) R->SetActorRotation(FVector(Dock::DX[Side],Dock::DY[Side],0).Rotation());
@@ -473,22 +476,25 @@ void AHappyMartState::Glance() {
         }
     }
     Mission.Watch(bSeen);
-    // The Fiscal's eyes: from the front, within nine metres, right on the face.
+    // The Fiscal's eyes: from the front, right on the face. The needle reaches nine metres, the open beam six and is a quarter as strong.
     int32 Shiner=-1;
+    double Most=0;
     const auto B=Mission.Body();
     const FVector Face=AMartStage::World(B.x,B.y)+FVector(0,0,205);
-    for (int32 i=0;i<Mission.State().Humans && Shiner<0;++i) {
+    for (int32 i=0;i<Mission.State().Humans;++i) {
         const auto* R=Hero(i);
-        if (!R || !Mission.Narrow(i) || (!Mission.State().Crew[i].Standing() && !Mission.State().Crew[i].Fallen())) continue;
+        const bool bTight=Mission.Narrow(i);
+        if (!R || !R->bLamp || (!Mission.State().Crew[i].Standing() && !Mission.State().Crew[i].Fallen())) continue;
         const FVector Eye=R->GetActorLocation()+FVector(0,0,30), To=Face-Eye;
         const FVector Way=R->GetViewRotation().Vector();
         // He stoops and crawls, so any height of him will do.
-        if (To.Size2D()>900 || FVector::DotProduct(Way.GetSafeNormal2D(),To.GetSafeNormal2D())<.985 || FMath::Abs(Eye.Z+Way.Z/FMath::Max(Way.Size2D(),.1)*To.Size2D()-150)>110) continue;
+        if (To.Size2D()>(bTight ? 900 : 600) || FVector::DotProduct(Way.GetSafeNormal2D(),To.GetSafeNormal2D())<(bTight ? .985 : .96) || FMath::Abs(Eye.Z+Way.Z/FMath::Max(Way.Size2D(),.1)*To.Size2D()-150)>110) continue;
         if (FVector::DotProduct(FRotator(0,FMath::RadiansToDegrees(Mission.Heading()),0).Vector(),-To.GetSafeNormal2D())<.2) continue;
+        const double Gain=bTight ? FMath::Lerp(1.,.6,FMath::Clamp((To.Size2D()-450)/450,0.,1.)) : FMath::Lerp(.25,.1,FMath::Clamp((To.Size2D()-200)/400,0.,1.));
         FHitResult Hit;
-        if (!GetWorld()->LineTraceSingleByObjectType(Hit,Eye,Face,FCollisionObjectQueryParams(ECC_WorldStatic))) Shiner=i;
+        if (Gain>Most && !GetWorld()->LineTraceSingleByObjectType(Hit,Eye,Face,FCollisionObjectQueryParams(ECC_WorldStatic))) { Most=Gain; Shiner=i; }
     }
-    Mission.Glare(Shiner);
+    Mission.Glare(Shiner,Most);
     // The one on the ceiling hates light: a torch straight at him.
     const auto& Up=Mission.Above();
     bool bShone=false;
@@ -612,6 +618,8 @@ void AHappyMartState::Publish() {
         V.Locker=Mission.Locker(i);
         V.bFound=Mission.Found(i);
         V.Tosses=Mission.Tosses(i);
+        V.Gait=float(Mission.Gait(i));
+        V.bSwept=Mission.Swept(i);
     }
     View.Loot.Reset();
     for (int i=0;i<G.Loot.Count;++i) {
@@ -628,6 +636,10 @@ void AHappyMartState::Publish() {
     View.GuardAt=FVector2D(Mission.Body().x,Mission.Body().y);
     View.GuardYaw=float(FMath::RadiansToDegrees(Mission.Heading()));
     View.GuardAct=uint8(Mission.Act());
+    View.GuardGlare=float(Mission.Exposure());
+    View.GuardWary=float(Mission.Resist());
+    View.bAnnoyed=Mission.Annoyed();
+    View.Fined=Mission.Fined();
     const auto& B=Mission.Blind();
     View.ButcherAt=FVector2D(B.body.x,B.body.y);
     View.ButcherYaw=float(FMath::RadiansToDegrees(B.heading));
@@ -673,7 +685,6 @@ void AHappyMartState::Publish() {
     View.EventLine=UTF8_TO_TCHAR(N.Line());
     View.bDip=N.Dipping();
     View.bDead=Mission.Dead();
-    View.Wade=float(Mission.Wade());
     View.bHumming=Mission.Humming();
     View.bFading=Mission.Fading();
     View.bCameras=G.Power.powered(deubicho::PowerGrid::Circuit::Cameras);

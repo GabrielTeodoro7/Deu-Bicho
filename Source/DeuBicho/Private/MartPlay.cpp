@@ -4,6 +4,7 @@
 #include "MartFilm.h"
 #include "MartYard.h"
 #include "Rules/Script.h"
+#include "Rules/Voices.h"
 #include "Rules/Mode.h"
 #include "Rules/Director.h"
 #include "Camera/CameraActor.h"
@@ -80,6 +81,11 @@ USoundBase* AMartStage::Noise(const TCHAR* Name, int32 Variants) const {
 }
 void AMartStage::Hear2D(const TCHAR* Name, int32 Variants, float Volume) const {
     if (USoundBase* S = Noise(Name, Variants)) UGameplayStatics::PlaySound2D(this, S, Volume);
+}
+
+USoundBase* AMartStage::Spoken(int32 Who, const FString& Said) const {
+    for (const auto& T : deubicho::Takes) if (T.who == Who && Said.Equals(UTF8_TO_TCHAR(T.text))) return Noise(UTF8_TO_TCHAR(T.sound));
+    return nullptr;
 }
 
 // The store's own voice: hum, tension, far away noises that mean nothing, and announcements that sometimes lie.
@@ -452,7 +458,17 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         if (V.GuardAct != LastAct) {
             if (Act == EFiscalAct::Notice) A->Once(Clip(TEXT("F_Perceber")), 1, .06f);
             if (Act == EFiscalAct::Strike) A->Once(Clip(TEXT("F_Bote")), 1, .08f);
-            if (Act == EFiscalAct::Dazzled) { A->Once(Clip(TEXT("F_ProtegerOlhos")), 1, .06f); Hear(TEXT("FiscalLuz"), 0, GuardPos + FVector(0, 0, 170), 1); }
+            if (Act == EFiscalAct::Dazzled) { A->Once(Clip(TEXT("F_ProtegerOlhos")), 1, .06f); Hear(TEXT("FiscalLuz"), 0, GuardPos + FVector(0, 0, 170), 1); NextGrunt = GetWorld()->GetTimeSeconds() + 4; }
+            if (Act == EFiscalAct::Taunt) Hear(TEXT("FiscalFareja"), 0, GuardPos + FVector(0, 0, 170), .8f);
+            if (Act == EFiscalAct::Slam) { // somebody had his hands on the lock
+                A->Once(Clip(TEXT("F_BaterGrade")), 1, .08f);
+                FTimerHandle Later;
+                GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this] {
+                    Hear(TEXT("GradeBate"), 2, Bars->GetComponentLocation() + FVector(0, 0, 140), 1);
+                    const auto* Viewer = GetWorld()->GetFirstPlayerController();
+                    if (auto* R = Viewer ? Viewer->GetPawn<AMartRaccoon>() : nullptr) R->Shake(FMath::Clamp(1.1f - float(FVector::Dist(R->GetActorLocation(), GuardPos)) / 700, 0.f, .8f)); // Drive drops it for a calm camera
+                }), .4f, false);
+            }
             if (Act == EFiscalAct::Strike) { // the arm whistles before it lands
                 FTimerHandle Later;
                 GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this] { Hear(TEXT("FiscalGolpe"), 0, GuardPos + FVector(0, 0, 80), 1); }), .18f, false);
@@ -466,16 +482,19 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         }
         const bool bMoving = GuardSpeed > 25 && Act != EFiscalAct::Notice && Act != EFiscalAct::Strike;
         const bool bHauling = Act == EFiscalAct::Drag;
+        const bool bShield = (V.GuardWary > 0 || V.bAnnoyed) && (Act == EFiscalAct::Roam || Act == EFiscalAct::Look); // an arm over his eyes: he cannot run on it
         // Upright while he looks for you. On all fours once he has found you.
         if (!A->Busy() || (bMoving && (Act == EFiscalAct::Roam || (bHauling && !A->Playing(Clip(TEXT("F_Agarrar"))))))) {
-            if (bMoving && !bHauling && V.Alert == int32(EFiscalState::Chase)) A->Loop(Clip(TEXT("F_Quadrupede")), GuardSpeed / 275, .28f, true);
+            if (Act == EFiscalAct::Taunt || Act == EFiscalAct::Slam) A->Loop(Clip(TEXT("F_Grade")), 1, .3f); // his face between the bars
+            else if (bMoving && !bHauling && !bShield && V.Alert == int32(EFiscalState::Chase)) A->Loop(Clip(TEXT("F_Quadrupede")), GuardSpeed / 275, .28f, true);
             else if (bHauling) A->Loop(Clip(TEXT("F_Rebocar")), FMath::Clamp(GuardSpeed / 111, .5f, 2.2f), .3f, true);
             else if (bMoving) A->Loop(Clip(TEXT("F_Andar")), GuardSpeed / 196, .3f, true);
             else if (Act == EFiscalAct::Recover && bStruck) A->Loop(Clip(TEXT("F_Debrucar")), 1, .3f); // his face over yours
             else A->Loop(Clip(Idle), 1, .4f);
         }
-        A->Arms = Clip(TEXT("F_Arrastar"));
-        A->ArmsWeight = FMath::FInterpTo(A->ArmsWeight, 0.f, Dt, 7);
+        if (bShield) { A->Arms = Clip(V.GuardWary > 0 ? TEXT("F_ProtegerOlhos") : TEXT("F_Incomodo")); A->ArmsAt = V.GuardWary > 0 ? .8f : .3f; } // the frames where the hand is up
+        A->ArmsWeight = FMath::FInterpTo(A->ArmsWeight, bShield ? 1.f : 0.f, Dt, 7);
+        if (V.bAnnoyed && GetWorld()->GetTimeSeconds() > NextGrunt) { NextGrunt = GetWorld()->GetTimeSeconds() + 4; Hear(TEXT("FiscalLuz"), 0, GuardPos + FVector(0, 0, 170), .4f, 1.12f); }
         if (A->Footfall()) {
             Sound(Step, GuardPos, GuardSpeed > 245 ? 1.f : .5f, FMath::FRandRange(.5f, .6f));
             Hear(TEXT("CorrenteTilinta"), 4, GuardPos + FVector(0, 0, 90), .5f, FMath::FRandRange(.93f, 1.08f)); // the chain announces him
@@ -514,7 +533,7 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         }
         Glint = FMath::FInterpTo(Glint, bBack ? 1.f : 0.f, Dt, bBack ? 14 : 6);
         const float Lens = GetWorld()->GetFirstPlayerController() && GetWorld()->GetFirstPlayerController()->PlayerCameraManager ? FVector::Dist(GetWorld()->GetFirstPlayerController()->PlayerCameraManager->GetCameraLocation(), Orbs) : 500;
-        for (auto& G : Gleam) { G->SetVisibility(Glint > .05f); G->SetWorldScale3D(FVector(.024f * Glint * FMath::Clamp(Lens / 500, 1.f, 3.f))); } // still two points at the end of an aisle
+        for (auto& G : Gleam) { G->SetVisibility(Glint > .05f); G->SetWorldScale3D(FVector(.024f * Glint * (1 + V.GuardGlare) * FMath::Clamp(Lens / 500, 1.f, 3.f))); } // still two points at the end of an aisle
     }
     // Lights fail around him: the first sign he is near.
     const float T = GetWorld()->GetTimeSeconds();
@@ -917,9 +936,10 @@ void AMartStage::ShowEvent(const AHappyMartState& State, float Dt) {
     if (bDouble) {
         if (!Double->IsVisible()) {
             DoublePos = V.DoubleAt;
-            if (auto* Real = Body(GetWorld(), V.EventTarget)) { // same animal, same hoodie
-                Double->SetSkeletalMesh(Real->GetMesh()->GetSkeletalMeshAsset());
-                for (int32 m = 0; m < Double->GetNumMaterials(); ++m) Double->SetMaterial(m, Real->GetMesh()->GetMaterial(m));
+            if (const auto* Real = Body(GetWorld(), V.EventTarget)) { // same animal, same hoodie, its own copy of the paint
+                for (auto& B : Borrowed) if (B) B->DestroyComponent();
+                Borrowed.Empty();
+                AMartRaccoon::Tailor(Double, Real->Hero, this, &Borrowed);
             }
         }
         const FVector Was = DoublePos;
@@ -928,7 +948,7 @@ void AMartStage::ShowEvent(const AHappyMartState& State, float Dt) {
         Double->SetWorldLocationAndRotation(DoublePos, FRotator(0, V.DoubleYaw - 90, 0));
         if (auto* A = Cast<UMartAnim>(Double->GetAnimInstance())) A->Loop(Clip(bWalks ? TEXT("Andar") : TEXT("Parado")), bWalks ? .8f : .12f, .25f); // it forgets to breathe
     }
-    Double->SetVisibility(bDouble);
+    Double->SetVisibility(bDouble, true);
     // Somebody behind the freezers, only eyes until a light finds him.
     const bool bThere = What == EEvent::Stranger && Part != EPhase::Quiet;
     if (bThere && !Stranger->IsVisible()) {
@@ -954,7 +974,7 @@ void AMartStage::Trick(const AHappyMartState& State) {
     }
     Jailed = Now;
     LostAge += GetWorld()->GetDeltaSeconds();
-    const bool bLie = Now && !V.bPowered && V.Alert == int32(EFiscalState::Patrol) && V.GuardAct != uint8(EFiscalAct::Drag);
+    const bool bLie = Now && !V.bPowered && V.Alert == int32(EFiscalState::Patrol) && V.GuardAct != uint8(EFiscalAct::Drag) && V.GuardAct != uint8(EFiscalAct::Taunt) && V.GuardAct != uint8(EFiscalAct::Slam); // both hands on the bars
     Decoy->SetVisibility(bLie);
     DecoyLens->SetVisibility(bLie);
     if (bLie) {
@@ -1801,7 +1821,10 @@ void AMartController::Watch(const FMartMemberView& Self, const FMartView& View) 
     if (Self.Status != Seen) {
         const bool bHit = Self.Status == int32(ECrewStatus::Wounded) || Self.Status == int32(ECrewStatus::Downed);
         if (bHit) { Stage->Hurt = 1; if (R && !bCalmCamera) R->Jolt(AMartStage::World(View.GuardAt.X, View.GuardAt.Y)); if (Stage->Thud) UGameplayStatics::PlaySound2D(this, Stage->Thud); }
-        if (Self.Status == int32(ECrewStatus::Captured)) { Stage->Scare(); SetViewTarget(Stage); ScareEnds = Now + 1.1; }
+        if (Self.Status == int32(ECrewStatus::Captured) && Self.bSwept) { // nobody came: black, and he wakes behind the bars
+            if (PlayerCameraManager) { PlayerCameraManager->StartCameraFade(1, 0, 1.8f, FLinearColor::Black); PlayerCameraManager->SetGameCameraCutThisFrame(); }
+            Stage->Hear2D(TEXT("GradeBate"), 2, .7f);
+        } else if (Self.Status == int32(ECrewStatus::Captured)) { Stage->Scare(); SetViewTarget(Stage); ScareEnds = Now + 1.1; }
         Seen = Self.Status;
     }
     if (Self.Locker != Shut) {
@@ -2277,6 +2300,14 @@ void AMartHUD::DrawHUD() {
         const FLinearColor C(.32f, 0, 0, Dread * 2 * (1 - i / 7.f));
         DrawRect(C, 0, O, W, B); DrawRect(C, 0, H - O - B, W, B); DrawRect(C, O, 0, B, H); DrawRect(C, W - O - B, 0, B, H);
     }
+    const auto* Holder = PC->GetPawn<AMartRaccoon>();
+    const bool bOnHim = Holder && Holder->Lights(PC->Stage->GuardStands() + FVector(0, 0, 205)), bWasted = V.bAnnoyed && V.GuardWary > 0;
+    Scorch = FMath::FInterpTo(Scorch, !bOnHim ? 0.f : bWasted ? .6f : V.GuardGlare, GetWorld()->GetDeltaSeconds(), 8);
+    if (Scorch > .02f) for (int32 i = 0; i < 5; ++i) { // the edges warm up while his face takes the light, and redden when he shields it
+        const float B = H * .018f, O = i * B, A = Scorch * .2f * (1 - i / 5.f);
+        const FLinearColor C = bWasted ? FLinearColor(.6f, .06f, .02f, A) : FLinearColor(1, .85f, .5f, A);
+        DrawRect(C, 0, O, W, B); DrawRect(C, 0, H - O - B, W, B); DrawRect(C, O, 0, B, H); DrawRect(C, W - O - B, 0, B, H);
+    }
     if (const auto* Mine = PC->GetPawn<AMartRaccoon>(); Mine && Mine->bLamp && Me.Charge < .99f) { // the lens running hot
         const float CW = 120 * K;
         DrawRect(FLinearColor(0, 0, 0, .5f), W / 2 - CW / 2, H * .56f, CW, 4 * K);
@@ -2352,6 +2383,7 @@ void AMartHUD::DrawHUD() {
         Item(TEXT("noite"), FString::FromInt(V.Night));
         Item(TEXT("turno"), FString(UTF8_TO_TCHAR(Level.name)).ToLower());
         if (Me.Tosses > 0) Item(TEXT("arremessos"), FString::FromInt(Me.Tosses));
+        if (V.Fined > 0) Item(TEXT("multa"), FString::Printf(TEXT("-%d"), V.Fined), true);
         if (const auto C = UMartSave::Open(V.Book); C.debt > 0) Item(TEXT("dívida"), FString::FromInt(C.debt), true);
         if (V.Event && V.EventPhase == uint8(deubicho::EPhase::Live)) {
             static const TCHAR* Labels[] = {TEXT(""), TEXT("enchente"), TEXT("visitante"), TEXT("sem luz"), TEXT("oferta"), TEXT("portas"), TEXT("um a mais"), TEXT("doca fechada"), TEXT("tempestade"), TEXT("favor"), TEXT("")};
