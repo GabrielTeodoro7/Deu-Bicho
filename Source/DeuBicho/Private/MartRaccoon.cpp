@@ -522,6 +522,8 @@ void AMartRaccoon::Tick(float Dt) {
         const auto* Lens = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager.Get() : nullptr;
         const bool bClose = Lens && FVector::Dist(Lens->GetCameraLocation(), GetActorLocation() + FVector(0, 0, 20)) < 62;
         if (GetMesh()->bHiddenInGame != bClose) GetMesh()->SetHiddenInGame(bClose);
+        const bool bShade = Lens && FVector::Dist(Lens->GetCameraLocation(), GetActorLocation()) < 750; // fur is dear to redraw for every lamp
+        if (bool(GetMesh()->CastShadow) != bShade) GetMesh()->SetCastShadow(bShade);
     }
     if (!IsHidden()) Animate(Dt);
     if (Dragged()) Pull(Dt);

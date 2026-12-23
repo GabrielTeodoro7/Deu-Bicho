@@ -26,6 +26,8 @@
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ImageUtils.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -266,7 +268,7 @@ void AMartStage::Economise(float Dt) {
     const FVector Lens = PC->PlayerCameraManager->GetCameraLocation();
     Casters.RemoveAll([](const ULightComponent* L) { return !L; });
     Casters.Sort([&Lens](const ULightComponent& A, const ULightComponent& B) { return FVector::DistSquared(A.GetComponentLocation(), Lens) < FVector::DistSquared(B.GetComponentLocation(), Lens); });
-    int32 Left = 4;
+    int32 Left = 3;
     for (ULightComponent* L : Casters) {
         const bool bCast = Left > 0 && !L->GetOwner()->IsHidden();
         if (bCast) --Left;
@@ -667,6 +669,14 @@ void AMartController::BeginPlay() {
     if (!Stage) UE_LOG(LogTemp, Error, TEXT("DEU BICHO!: falta um MartStage no mapa. Rode py mapa.py."));
     SetControlRotation(FRotator(-10, -90, 0));
     Buddies = FMath::Clamp(Buddies, 0, 3);
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(), TEXT("demonstra")) && HasAuthority()) { // the game plays, films and closes itself
+        GSkipTitle = true;
+        FTimerHandle Start, Stop;
+        GetWorldTimerManager().SetTimer(Start, FTimerDelegate::CreateWeakLambda(this, [this] { Scenes.Empty(); Open(); if (FParse::Param(FCommandLine::Get(), TEXT("filma"))) Filmar(); Piloto(); }), 6, false);
+        GetWorldTimerManager().SetTimer(Stop, FTimerDelegate::CreateWeakLambda(this, [] { FPlatformMisc::RequestExit(false); }), 150, false);
+    }
+#endif
     if (GSkipTitle || !HasAuthority()) { bReady = true; Tell(); }
     GSkipTitle = false;
     if (FVoiceModule::IsAvailable() && FVoiceModule::Get().IsVoiceEnabled()) {
@@ -747,18 +757,20 @@ void AMartController::Filmar() {
 void AMartController::Film() {
 #if !UE_BUILD_SHIPPING
     const double Now = FPlatformTime::Seconds();
-    auto* View = GetWorld()->GetGameViewport();
-    if (Now < FilmAt || !View || !View->Viewport) return;
+    if (Now < FilmAt || FScreenshotRequest::IsScreenshotRequested()) return;
     FilmAt = FMath::Max(FilmAt + 1. / 15, Now - .2);
-    TArray<FColor> Pixels;
-    const FIntPoint Size = View->Viewport->GetSizeXY();
-    if (!GetViewportScreenShot(View->Viewport, Pixels) || Pixels.Num() != Size.X * Size.Y) return;
+    if (!UGameViewportClient::OnScreenshotCaptured().IsBoundToObject(this)) UGameViewportClient::OnScreenshotCaptured().AddUObject(this, &AMartController::Keep);
+    FScreenshotRequest::RequestScreenshot(false);
+#endif
+}
+void AMartController::Keep(int32 Width, int32 Height, const TArray<FColor>& Shot) {
+    if (!bFilm) return;
+    TArray<FColor> Pixels = Shot;
     for (FColor& P : Pixels) P.A = 255;
     TArray64<uint8> Jpeg;
-    FImageUtils::CompressImage(Jpeg, TEXT("jpg"), FImageView(Pixels.GetData(), Size.X, Size.Y), 60);
+    FImageUtils::CompressImage(Jpeg, TEXT("jpg"), FImageView(Pixels.GetData(), Width, Height), 60);
     const FString Name = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Filme%d.mjpeg"), int32((Reel += Jpeg.Num()) / 300000000) % 9); // parts small enough to copy around
     if (TUniquePtr<FArchive> File(IFileManager::Get().CreateFileWriter(*Name, FILEWRITE_Append)); File) File->Serialize(Jpeg.GetData(), Jpeg.Num());
-#endif
 }
 
 // Reads the level only. The audio itself travels through the engine's voice chat.
@@ -952,6 +964,11 @@ void AMartController::PlayerTick(float Dt) {
         if (WasInputKeyJustPressed(EKeys::SpaceBar)) R->Jump(); else if (!IsInputKeyDown(EKeys::SpaceBar)) R->StopJumping();
     }
     const int32 Cell = V.Crew[Slot].Cell;
+    if (!bFaced) { // the night starts looking at where to go, not at a shelf
+        bFaced = true;
+        const auto Way = Dock::FFloor{}.Route(FMart::Security);
+        if (Way.Valid(Cell) && Way.Step(Cell) != Cell) SetControlRotation(FRotator(-6, (AMartStage::At(Way.Step(Cell)) - AMartStage::At(Cell)).Rotation().Yaw, 0));
+    }
     const auto Act = [&](EMartAction Action, int32 Target) { ServerAct(Action, Target, 1); };
     const auto Mate = [&](auto Wanted) {
         for (int32 i = 0; i < V.Crew.Num(); ++i) if (i != Slot && Wanted(V.Crew[i])) return i;
@@ -1081,7 +1098,7 @@ void AMartHUD::DrawHUD() {
         Why = Me.PackValue > 0 ? TEXT("Pesado corre menos. Q larga tudo, e ele para pra arrumar.") : TEXT("Carrinho na canela dele também resolve.");
         if (Me.PackValue > 0) Pointer(FMart::Exit, TEXT("DOCA 07"));
     } else { Goal = TEXT("Todos na Doca 07"); Why = TEXT("Segurem até a porta abrir."); Pointer(FMart::Exit, TEXT("DOCA 07")); }
-    Card(34 * K, 34 * K, 520 * K, 128 * K, Gold);
+    Card(34 * K, 34 * K, 600 * K, 128 * K, Gold);
     Text(Goal, 60 * K, 44 * K, White, 25, false);
     Text(Why, 60 * K, 84 * K, FLinearColor(1, .95f, .85f, .65f), 15, false, true);
     DrawRect(FLinearColor(1, 1, 1, .14f), 60 * K, 124 * K, 300 * K, 14 * K);

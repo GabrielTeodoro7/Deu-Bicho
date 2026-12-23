@@ -158,6 +158,11 @@ def montar():
     chao_ = caixa(3000, 6060, -6, 520, 420, 10, viga, 'ChaoDoDom'); chao_.set_folder_path('Historia/Dom')
     cams = vista; tit = A.spawn_actor_from_class(unreal.CameraActor, V(-1400, 1030, 105)); tit.set_actor_rotation(R(-90, 4), False); tit.set_actor_label('Cam_Titulo'); tit.set_editor_property('tags', ['Titulo']); tit.camera_component.set_field_of_view(74); tit.set_folder_path('Cameras'); cams.append(('Titulo', tit))
     for n, p, r in (('Entrada', (-150, 1540, 175), R(-74, -2)), ('Acougue', (-560, -560, 150), R(-118, 2)), ('Corredor', (-1470, 1050, 120), R(-83, 2)), ('Planta', (0, 2050, 1500), R(-90, -47))): a = A.spawn_actor_from_class(unreal.CameraActor, V(*p)); a.set_actor_rotation(r, False); a.set_actor_label('Cam_' + n); a.camera_component.set_field_of_view(78); a.set_folder_path('Cameras'); cams.append((n, a))
+    # versoes leves dos personagens para longe da camera (so refaz quando o modelo muda)
+    SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    for l in (gua, fis, aco, man, promo, dom):
+        m = pe(l)
+        if SK.get_lod_count(m) < 3: unreal.log('LOD %s %s' % (m.get_name(), SK.regenerate_lod(m, 3, False, False))); E.save_loaded_asset(m)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(V(30, 1290, 150), R(-91, -3)); A.set_selected_level_actors([]); L.editor_set_game_view(True); L.save_current_level(); unreal.log('MAPA OK atores=%d' % len(A.get_all_level_actors())); fotos(cams)
 def fotos(cams):
     """uma foto por camera; espera a iluminacao assentar entre elas"""

@@ -170,9 +170,10 @@ public:
     static TArray<deubicho::EChoice> Options(const deubicho::Campaign& C);
     void Table(const struct FMartView& View);
     double OrderAt = -99, FilmAt = 0;
-    bool bFilm = false;
+    bool bFilm = false, bFaced = false;
     int64 Reel = 0;
     void Film();
+    void Keep(int32 Width, int32 Height, const TArray<FColor>& Shot);
     UFUNCTION(Server, Reliable) void ServerOrder(uint8 What);
 };
 
