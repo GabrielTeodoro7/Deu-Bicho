@@ -85,6 +85,11 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) float DollYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 DollAct = 0; // EMannequinAct
     UPROPERTY(BlueprintReadOnly) uint8 DollPose = 0;
+    UPROPERTY(BlueprintReadOnly) FVector2D PromoAt = FVector2D::ZeroVector;
+    UPROPERTY(BlueprintReadOnly) float PromoYaw = 0;
+    UPROPERTY(BlueprintReadOnly) uint8 PromoAct = 0; // EPromoterAct
+    UPROPERTY(BlueprintReadOnly) int32 PromoMark = -1; // who may take the sample now
+    UPROPERTY(BlueprintReadOnly) int32 Burp = -1;
     UPROPERTY(BlueprintReadOnly) float Hour = 23;
     UPROPERTY(BlueprintReadOnly) uint8 Call = 0; // loudspeaker, see ECall
     UPROPERTY(BlueprintReadOnly) int32 CallCell = -1;
@@ -125,6 +130,10 @@ public:
     UFUNCTION(Exec) void Noite(int32 Night);
     UFUNCTION(Exec) void Ir(int32 X, int32 Y);
     UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
+    UFUNCTION(Exec) void Filmar(); // testing: 15 pictures a second into Saved/Filme.mjpeg
+    UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
+    UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
+    UFUNCTION(Exec) void Presagio(int32 What); // testing: one omen now
     UPROPERTY() TObjectPtr<class AMartStage> Stage;
 private:
     friend class AHappyMartState;
@@ -159,7 +168,9 @@ public:
     int32 LastOrder = 0, Cut = 0; // what goes to Dom Guaxin
     static TArray<deubicho::EChoice> Options(const deubicho::Campaign& C);
     void Table(const struct FMartView& View);
-    double OrderAt = -99;
+    double OrderAt = -99, FilmAt = 0;
+    bool bFilm = false;
+    void Film();
     UFUNCTION(Server, Reliable) void ServerOrder(uint8 What);
 };
 
@@ -174,6 +185,8 @@ public:
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
     bool BeginShift(const TArray<AMartController*>& Players, int32 Seed, int32 Buddies = 0);
     void Order(EBuddyOrder What);
+    void Pilot();
+    void Portend(int32 What);
     // Between nights, host only.
     void Deal(int32 ToDon);
     void Decide(deubicho::EChoice What);
@@ -199,7 +212,12 @@ private:
     class AMartRaccoon* Hero(int32 Index) const;
     void Lead(int32 Index);
     void Glance();
+    void Haunt(float Dt);
+    float NextOmen = 45;
+    UFUNCTION(NetMulticast, Reliable) void Omen(uint8 What, FVector_NetQuantize Where, uint8 Who);
     deubicho::Buddy Minds[4];
+    bool bPilot = false;
+    EBuddyOrder Errand = EBuddyOrder::Auto;
     TWeakObjectPtr<class AMartRaccoon> Bots[4];
     void Settle();
     void Write(const deubicho::Campaign& C);

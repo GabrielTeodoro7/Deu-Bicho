@@ -2,6 +2,8 @@
 #include "Engine/World.h"
 #include "MartPlay.h"
 #include "MartRaccoon.h"
+#include "Components/BoxComponent.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
@@ -149,8 +151,9 @@ void AHappyMartState::Tick(float DeltaSeconds) {
     for (int32 i=0;i<Slots.Num();++i)
         if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
     Glance();
+    Haunt(DeltaSeconds);
     for (int32 i=0;i<Mission.State().Humans;++i) {
-        if (Bots[i].IsValid()) Lead(i);
+        if (Bots[i].IsValid() || (bPilot && i==0)) Lead(i);
         Drive(i);
     }
     Mission.Tick(DeltaSeconds);
@@ -197,11 +200,13 @@ AMartRaccoon* AHappyMartState::Hero(int32 Index) const {
 
 // A computer raccoon decides once per rules tick and asks for things like anybody else.
 void AHappyMartState::Lead(int32 Index) {
-    auto* R=Bots[Index].Get();
+    auto* R=Hero(Index);
+    if (!R) return;
     const FBuddyMove Next=Minds[Index].Think(Mission);
     R->Follow(Next);
     R->bLamp=Next.lamp && !Mission.State().Power.powered(deubicho::PowerGrid::Circuit::Lights);
     if (Next.say!=EBuddySay::None) R->Say(uint8(Next.say));
+    if (const auto& Lady=Mission.Promo(); View.PromoMark==Index && Lady.served && Lady.timer<deubicho::Promoter::Holding-20 && Mission.Do(Index,deubicho::HappyMart::Command::Use)) return; // he eats it, politely
     if (Next.command<0) return;
     const int32 Before=Mission.State().Bags[Index].Carried;
     const auto What=static_cast<deubicho::HappyMart::Command>(Next.command);
@@ -210,6 +215,77 @@ void AHappyMartState::Lead(int32 Index) {
     const bool bShelf=Mission.State().Bags[Index].Carried>Before && Side>=0;
     if (bShelf) R->SetActorRotation(FVector(Dock::DX[Side],Dock::DY[Side],0).Rotation());
     R->ShowOnce(bShelf ? 2 : 0);
+}
+
+// The errands a person would run: light, tape, food, dock. Good for testing whole nights.
+void AHappyMartState::Pilot() {
+    bPilot=!bPilot;
+    Errand=EBuddyOrder::Auto;
+    Minds[0].Start(0,EBuddyKind::Smart,7);
+    if (auto* R=Hero(0)) R->bLed=bPilot;
+}
+
+// The store plays with them. None of this is a monster, and that is the point.
+void AHappyMartState::Haunt(float Dt) {
+    if (bPilot) {
+        const auto& G=Mission.State();
+        const auto Next=!G.Evidence || !G.Power.powered(deubicho::PowerGrid::Circuit::Lights) ? EBuddyOrder::Help
+            : G.TotalDelivered()<G.Round.LootTarget ? EBuddyOrder::Loot : EBuddyOrder::Leave;
+        if (Errand!=Next) { Errand=Next; Minds[0].Order(Next); } // asking again would only start the reaction time over
+    }
+    if (Mission.Alert()==EFiscalState::Chase || (NextOmen-=Dt)>0) return;
+    NextOmen=FMath::FRandRange(32.f,75.f)-FMath::Min(View.Night,10)*2;
+    Portend(FMath::RandRange(0,View.Night>1 ? 4 : 3));
+}
+
+void AHappyMartState::Portend(int32 What) {
+    TArray<AMartRaccoon*> Alive;
+    for (int32 i=0;i<Mission.State().Humans;++i) if (auto* R=Hero(i); R && Mission.State().Crew[i].Standing()) Alive.Add(R);
+    if (Alive.IsEmpty() || !HasAuthority()) return;
+    const auto* R=Alive[FMath::RandRange(0,Alive.Num()-1)];
+    const FVector Me=R->GetActorLocation(), Behind=-R->GetViewRotation().Vector().GetSafeNormal2D();
+    if (What==0) { // something falls off a shelf behind him
+        int32 Best=-1;
+        double Near=1.e9;
+        for (int32 c=0;c<Dock::Count;++c) if (Dock::FFloor{}.Tile(c)=='#') {
+            const FVector To=AMartStage::At(c)-Me;
+            if ((To.GetSafeNormal2D()|Behind)>.3 && To.Size2D()>220 && To.Size2D()<Near) { Near=To.Size2D(); Best=c; }
+        }
+        if (Best<0) return;
+        const FVector From=AMartStage::At(Best)+FVector(0,0,205), Out=(Me-From).GetSafeNormal2D();
+        for (int32 i=0;i<3;++i) AMartProp::Spawn(GetWorld(),FMath::RandRange(0,15),FTransform(FRotator(0,FMath::RandRange(0,359),0),From+Out*62+FVector(i*9,i*7,i*14)),Out*FMath::RandRange(40,90));
+    }
+    if (What==1) for (TActorIterator<AMartProp> It(GetWorld()); It; ++It) if (It->Kind==AMartProp::Cart) { // a cart comes rolling
+        bool bHeld=false;
+        for (const auto* Who:Alive) bHeld|=Who->Cart==*It;
+        if (!bHeld) It->Hull()->AddImpulse(It->Nose()*(FMath::RandBool() ? 260 : -260),NAME_None,true);
+    }
+    if (What==2) Omen(2,Me,0); // a locker opens, and there is nobody inside
+    if (What==3) Omen(3,Me,0); // the lamps over him give up for a moment
+    if (What==4) { // a friend calls from where the friend is not
+        for (int32 i=0;i<4;++i) if (Bots[i].IsValid() && Mission.State().Crew[i].Standing()) {
+            const FVector Where=Me+FRotator(0,FMath::RandRange(0,359),0).Vector()*950;
+            if (FVector::Dist2D(Where,Bots[i]->GetActorLocation())<600) continue;
+            Omen(4,Where,uint8(Bots[i]->Kind));
+            return;
+        }
+        Omen(3,Me,0);
+    }
+}
+
+void AHappyMartState::Omen_Implementation(uint8 What,FVector_NetQuantize Where,uint8 Who) {
+    if (auto* Stage=AMartStage::Find(GetWorld())) Stage->Omen(What,Where,Who);
+}
+
+void AMartController::Piloto() {
+#if !UE_BUILD_SHIPPING
+    if (auto* GS=GetWorld()->GetGameState<AHappyMartState>(); GS && HasAuthority()) GS->Pilot();
+#endif
+}
+void AMartController::Presagio(int32 What) {
+#if !UE_BUILD_SHIPPING
+    if (auto* GS=GetWorld()->GetGameState<AHappyMartState>(); GS && HasAuthority()) GS->Portend(What);
+#endif
 }
 
 void AHappyMartState::Order(EBuddyOrder What) {
@@ -351,6 +427,12 @@ void AHappyMartState::Publish() {
     View.DollYaw=float(FMath::RadiansToDegrees(D.heading));
     View.DollAct=uint8(D.act);
     View.DollPose=uint8(D.pose);
+    const auto& Lady=Mission.Promo();
+    View.PromoAt=FVector2D(Lady.body.x,Lady.body.y);
+    View.PromoYaw=float(FMath::RadiansToDegrees(Lady.heading));
+    View.PromoAct=uint8(Lady.act);
+    View.PromoMark=Lady.act==EPromoterAct::Offer && Lady.gap<deubicho::Promoter::Taste ? Lady.mark : -1;
+    View.Burp=Mission.Burping();
     View.Hour=float(Mission.Hour());
     View.Call=uint8(Mission.Call());
     View.CallCell=Mission.CallCell();

@@ -280,7 +280,9 @@ bool AMartRaccoon::Dragged() const {
 
 void AMartRaccoon::Enlist(int32 Personality) {
     Kind = Personality;
+    bLed = true;
     bEyes = false;
+    Torch->SetCastShadows(false);
     GetCharacterMovement()->bRunPhysicsWithNoController = true;
 }
 
@@ -396,8 +398,8 @@ bool AMartRaccoon::IsRunning() const {
 
 // Local player only.
 void AMartRaccoon::Drive(const FVector& Stick, bool bRun, bool bCrouch, float FovBase, bool bCalm, float Fear) {
-    CastChecked<UMartMovement>(GetCharacterMovement())->bRun = bRun && !bCrouch;
-    if (bCrouch != bIsCrouched) { if (bCrouch) Crouch(); else UnCrouch(); }
+    if (!bLed) CastChecked<UMartMovement>(GetCharacterMovement())->bRun = bRun && !bCrouch;
+    if (!bLed && bCrouch != bIsCrouched) { if (bCrouch) Crouch(); else UnCrouch(); }
     if (!Stick.IsNearlyZero()) AddMovementInput(Stick.GetSafeNormal());
     FearNow = Fear;
     const float Dt = GetWorld()->GetDeltaSeconds(), Rush = IsRunning() ? 1 : 0;
@@ -495,9 +497,9 @@ void AMartRaccoon::Tick(float Dt) {
         }
         const double T = GetWorld()->GetTimeSeconds();
         Voice = T < WordsEnd - 1 ? uint8(130 + 110 * FMath::Abs(FMath::Sin(T * 13))) : 0;
-        const FVector Off = (Toward - GetActorLocation()) * FVector(1, 1, 0);
-        if (HasAuthority() && bWalk && bDriven && Off.Size() > 8) AddMovementInput(Off.GetSafeNormal());
     }
+    const FVector Off = (Toward - GetActorLocation()) * FVector(1, 1, 0);
+    if (bLed && HasAuthority() && bWalk && bDriven && Off.Size() > 8) AddMovementInput(Off.GetSafeNormal());
     if (!IsLocallyControlled()) { // a friend standing on the camera must not fill the screen with fur
         const auto* Lens = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager.Get() : nullptr;
         const bool bClose = Lens && FVector::Dist(Lens->GetCameraLocation(), GetActorLocation() + FVector(0, 0, 20)) < 62;

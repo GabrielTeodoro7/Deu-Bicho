@@ -95,6 +95,7 @@ public:
     UFUNCTION(NetMulticast, Unreliable) void Say(uint8 What);
     FString Words; // what he is saying, for the subtitles
     double WordsEnd = 0;
+    bool bLed = false; // somebody else is moving this body
     int32 Felt = 0; // last status the server reacted to
     bool bDriven = false;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;

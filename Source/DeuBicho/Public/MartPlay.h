@@ -53,6 +53,11 @@ public:
     const deubicho::FAnnouncement* Ad = nullptr; // what the loudspeaker is saying between orders
     const deubicho::FLine* Radio = nullptr;
     float AdAge = 0;
+    void Omen(uint8 What, const FVector& Where, uint8 Who);
+    FVector GhostAt = FVector::ZeroVector; // a voice with nobody under it
+    int32 GhostWho = 0, GhostLine = 0;
+    double GhostEnd = 0;
+    void Perform(int32 Who); // story scenes: who is speaking, -1 for nobody
     void Scare(); // points the stage camera at his face
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
@@ -75,6 +80,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Skin;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Coat; // the crew's, with a colour for the hoodie
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Mannequin;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Promoter;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Ambience;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chase;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Breath;
@@ -127,7 +133,20 @@ private:
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Doll;
     uint8 LastDoll = 0, LastPose = 99;
     int32 Haunting = -1;
+    FVector DimAt = FVector::ZeroVector;
+    double DimEnd = 0;
+    UPROPERTY() TArray<TObjectPtr<class ULightComponent>> Casters; // lamps that may throw shadows: only the closest few do
+    float Resort = 0;
+    UPROPERTY() TArray<TObjectPtr<class ASkeletalMeshActor>> Troupe; // actors standing in the story sets
+    void Economise(float Dt);
+    int32 Aged = -1;
+    void Age(int32 Night);
     void ShowDoll(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Lady;
+    uint8 LastLady = 0;
+    int32 LastBurp = -1;
+    double YellAt = 0;
+    void ShowLady(const AHappyMartState& State, float Dt);
     void Haunt();
     FVector ButcherPos = FVector::ZeroVector;
     float ButcherYaw = 0;

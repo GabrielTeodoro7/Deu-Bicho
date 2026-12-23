@@ -5,6 +5,7 @@
 #include "Rules/RespawnSelection.h"
 #include "Rules/Butcher.h"
 #include "Rules/Mannequin.h"
+#include "Rules/Promoter.h"
 
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
 enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag, Tidy };
@@ -78,6 +79,8 @@ public:
   double Wriggle() const { return double(wriggle)/Fight; }
   const Butcher& Blind() const { return butcher; }
   const Mannequin& Doll() const { return doll; }
+  const Promoter& Promo() const { return promo; }
+  int Burping() const { return ticks<gasEnds ? gas : -1; }
   void Watch(bool seen) { watched=seen; } // whether anybody has the doll in sight, only the engine can tell
   int Tosses(int m) const { return distractions[m]; }
   double Hour() const { return 23+ticks*Step*7/Limit; }
@@ -134,7 +137,8 @@ public:
       game.Loot.Add(stock[i],2+int(Next()%2),false,stock[i]);
     }
     if (night>=3) butcher.Arrive();
-    if (night==2 || night>=4) { doll.Arrive(seed); doll.Begin(EMannequinAct::Gone,0); } // walks in unseen. One new face a night, then all of them
+    if (night>=4) promo.Arrive(seed);
+    if (night==2 || night>=5) { doll.Arrive(seed); doll.Begin(EMannequinAct::Gone,0); } // walks in unseen. One new face a night, then all of them
     game.Loot.Add(Pallet,3,true,Pallet);
     for (unsigned p=1; p<Dock::Count; ++p) {
       if (paths.Valid(p) && paths.Distance[p]<=3)
@@ -184,6 +188,7 @@ public:
     if (!game.Free(m)) return false;
     const int p=a.cell;
     if (action==Command::Use) {
+      if (promo.Accept(m)) return true; // chew and smile
       if (locker[m]>=0) { Leave(m); return true; }
       if (const int l=LockerNear(at[m]); l>=0 && LockerAt[l].cell==p && a.Standing() && game.Passenger(m)<0 && !game.Bags[m].bCarryingHeavy) {
         for (int i=0;i<game.Humans;++i) if (locker[i]==l) return false; // one raccoon per locker
@@ -270,6 +275,8 @@ private:
   bool hidden[4]={};
   Butcher butcher;
   Mannequin doll;
+  Promoter promo;
+  int gas=-1,gasEnds=0;
   bool watched=false;
   int loud[4]={}; // until when each member counts as making noise
   int habit[Dock::Count]={};
@@ -473,6 +480,14 @@ private:
     if (ticks>Calm) {
       bool prey[4]={};
       for (int i=0;i<game.Humans;++i) prey[i]=game.Crew[i].Standing() && locker[i]<0 && !hidden[i] && immunity[i]<=0;
+      bool noisy[4]={};
+      for (int i=0;i<game.Humans;++i) noisy[i]=loud[i]>ticks;
+      int refused=-1;
+      if (promo.Tick(floor,at,prey,noisy,game.Humans,refused)) { // the whole store hears this one
+        noise=game.Crew[refused].cell;
+        if (butcher.Here()) butcher.Hear(noise);
+      }
+      if (const int full=promo.Burp(); full>=0) { gas=full; gasEnds=ticks+20; Sound(game.Crew[full].cell); }
       int caught=-1;
       if (doll.Tick(floor,watched,at,prey,game.Humans,caught) && caught>=0) {
         game.Damage(caught);
