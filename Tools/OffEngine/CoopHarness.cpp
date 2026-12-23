@@ -72,7 +72,7 @@ int main() {
     Dock::FFloor f;
     if (m.DoorClosed()) f.ClosedDoor=M::Door;
     const auto path=f.Route(M::Switch);
-    for(int j=0;j<24 && m.State().Running();j++) {
+    for(int j=0;j<60 && m.State().Running();j++) {
       for(int i=0;i<2;i++) {
         int p=m.State().Crew[i].cell;
         if (p==M::Switch) continue;

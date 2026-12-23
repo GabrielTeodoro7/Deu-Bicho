@@ -48,8 +48,9 @@ struct FFloor {
         "...L....M.......H"
     };
     int ClosedDoor = -1;
+    bool bTables = false; // O Fiscal walks around the counters, the crew crawls under them
     char Tile(int p) const { return p >= 0 && p < Count ? Rows[p / Width][p % Width] : '#'; }
-    bool Open(int p) const { return Tile(p) != '#' && p != ClosedDoor; }
+    bool Open(int p) const { return Tile(p) != '#' && p != ClosedDoor && !(bTables && Tile(p) == 'H'); }
 
     FRoute Route(int goal) const {
         FRoute r;

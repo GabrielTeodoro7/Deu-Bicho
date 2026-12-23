@@ -1,0 +1,106 @@
+// A player who walks freely, runs from O Fiscal and hides. Measures how fair a night is.
+#include "HappyMart.h"
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+using M=deubicho::HappyMart;
+using P=deubicho::Point;
+using A=M::Command;
+using S=ECrewStatus;
+struct Night { bool won=false; int chases=0,blows=0,caught=0,escapes=0; double seconds=0,firstChase=-1; };
+
+static Night play(unsigned seed,bool flees) {
+  M m;
+  m.Start(seed,1);
+  Night n;
+  bool chased=false;
+  int strike=0,refuge=-1,since=0,known=m.Guard();
+  unsigned luck=seed*7919u+13;
+  P was=m.Body();
+  auto state=m.State().Crew[0].state;
+  for (int t=1;t<18000 && m.State().Running();++t) {
+    const auto& g=m.State();
+    const auto& me=g.Crew[0];
+    Dock::FFloor f;
+    if (m.DoorClosed()) f.ClosedDoor=M::Door;
+    if (me.Fallen() || (me.state==S::Captured && me.cell==me.prison)) m.Do(0,A::Self);
+    const bool danger=m.Alert()==EFiscalState::Chase;
+    int goal=M::Exit;
+    if (!g.Power.powered(M::C::Lights)) goal=M::Switch;
+    else if (!g.Evidence) goal=M::Security;
+    else if (!g.Bags[0].Carried && g.TotalDelivered()<g.Round.LootTarget) {
+      const auto far=f.Route(me.cell);
+      int best=999;
+      for (int i=0;i<g.Loot.Count;++i) {
+        const int c=g.Loot.Items[i].Cell;
+        if (c>=0 && !g.Loot.Items[i].bHeavy && far.Valid(c) && far.Distance[c]<best) { best=far.Distance[c]; goal=c; }
+      }
+    }
+    // Human limits: .8 s to react, no sight through shelves, one bad turn in four.
+    since=danger ? since+1 : 0;
+    if (f.Clear(m.Guard(),me.cell) || t%60==0) known=m.Guard();
+    if (!danger) refuge=-1;
+    else if (flees && since>16 && t%12==0) {
+      luck=luck*1664525u+1013904223u;
+      const bool panic=(luck>>16)%4==0;
+      const auto his=f.Route(known),mine=f.Route(me.cell);
+      int best=-999;
+      for (int c=0;c<Dock::Count;++c) if (his.Valid(c) && mine.Valid(c) && (panic || mine.Distance[c]<his.Distance[c])) {
+        const int score=3*his.Distance[c]-2*mine.Distance[c]+(f.Clear(known,c)?0:9)+(c==refuge?3:0)+(panic?int((luck>>20)+c*37)%23:0);
+        if (score>best) { best=score; refuge=c; }
+      }
+    }
+    if (refuge>=0) goal=refuge;
+    if (me.Standing() || me.Fallen()) {
+      const auto route=f.Route(goal);
+      const P here=m.Stands(0);
+      P to=M::Centre(me.cell==goal ? goal : route.Valid(me.cell) ? route.Step(me.cell) : me.cell);
+      const double left=std::hypot(to.x-here.x,to.y-here.y);
+      const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
+      const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
+      const double go=std::min(left,.05*(me.Fallen() ? M::CrawlPace : M::Pace(pace)));
+      if (left>1) m.Place(0,here.x+(to.x-here.x)*go/left,here.y+(to.y-here.y)*go/left,pace,true);
+      else {
+        m.Place(0,here.x,here.y,pace,false);
+        if (me.cell==goal && refuge<0 && !(goal==M::Exit && !g.Bags[0].Carried)) m.Do(0,A::Use);
+      }
+    }
+    m.Tick(.05);
+    const P now=m.Body();
+    assert(Dock::FFloor{}.Open(M::CellAt(now)) && M::CellAt(now)==m.Guard());
+    assert(std::hypot(now.x-was.x,now.y-was.y)<=16.51);
+    if (t<=400) assert(now.x==was.x && now.y==was.y);
+    was=now;
+    const auto next=m.State().Crew[0].state;
+    if (next!=state && (next==S::Wounded || next==S::Downed || next==S::Captured)) {
+      assert(strike>=10); // never without a readable wind-up
+      ++(next==S::Captured ? n.caught : n.blows);
+    }
+    strike=m.Act()==EFiscalAct::Strike ? strike+1 : 0;
+    state=next;
+    const bool chase=m.Alert()==EFiscalState::Chase;
+    if (chase && !chased) { ++n.chases; if (n.firstChase<0) n.firstChase=t*.05; assert(m.Act()==EFiscalAct::Notice || m.Act()==EFiscalAct::Strike); }
+    if (!chase && chased && next!=S::Captured) ++n.escapes;
+    chased=chase;
+    n.seconds=t*.05;
+  }
+  n.won=m.State().Round.Result==EHeistResult::Won;
+  return n;
+}
+int main() {
+  std::setvbuf(stdout,nullptr,_IONBF,0);
+  int wins[2]={};
+  for (int flees=0;flees<2;++flees) {
+    double seconds=0,first=0;
+    int chases=0,blows=0,caught=0,escapes=0,seen=0;
+    for (unsigned seed=0;seed<256;++seed) {
+      const auto n=play(seed,flees);
+      wins[flees]+=n.won; seconds+=n.seconds; chases+=n.chases; blows+=n.blows; caught+=n.caught; escapes+=n.escapes;
+      if (n.firstChase>=0) { ++seen; first+=n.firstChase; }
+    }
+    std::printf("%s: %d/256 wins, %.0f s a night, first chase at %.0f s in %d nights, %.1f chases, %.0f%% shaken off, %.1f blows, %.1f caught\n",
+      flees?"runs away":"ignores him",wins[flees],seconds/256,first/std::max(1,seen),seen,chases/256.,100.*escapes/std::max(1,chases),blows/256.,caught/256.);
+  }
+  assert(wins[1]>wins[0]);          // running has to matter
+  assert(wins[1]>=205); // a careful player can always make it out
+}

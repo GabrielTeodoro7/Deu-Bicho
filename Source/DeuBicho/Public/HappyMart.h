@@ -5,7 +5,10 @@
 #include "Rules/RespawnSelection.h"
 
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
+enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover };
+
 namespace deubicho {
+struct Point { double x=0,y=0; }; // cm, origin at the centre of cell 0
 class HappyMart {
 public:
   using S=ECrewStatus;
@@ -20,6 +23,34 @@ public:
   int Guard() const { return guard; }
   EFiscalState Alert() const { return alert.State; }
   int Cage() const { return cage; }
+  Point Body() const { return body; }
+  double Heading() const { return heading; }
+  EFiscalAct Act() const { return act; }
+  static Point Centre(int c) { return {double(c%Dock::Width)*Dock::CellCm,double(c/Dock::Width)*Dock::CellCm}; }
+  static int CellAt(Point p) {
+    const int x=int(std::floor(p.x/Dock::CellCm+.5)),y=int(std::floor(p.y/Dock::CellCm+.5));
+    return Dock::Index(x,y);
+  }
+  // cm per second. The pawn and the rehearsal share these.
+  static constexpr double Pace(EStealthMove s) { return s==EStealthMove::Run ? 370 : s==EStealthMove::Walk ? 170 : 90; }
+  static constexpr double CrawlPace=65,CarryPace=110;
+  // Real movement. The server owns the pawn and reports where it stands.
+  bool Place(int m,double x,double y,EStealthMove stance,bool moving) {
+    if (!game.Running() || !game.Valid(m) || !std::isfinite(x) || !std::isfinite(y) || stance>EStealthMove::Run) return false;
+    auto& a=game.Crew[m];
+    const int next=CellAt({x,y});
+    if ((!a.Standing() && !a.Fallen()) || !floor.Open(next)) return false;
+    at[m]={x,y};
+    if (a.Fallen()) stance=EStealthMove::Crouch;
+    const bool loaded=game.Passenger(m)>=0;
+    if (loaded || (stance==EStealthMove::Run && Winded(m))) stance=EStealthMove::Walk;
+    if (moving && (loaded || stance==EStealthMove::Run)) delay[m]=effort[m]=2*Step;
+    if (next!=a.cell) Enter(m,next,stance);
+    hidden[m]=!loaded && !game.Bags[m].bCarryingHeavy && stance==EStealthMove::Crouch && floor.Tile(next)=='H';
+    return true;
+  }
+  bool Winded(int m) const { return game.Crew[m].stamina.exhausted() || game.Crew[m].stamina.energy()<10; }
+  Point Stands(int m) const { return at[m]; }
   bool Hidden(int m) const { return game.Valid(m) && hidden[m]; }
   bool DoorClosed() const { return floor.ClosedDoor==Door; }
   bool Connect(int m,bool on) { return game.Connect(m,on); }
@@ -30,11 +61,12 @@ public:
     rng=seed;
     cage=Next()%2 ? Dock::Index(0,0) : Dock::Index(16,0);
     guard=Next()%2 ? Dock::Index(8,0) : Dock::Index(15,1);
+    body=Centre(guard);
     floor.ClosedDoor=Next()%2 ? Door : -1;
     auto paths=floor.Route(Exit);
     std::vector<Spawn> sites;
     for (unsigned p=1; p<Dock::Count; ++p) {
-      if (floor.Tile(p)=='L') game.Loot.Add(p,2+int(Next()%2),p==Dock::Index(8,3),p);
+      if (floor.Tile(p)=='L' && paths.Distance[p]>5) game.Loot.Add(p,2+int(Next()%2),p==Dock::Index(8,3),p);
       if (paths.Valid(p) && paths.Distance[p]<=3)
         sites.push_back({p,false,floor.Sees(guard,facing,p,false),true});
     }
@@ -42,6 +74,7 @@ public:
       const auto p=SelectRespawn(sites,Next());
       if (!p) { game.ExpireMission(); return; }
       game.Crew[i].cell=int(*p);
+      at[i]=Centre(int(*p));
       for (auto& site:sites) if (site.id==*p) site.occupied=true;
     }
     outage=1200+int(Next()%1800);
@@ -118,14 +151,18 @@ public:
   }
 private:
   static constexpr double Step=.05,Limit=900;
-  static constexpr int Calm=400,Stagger=60; // 20 s before he wakes, 3 s to run after a blow
+  // Ticks of 50 ms: 20 s asleep, 1 s of warning, .55 s of wind-up, 3 s to run after a blow.
+  static constexpr int Calm=400,Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12;
   FHeistSession game;
   Dock::FFloor floor;
   FFiscalAlert alert;
   unsigned rng=0;
-  int guard=0,cage=0,facing=Dock::Down,clue=-1,noise=-1,medical=-1,spare=-1;
+  int guard=0,victim=0,cage=0,facing=Dock::Down,clue=-1,noise=-1,medical=-1,spare=-1;
   int outage=0, immunity[4]={};
-  int distractions[4]={2,2,2,2},ticks=0,stagger=0;
+  int distractions[4]={2,2,2,2},ticks=0,timer=0,gaze=0;
+  Point at[4],body,quarry;
+  double heading=1.5707963267948966; // radians, 0 = +x, facing the shop floor
+  EFiscalAct act=EFiscalAct::Roam;
   double pending=0,lock=0,delay[4]={},effort[4]={};
   bool hidden[4]={};
   unsigned Next() { rng=1664525u*rng+1013904223u; return rng^(rng>>16); }
@@ -134,23 +171,96 @@ private:
   bool Move(int m,int dir,EStealthMove stance) {
     auto& a=game.Crew[m];
     const int next=Dock::Neighbor(a.cell,dir);
-    const int passenger=game.Passenger(m);
+    const bool loaded=game.Passenger(m)>=0;
     if ((!a.Standing() && !a.Fallen()) || !floor.Open(next) || delay[m]>1e-8 ||
-        stance>EStealthMove::Run || (passenger>=0 && floor.Tile(next)=='H')) return false;
-    if (passenger<0) game.Interrupt(m);
+        stance>EStealthMove::Run || (loaded && floor.Tile(next)=='H')) return false;
     if (a.Fallen()) stance=EStealthMove::Crouch;
-    if (passenger>=0 || (stance==EStealthMove::Run && (a.stamina.energy()<10 || a.stamina.exhausted())))
-      stance=EStealthMove::Walk;
-    a.cell=next;
+    if (loaded || (stance==EStealthMove::Run && Winded(m))) stance=EStealthMove::Walk;
+    delay[m]=Dock::CellCm/(a.Fallen()?CrawlPace:loaded?CarryPace:Pace(stance));
+    effort[m]=loaded || stance==EStealthMove::Run ? delay[m] : 0;
+    at[m]=Centre(next);
+    Enter(m,next,stance);
+    return true;
+  }
+  void Enter(int m,int next,EStealthMove stance) {
+    const int passenger=game.Passenger(m);
+    if (passenger<0) game.Interrupt(m);
+    game.Crew[m].cell=next;
     if (passenger>=0) game.Crew[passenger].cell=next;
+    if (passenger>=0) at[passenger]=at[m];
     const bool loaded=passenger>=0 || game.Bags[m].bCarryingHeavy;
     hidden[m]=!loaded && stance==EStealthMove::Crouch && floor.Tile(next)=='H';
-    delay[m]=a.Fallen()?1.6:passenger>=0?1.2:stance==EStealthMove::Run?.35:stance==EStealthMove::Walk?.65:1.;
-    if (passenger>=0 && a.stamina.exhausted()) delay[m]+=.6;
-    effort[m]=passenger>=0 || stance==EStealthMove::Run ? delay[m] : 0;
     if (floor.Hears(guard,next,stance,loaded)) noise=next;
     game.SetInZone(m,next==Exit);
+  }
+  static double Gap(Point a,Point b) { return std::hypot(a.x-b.x,a.y-b.y); }
+  void Begin(EFiscalAct next,int length) { act=next; timer=length; }
+  void Turn(Point to,double most=.3) {
+    const double want=std::atan2(to.y-body.y,to.x-body.x);
+    Face(heading+std::clamp(std::remainder(want-heading,2*3.14159265358979),-most,most));
+  }
+  void Face(double angle) {
+    heading=angle;
+    const double c=std::cos(heading),s=std::sin(heading);
+    facing=std::abs(c)>=std::abs(s) ? (c<0?Dock::Left:Dock::Right) : (s<0?Dock::Up:Dock::Down);
+  }
+  // Straight line with room for his shoulders.
+  static bool Wide(const Dock::FFloor& f,Point a,Point b) {
+    const int n=1+int(Gap(a,b)/20);
+    for (int i=0;i<=n;++i) for (int k=0;k<4;++k) {
+      const Point p{a.x+(b.x-a.x)*i/n+(k%2?42:-42),a.y+(b.y-a.y)*i/n+(k/2?42:-42)};
+      if (!f.Open(CellAt(p))) return false;
+    }
     return true;
+  }
+  bool Prey(int i,double reach) const {
+    const auto& a=game.Crew[i];
+    return (a.Standing() || a.Fallen()) && Gap(at[i],body)<reach && floor.Clear(guard,a.cell);
+  }
+  void Walk(bool sees) {
+    for (int i=0;i<game.Humans;++i)
+      if (immunity[i]<=0 && (!hidden[i] || Danger()) && Prey(i,120)) {
+        victim=i;
+        quarry=at[i];
+        Begin(EFiscalAct::Strike,Windup);
+        return;
+      }
+    constexpr int route[]={1,15,86,100,173,185};
+    if (clue<0 || !floor.Open(clue)) clue=route[Next()%6];
+    Dock::FFloor mine=floor;
+    mine.bTables=floor.Tile(clue)!='H' && floor.Tile(guard)!='H';
+    if (!mine.Route(clue).Valid(guard)) mine.bTables=false;
+    const Point goal=sees ? quarry : Centre(clue);
+    Point to=goal;
+    if (guard!=clue && !Wide(mine,body,goal)) {
+      const auto path=mine.Route(clue);
+      if (!path.Valid(guard)) { clue=-1; return; }
+      int n=path.Step(guard);
+      to=Wide(mine,body,Centre(n)) ? Centre(n) : Centre(guard);
+      if (Gap(body,to)<1) to=Centre(n);
+      while (n!=clue && Wide(mine,body,Centre(path.Step(n)))) to=Centre(n=path.Step(n));
+    }
+    const double left=Gap(body,to);
+    if (left<8 && Gap(body,goal)<8) {
+      Begin(EFiscalAct::Look,Glance);
+      if (alert.State==EFiscalState::Patrol) clue=route[Next()%6];
+      return;
+    }
+    Turn(to);
+    const double pace=Danger() ? 330 : alert.State==EFiscalState::Patrol ? 135 : 190;
+    const double ahead=std::cos(std::atan2(to.y-body.y,to.x-body.x)-heading);
+    const double go=std::min(left,pace*Step*std::max(.2,ahead));
+    if (left>0) { body.x+=(to.x-body.x)*go/left; body.y+=(to.y-body.y)*go/left; }
+    if (floor.Open(CellAt(body))) guard=CellAt(body);
+  }
+  // The wind-up is readable, so stepping away makes him miss.
+  void Land() {
+    if (!Prey(victim,150)) { Begin(EFiscalAct::Recover,Miss); return; }
+    const auto& a=game.Crew[victim];
+    if (a.Fallen() || a.state==S::Recovered) game.OnCaught(victim,cage);
+    else game.Damage(victim);
+    immunity[victim]=Stagger;
+    Begin(EFiscalAct::Recover,Stagger);
   }
   void Simulate() {
     if (++ticks>=int(Limit/Step)) { game.ExpireMission(); return; }
@@ -158,50 +268,44 @@ private:
     lock=std::max(0.,lock-Step);
     if (lock<1e-8) lock=0;
     int seen=-1;
+    bool close=false;
     for (int i=0;i<game.Humans;++i) {
       auto& a=game.Crew[i];
       a.stamina.tick(Step,effort[i]>1e-8,delay[i]>1e-8);
       delay[i]-=Step;
       effort[i]-=Step;
-      if (a.state==S::Captured && a.cell!=cage && ticks%8==0)
+      if (immunity[i]>0) --immunity[i];
+      if (a.state==S::Captured && a.cell!=cage && ticks%8==0) {
         a.cell=floor.Route(cage).Step(a.cell);
+        at[i]=Centre(a.cell);
+      }
       if (!a.Standing() && !a.Fallen()) continue;
       game.SetInZone(i,a.cell==Exit);
       const bool loaded=game.Passenger(i)>=0;
       const bool dark=!game.Power.powered(C::Lights) && Dock::Manhattan(guard,a.cell)>(loaded?4:2);
       const bool camera=game.Power.powered(C::Cameras) && floor.Sees(Switch,Dock::Down,a.cell,hidden[i]);
-      if (camera || (!dark && floor.Sees(guard,facing,a.cell,hidden[i] && !loaded))) seen=a.cell;
+      if (camera || (!dark && floor.Sees(guard,facing,a.cell,hidden[i] && !loaded))) {
+        if (seen<0 || Gap(at[i],body)<Gap(quarry,body)) { seen=a.cell; quarry=at[i]; }
+        close|=Gap(at[i],body)<350;
+      }
     }
     if (ticks<=Calm) seen=noise=-1;
-    if (stagger>0) --stagger;
+    // A glimpse makes him curious. Only a held look starts the chase.
+    gaze=seen<0 ? std::max(0,gaze-1) : std::min(Glimpse,gaze+(close?4:1));
+    if (seen>=0 && !Danger() && gaze<Glimpse) { noise=seen; seen=-1; }
     if (seen>=0) clue=seen;
-    else if (noise>=0) clue=noise;
+    else if (noise>=0 && !Danger()) clue=noise;
+    const bool calm=!Danger();
     alert.Tick(float(Step),noise>=0,seen>=0);
     noise=-1;
-    if (ticks>Calm && stagger==0 && ticks%(Danger()?9:17)==0) {
-      if (alert.State==EFiscalState::Patrol || clue<0 || !floor.Open(clue)) {
-        constexpr int route[]={1,15,86,100,173,185};
-        if (clue<0 || guard==clue || !floor.Open(clue) || ticks%119==0) clue=route[Next()%6];
-      }
-      int next=floor.Route(clue).Step(guard);
-      if (next==guard) facing=(facing+1)%4;
-      else if (next>=0) {
-        for (int d=0;d<4;++d) if (Dock::Neighbor(guard,d)==next) facing=d;
-        guard=next;
-      }
+    if (calm && Danger()) Begin(EFiscalAct::Notice,Warning);
+    if (timer>0 && --timer==0) {
+      if (act==EFiscalAct::Strike) Land();
+      else act=EFiscalAct::Roam;
     }
-    for (int i=0;i<game.Humans && game.Running();++i) {
-      const auto& a=game.Crew[i];
-      if (immunity[i]>0) { --immunity[i]; continue; }
-      if (a.cell!=guard || ticks<=Calm) continue;
-      if (a.Fallen() || a.state==S::Recovered) {
-        game.OnCaught(i,cage);
-      } else if (a.Standing()) {
-        game.Damage(i);
-        immunity[i]=a.Fallen()?50:Stagger;
-        if (!a.Fallen()) stagger=Stagger;
-      }
-    }
+    if (act==EFiscalAct::Notice || act==EFiscalAct::Strike) Turn(quarry);
+    if (act==EFiscalAct::Look && timer%10==0) Face(heading+1.3);
+    if (ticks>Calm && act==EFiscalAct::Roam) Walk(seen>=0);
     for (int i=0;i<game.Humans;++i) {
       const auto& t=game.Crew[i];
       if (t.helper>=0 && t.state==S::Captured && !Danger() &&
