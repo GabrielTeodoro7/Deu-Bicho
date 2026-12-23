@@ -73,6 +73,8 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cart;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Carton;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Skin;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Coat; // the crew's, with a colour for the hoodie
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Mannequin;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Ambience;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chase;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Breath;
@@ -122,6 +124,11 @@ private:
     bool bPlaced = false, bButcher = false, bDragFoot = false;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Blind;
     UPROPERTY() TObjectPtr<UAudioComponent> WhistleVoice;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Doll;
+    uint8 LastDoll = 0, LastPose = 99;
+    int32 Haunting = -1;
+    void ShowDoll(const AHappyMartState& State, float Dt);
+    void Haunt();
     FVector ButcherPos = FVector::ZeroVector;
     float ButcherYaw = 0;
     uint8 LastButcher = 0;

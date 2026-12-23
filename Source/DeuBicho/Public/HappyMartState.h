@@ -5,6 +5,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SaveGame.h"
 #include "HappyMart.h"
+#include "Rules/Buddy.h"
+#include "Rules/Campaign.h"
 #include "HappyMartState.generated.h"
 namespace deubicho { struct FLine; }
 
@@ -19,7 +21,14 @@ UCLASS()
 class DEUBICHO_API UMartSave : public USaveGame {
     GENERATED_BODY()
 public:
-    UPROPERTY() int32 Night = 1;
+    UPROPERTY() int32 Night = 1; // before the campaign: only read to convert old files
+    UPROPERTY() TArray<int32> Book; // deubicho::Campaign, field by field
+    static deubicho::Campaign Open(const TArray<int32>& Pages);
+    static TArray<int32> Close(const deubicho::Campaign& C);
+    static deubicho::Campaign Skip(int32 Nights); // the campaign as it would be on that night
+    static int32 Count(const deubicho::Campaign& C); // nights since the beginning, 1 to 16
+    static UMartSave* Load(UObject* Owner);
+    void Keep();
     UPROPERTY() int32 Story = 0; // 0 new, 1 opening seen, 2 met Dom Guaxin
     UPROPERTY() int32 Pantry = 4;
     UPROPERTY() int32 Best = 1;
@@ -45,6 +54,7 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) bool bStale = false; // he has learnt this hiding place
     UPROPERTY(BlueprintReadOnly) int32 Locker = -1; // shut inside this one
     UPROPERTY(BlueprintReadOnly) bool bFound = false; // and he knows it
+    UPROPERTY(BlueprintReadOnly) int32 Bot = -1; // personality of a computer raccoon, -1 for people
     UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
 };
 
@@ -71,13 +81,17 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) FVector2D ButcherAt = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float ButcherYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 ButcherAct = 0; // EButcherAct, 0 while he is not on shift
+    UPROPERTY(BlueprintReadOnly) FVector2D DollAt = FVector2D::ZeroVector;
+    UPROPERTY(BlueprintReadOnly) float DollYaw = 0;
+    UPROPERTY(BlueprintReadOnly) uint8 DollAct = 0; // EMannequinAct
+    UPROPERTY(BlueprintReadOnly) uint8 DollPose = 0;
     UPROPERTY(BlueprintReadOnly) float Hour = 23;
     UPROPERTY(BlueprintReadOnly) uint8 Call = 0; // loudspeaker, see ECall
     UPROPERTY(BlueprintReadOnly) int32 CallCell = -1;
     UPROPERTY(BlueprintReadOnly) int32 Night = 1;
-    UPROPERTY(BlueprintReadOnly) int32 Pantry = 0;
-    UPROPERTY(BlueprintReadOnly) int32 Best = 1;
-    UPROPERTY(BlueprintReadOnly) bool bHungry = false; // the family went without
+    UPROPERTY() TArray<int32> Book; // the campaign, see UMartSave
+    UPROPERTY(BlueprintReadOnly) int32 Supper = 0; // ESupper
+    UPROPERTY(BlueprintReadOnly) int32 Clue = 0; // found tonight
     UPROPERTY(BlueprintReadOnly) float Wriggle = 0; // how close the captive is to breaking free
     UPROPERTY(BlueprintReadOnly) int32 Alert = 0;
     UPROPERTY(BlueprintReadOnly) int32 Delivered = 0;
@@ -127,6 +141,8 @@ private:
     void Begin(FName Where, const deubicho::FLine* Lines, int32 Count);
     void Open();
     bool PlayScene();
+    bool Choose();
+    void Tell();
     double ScareEnds = 0, NextWord = 0, NextShout = 0;
     TSharedPtr<class IVoiceCapture> Mic;
     float Loud = 0;
@@ -138,6 +154,13 @@ public:
     UPROPERTY(Config) float ViewAngle = 82;
     UPROPERTY(Config) bool bCalmCamera = false;
     UPROPERTY(Config) bool bMicOpen = true;
+    UPROPERTY(Config) int32 Buddies = 2; // computer raccoons in a solo game, 0 to 3
+    bool bReady = false; // left the title screen
+    int32 LastOrder = 0, Cut = 0; // what goes to Dom Guaxin
+    static TArray<deubicho::EChoice> Options(const deubicho::Campaign& C);
+    void Table(const struct FMartView& View);
+    double OrderAt = -99;
+    UFUNCTION(Server, Reliable) void ServerOrder(uint8 What);
 };
 
 UCLASS()
@@ -149,7 +172,12 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
-    bool BeginShift(const TArray<AMartController*>& Players, int32 Seed);
+    bool BeginShift(const TArray<AMartController*>& Players, int32 Seed, int32 Buddies = 0);
+    void Order(EBuddyOrder What);
+    // Between nights, host only.
+    void Deal(int32 ToDon);
+    void Decide(deubicho::EChoice What);
+    void HandCan();
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
     bool Rejoin(AMartController* Player);
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
@@ -168,6 +196,12 @@ private:
     TArray<FUniqueNetIdRepl> Ids;
     void Publish();
     void Drive(int32 Index);
+    class AMartRaccoon* Hero(int32 Index) const;
+    void Lead(int32 Index);
+    void Glance();
+    deubicho::Buddy Minds[4];
+    TWeakObjectPtr<class AMartRaccoon> Bots[4];
     void Settle();
+    void Write(const deubicho::Campaign& C);
     UPROPERTY() TObjectPtr<UMartSave> Save;
 };

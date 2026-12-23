@@ -1,6 +1,8 @@
 #include "MartRaccoon.h"
 #include "HappyMartState.h"
 #include "MartPlay.h"
+#include "Rules/Buddy.h"
+#include "Rules/Script.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
@@ -15,11 +17,13 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Net/VoiceConfig.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Sound/SoundBase.h"
 
@@ -233,6 +237,7 @@ void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AMartRaccoon, Slot);
     DOREPLIFETIME(AMartRaccoon, Cart);
+    DOREPLIFETIME(AMartRaccoon, Kind);
     DOREPLIFETIME(AMartRaccoon, bRiding);
     DOREPLIFETIME_CONDITION(AMartRaccoon, Voice, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AMartRaccoon, bLamp, COND_SkipOwner);
@@ -246,7 +251,7 @@ void AMartRaccoon::BeginPlay() {
     GetMesh()->bCastHiddenShadow = true; // his own shadow stays when his body is hidden from him
     Paw->SetStaticMesh(Stage->Torch);
     GetMesh()->SetAnimInstanceClass(UMartAnim::StaticClass());
-    if (Stage->Skin) for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) GetMesh()->SetMaterial(i, Stage->Skin);
+    if (Stage->Skin) for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) GetMesh()->SetMaterial(i, Stage->Coat ? Stage->Coat : Stage->Skin);
 }
 
 const FMartMemberView* AMartRaccoon::Self() const {
@@ -271,6 +276,33 @@ float AMartRaccoon::Pace() const {
 bool AMartRaccoon::Dragged() const {
     const auto* Me = Self();
     return Me && Me->Status == int32(EStatus::Captured) && Me->Cell != GetWorld()->GetGameState<AHappyMartState>()->View.Cage;
+}
+
+void AMartRaccoon::Enlist(int32 Personality) {
+    Kind = Personality;
+    bEyes = false;
+    GetCharacterMovement()->bRunPhysicsWithNoController = true;
+}
+
+void AMartRaccoon::Follow(const FBuddyMove& Move) {
+    const bool bLow = Move.stance == EStealthMove::Crouch;
+    CastChecked<UMartMovement>(GetCharacterMovement())->bRun = Move.stance == EStealthMove::Run;
+    if (bLow != bIsCrouched) { if (bLow) Crouch(); else UnCrouch(); }
+    Toward = AMartStage::World(Move.x, Move.y);
+    bWalk = Move.move;
+}
+
+void AMartRaccoon::Say_Implementation(uint8 What) {
+    static const TCHAR* Short[] = {TEXT(""), TEXT("É ELE!"), TEXT("Tô escondido."), TEXT("Achei comida!"), TEXT("Mochila cheia."), TEXT("Não consigo chegar aí."), TEXT("Aguenta, tô indo te levantar!"),
+        TEXT("Fica quieto... fica quieto..."), TEXT("Já vou!"), TEXT("Bora pra doca!"), TEXT("Deixa comigo."), TEXT("ME AJUDA!"), TEXT("Ninguém se mexe. É o açougueiro.")};
+    if (What >= UE_ARRAY_COUNT(Short) || Kind < 0) return;
+    // Calm moments get a line of his own.
+    const bool bCalm = What == uint8(EBuddySay::Found) || What == uint8(EBuddySay::Coming) || What == uint8(EBuddySay::Hiding);
+    Words = bCalm && FMath::FRand() < .35f ? FString(UTF8_TO_TCHAR(deubicho::Bots[Kind % 6][FMath::RandRange(0, 4)].text)) : FString(Short[What]);
+    WordsEnd = GetWorld()->GetTimeSeconds() + 1.8 + Words.Len() * .05;
+    if (!Stage) return;
+    const bool bBad = What == uint8(EBuddySay::SawHim) || What == uint8(EBuddySay::Scared) || What == uint8(EBuddySay::HelpMe);
+    Stage->Hear(bBad ? TEXT("GuaSusto") : TEXT("GuaFeliz"), bBad ? 3 : 2, GetActorLocation(), .8f, .85f + .07f * Kind);
 }
 
 AMartProp* AMartRaccoon::CartNear() const {
@@ -453,6 +485,24 @@ void AMartRaccoon::Tick(float Dt) {
         if (Talker) { Talker->Settings.ComponentToAttachTo = GetMesh(); Talker->Settings.AttenuationSettings = Stage->GetNear(); }
     }
     Wheel(Dt);
+    if (Kind >= 0) {
+        if (!bDressed) { // same species, different people
+            bDressed = true;
+            static const FLinearColor Hood[] = {{.05f, .16f, .75f}, {.85f, .6f, .06f}, {.04f, .42f, .16f}, {.9f, .24f, .03f}, {.36f, .1f, .62f}, {.05f, .55f, .6f}};
+            static const FVector Build[] = {{1.1, 1.05, 1.06}, {.9, .92, .92}, {.95, .95, 1}, {1.2, 1.24, .97}, {1, 1, .97}, {.96, .96, 1.04}};
+            GetMesh()->SetRelativeScale3D(Build[Kind % 6] * .85);
+            for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) if (auto* M = GetMesh()->CreateDynamicMaterialInstance(i)) M->SetVectorParameterValue(TEXT("Tinta"), Hood[Kind % 6]);
+        }
+        const double T = GetWorld()->GetTimeSeconds();
+        Voice = T < WordsEnd - 1 ? uint8(130 + 110 * FMath::Abs(FMath::Sin(T * 13))) : 0;
+        const FVector Off = (Toward - GetActorLocation()) * FVector(1, 1, 0);
+        if (HasAuthority() && bWalk && bDriven && Off.Size() > 8) AddMovementInput(Off.GetSafeNormal());
+    }
+    if (!IsLocallyControlled()) { // a friend standing on the camera must not fill the screen with fur
+        const auto* Lens = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager.Get() : nullptr;
+        const bool bClose = Lens && FVector::Dist(Lens->GetCameraLocation(), GetActorLocation() + FVector(0, 0, 20)) < 62;
+        if (GetMesh()->bHiddenInGame != bClose) GetMesh()->SetHiddenInGame(bClose);
+    }
     if (!IsHidden()) Animate(Dt);
     if (Dragged()) Pull(Dt);
     else if (bPulled) { bPulled = false; GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight())); }

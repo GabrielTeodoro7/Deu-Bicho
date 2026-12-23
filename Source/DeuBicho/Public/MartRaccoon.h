@@ -7,6 +7,7 @@
 #include "MartRaccoon.generated.h"
 
 class AMartStage;
+struct FBuddyMove;
 class UAnimSequence;
 class UBoxComponent;
 class UCameraComponent;
@@ -87,12 +88,20 @@ public:
     UFUNCTION(Server, Reliable) void ServerKick();
     AMartProp* CartNear() const;
     void LeaveCart();
+    // Computer raccoons.
+    UPROPERTY(Replicated) int32 Kind = -1;
+    void Enlist(int32 Personality);
+    void Follow(const FBuddyMove& Move);
+    UFUNCTION(NetMulticast, Unreliable) void Say(uint8 What);
+    FString Words; // what he is saying, for the subtitles
+    double WordsEnd = 0;
     int32 Felt = 0; // last status the server reacted to
     bool bDriven = false;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 private:
-    bool bEyes = true, bPulled = false;
+    bool bEyes = true, bPulled = false, bDressed = false, bWalk = false;
+    FVector Toward = FVector::ZeroVector;
     float EyeBlend = 1, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
     FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector; // the free end of a body held by the ankle
     FRotator Aim = FRotator::ZeroRotator;

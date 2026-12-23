@@ -1,0 +1,107 @@
+#pragma once
+// DEU BICHO! — Gabriel Teodoro / GATEON Games
+// O Manequim. Shop furniture for as long as anyone looks at it.
+#include "Rules/Walker.h"
+
+enum class EMannequinAct : uint8 { Away, Pose, Stalk, Loom, Strike, Gone };
+
+namespace deubicho {
+struct Mannequin : Walker {
+  // Ticks of 50 ms: .3 s before it dares after a glance, 2.5 s breathing down a neck, .4 s until both hands land,
+  // .8 s to finish the blow, 25 s out of the store.
+  static constexpr int Settle=6,Looming=50,Windup=8,Follow=16,Absence=500,Poses=6,Scent=6;
+  static constexpr double Pace=260,Near=150,Lost=210,Swing=220,Distance=800;
+  static constexpr int Dock7=Dock::Index(1,9);
+  // Shelf ends with a free aisle in front.
+  static constexpr int Spots[]={Dock::Index(1,2),Dock::Index(15,2),Dock::Index(5,6),Dock::Index(11,7),Dock::Index(15,7),Dock::Index(1,6)};
+  EMannequinAct act=EMannequinAct::Away;
+  int pose=0,timer=0,mark=-1;
+  bool fed=false;
+  unsigned dice=1;
+
+  bool Here() const { return act!=EMannequinAct::Away && act!=EMannequinAct::Gone; }
+  void Begin(EMannequinAct next,int length) { act=next; timer=length; }
+  void Arrive(unsigned seed) { dice=seed; Stand(Spots[Roll()%6]); }
+  bool Tick(const Dock::FFloor& floor,bool watched,const Point* crew,const bool* prey,int count,int& victim) {
+    if (act==EMannequinAct::Away) return false;
+    if (act==EMannequinAct::Gone) {
+      if (timer>0) --timer;
+      else Return(floor,crew,count);
+      return false;
+    }
+    if (watched) { Freeze(); return false; }
+    if (timer>0) --timer;
+    Dock::FFloor mine=floor;
+    mine.bTables=true;
+    if (mine.ClosedDoor==guard) mine.ClosedDoor=-1; // shut on top of it: let it step out
+    if (act==EMannequinAct::Pose || act==EMannequinAct::Strike) {
+      if (timer>0) return false;
+      if (fed) { fed=false; Begin(EMannequinAct::Gone,Absence); return false; }
+      if (act==EMannequinAct::Strike) {
+        act=EMannequinAct::Stalk;
+        if (!Beside(mine,crew,prey,count,Swing)) return false;
+        fed=true;
+        victim=mark;
+        Begin(EMannequinAct::Strike,Follow);
+        return true;
+      }
+    }
+    if (act==EMannequinAct::Loom) {
+      if (!Beside(mine,crew,prey,count,Lost)) { act=EMannequinAct::Stalk; return false; }
+      Turn(crew[mark]);
+      if (!timer) Begin(EMannequinAct::Strike,Windup);
+      return false;
+    }
+    mark=Quarry(mine,crew,prey,count);
+    if (mark<0) { if (act==EMannequinAct::Stalk) Freeze(); return false; }
+    act=EMannequinAct::Stalk;
+    if (Beside(mine,crew,prey,count,Near)) { Begin(EMannequinAct::Loom,Looming); return false; }
+    const int goal=CellAt(crew[mark]);
+    Point to=crew[mark];
+    if (!Toward(mine,goal,to)) return false;
+    // The floor can only shut one cell, and the service door may be using it: go round the dock on a second map.
+    mine.ClosedDoor=Dock7;
+    if (!Wide(mine,body,to)) { to=crew[mark]; Toward(mine,goal,to); }
+    Advance(floor,to,Pace);
+    return false;
+  }
+
+private:
+  unsigned Roll() { return (dice=dice*1664525u+1013904223u)>>16; }
+  // Seen: whatever it was doing never happened. Every freeze is a new pose, worse than the last.
+  void Freeze() {
+    if (act!=EMannequinAct::Pose) pose=(pose+1)%Poses;
+    Begin(EMannequinAct::Pose,Settle);
+  }
+  void Stand(int cell) {
+    const int side=Dock::FFloor().Tile(cell-1)=='#' ? 1 : -1; // back against the shelf
+    guard=cell;
+    body=Centre(cell);
+    body.x-=side*45;
+    Face(side>0 ? 0 : 3.14159265358979);
+    pose=0; mark=-1; fed=false;
+    Begin(EMannequinAct::Pose,Settle);
+  }
+  void Return(const Dock::FFloor& floor,const Point* crew,int count) {
+    const int cell=Spots[Roll()%6];
+    for (int i=0;i<count;++i) if (Gap(crew[i],Centre(cell))<Distance || floor.Clear(CellAt(crew[i]),cell)) return;
+    Stand(cell);
+  }
+  bool Beside(const Dock::FFloor& f,const Point* crew,const bool* prey,int count,double reach) const {
+    return mark>=0 && mark<count && prey[mark] && Gap(body,crew[mark])<reach && CellAt(crew[mark])!=Dock7 && f.Clear(guard,CellAt(crew[mark]));
+  }
+  // The closest one on foot, by the way it really walks. The dock and the underside of a table are safe.
+  int Quarry(const Dock::FFloor& f,const Point* crew,const bool* prey,int count) const {
+    Dock::FFloor round=f;
+    round.ClosedDoor=Dock7;
+    const auto path=f.Route(guard),dock=round.Route(guard);
+    int best=-1;
+    for (int i=0;i<count;++i) {
+      const int cell=CellAt(crew[i]);
+      if (!prey[i] || cell==Dock7 || !path.Valid(cell) || std::max(path.Distance[cell],dock.Distance[cell])>Scent) continue;
+      if (best<0 || Gap(body,crew[i])<Gap(body,crew[best])) best=i;
+    }
+    return best;
+  }
+};
+}

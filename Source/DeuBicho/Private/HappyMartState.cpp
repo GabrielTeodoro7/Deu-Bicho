@@ -4,8 +4,38 @@
 #include "MartRaccoon.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
-#include "Rules/Burrow.h"
 #include "Net/UnrealNetwork.h"
+
+// ---------------------------------------------------------------- the family's book
+static_assert(sizeof(deubicho::Campaign)%sizeof(int32)==0 && std::is_trivially_copyable_v<deubicho::Campaign>);
+deubicho::Campaign UMartSave::Open(const TArray<int32>& Pages) {
+    deubicho::Campaign C;
+    if (Pages.Num()*sizeof(int32)!=sizeof(C)) return C;
+    FMemory::Memcpy(&C,Pages.GetData(),sizeof(C));
+    return C.Sane(); // the file sits on a player's disk
+}
+TArray<int32> UMartSave::Close(const deubicho::Campaign& C) {
+    return TArray<int32>(reinterpret_cast<const int32*>(&C),sizeof(C)/sizeof(int32));
+}
+int32 UMartSave::Count(const deubicho::Campaign& C) {
+    int32 N=C.night;
+    for (int32 i=1;i<C.chapter;++i) N+=deubicho::Campaign::Nights(i);
+    return N;
+}
+deubicho::Campaign UMartSave::Skip(int32 Nights) {
+    deubicho::Campaign C;
+    for (int32 i=1;i<Nights && !C.Finale();++i) { C.Night(12,10,true,false); C.Split(0); }
+    return C;
+}
+UMartSave* UMartSave::Load(UObject* Owner) {
+    auto* S=Cast<UMartSave>(UGameplayStatics::LoadGameFromSlot(TEXT("Toca"),0));
+    if (!S) S=NewObject<UMartSave>(Owner);
+    if (S->Book.IsEmpty()) S->Book=Close(Skip(FMath::Clamp(S->Night,1,3)));
+    return S;
+}
+void UMartSave::Keep() {
+    if (!UGameplayStatics::SaveGameToSlot(this,TEXT("Toca"),0)) UE_LOG(LogTemp,Error,TEXT("DEU BICHO!: nao consegui salvar a toca"));
+}
 
 AHappyMartState::AHappyMartState() {
     PrimaryActorTick.bCanEverTick=true;
@@ -24,7 +54,7 @@ void AMartController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME_CONDITION(AMartController,Slot,COND_OwnerOnly);
 }
 
-bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 Seed) {
+bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 Seed,int32 Buddies) {
     if (!HasAuthority() || Slots.Num() || Players.Num()<1 || Players.Num()>4) return false;
     TArray<FUniqueNetIdRepl> Incoming;
     for (int32 i=0;i<Players.Num();i++) {
@@ -38,15 +68,23 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     }
     Ids=MoveTemp(Incoming);
     for (auto* PC:Players) PC->Slot=Slots.Emplace(PC);
-    Save=Cast<UMartSave>(UGameplayStatics::LoadGameFromSlot(TEXT("Toca"),0));
-    if (!Save) Save=NewObject<UMartSave>(this);
-    Save->Night=FMath::Clamp(Save->Night,1,999); // the file sits on a player's disk
-    Save->Pantry=FMath::Clamp(Save->Pantry,0,deubicho::Burrow::Shelf);
-    View.Night=Save->Night;
-    View.Pantry=Save->Pantry;
-    View.Best=Save->Best;
-    Mission.Start(static_cast<unsigned>(Seed),Players.Num(),{},Save->Night);
-    for (int32 i=0;i<Slots.Num();++i) Drive(i);
+    Save=UMartSave::Load(this);
+    View.Book=Save->Book;
+    View.Night=UMartSave::Count(UMartSave::Open(Save->Book));
+    const int32 Total=Players.Num()+FMath::Clamp(Buddies,0,4-Players.Num());
+    Mission.Start(static_cast<unsigned>(Seed),Total,{},View.Night);
+    // Different people every night, never two of the same.
+    const int32 First=FMath::RandRange(0,5);
+    for (int32 i=Players.Num();i<Total;++i) {
+        const int32 Kind=(First+i*5)%6;
+        Minds[i].Start(i,static_cast<EBuddyKind>(Kind),static_cast<unsigned>(Seed));
+        const auto P=Mission.Stands(i);
+        FActorSpawnParameters How;
+        How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        Bots[i]=GetWorld()->SpawnActor<AMartRaccoon>(AMartStage::World(P.x,P.y)+FVector(0,0,50),FRotator::ZeroRotator,How);
+        if (Bots[i].IsValid()) Bots[i]->Enlist(Kind);
+    }
+    for (int32 i=0;i<Total;++i) Drive(i);
     Publish();
     return Mission.State().Running();
 }
@@ -110,7 +148,11 @@ void AHappyMartState::Tick(float DeltaSeconds) {
     if (!HasAuthority() || !Mission.State().Running()) return;
     for (int32 i=0;i<Slots.Num();++i)
         if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
-    for (int32 i=0;i<Slots.Num();++i) Drive(i);
+    Glance();
+    for (int32 i=0;i<Mission.State().Humans;++i) {
+        if (Bots[i].IsValid()) Lead(i);
+        Drive(i);
+    }
     Mission.Tick(DeltaSeconds);
     if (!Mission.State().Running()) Settle();
     Publish();
@@ -119,22 +161,91 @@ void AHappyMartState::Tick(float DeltaSeconds) {
 // Runs once, when the shift ends.
 void AHappyMartState::Settle() {
     const auto& G=Mission.State();
-    deubicho::Burrow D;
-    D.night=Save->Night;
-    D.pantry=Save->Pantry;
-    D.best=Save->Best;
-    View.bHungry=!D.Settle(G.TotalDelivered(),G.Round.LootTarget,G.Round.Result==EHeistResult::Won);
-    Save->Night=D.night;
-    Save->Pantry=D.pantry;
-    Save->Best=D.best;
-    View.Pantry=D.pantry; // View.Night stays on the night just played
-    View.Best=D.best;
-    if (!UGameplayStatics::SaveGameToSlot(Save,TEXT("Toca"),0)) UE_LOG(LogTemp,Error,TEXT("DEU BICHO!: nao consegui salvar a toca"));
+    auto C=UMartSave::Open(Save->Book);
+    const bool bWon=G.Round.Result==EHeistResult::Won;
+    bool bLeft=false;
+    for (int32 i=0;i<G.Humans;++i) bLeft|=G.Crew[i].state==ECrewStatus::Dead;
+    if (bWon && G.Evidence) for (int32 Bit=1;Bit<=int32(deubicho::EClue::Door);Bit<<=1) // every tape shows one more thing
+        if (C.Find(static_cast<deubicho::EClue>(Bit))) { View.Clue=Bit; break; }
+    C.Night(G.TotalDelivered(),G.Round.LootTarget,bWon,bLeft);
+    if (C.debt==0) View.Supper=int32(C.Split(0)); // nobody to share with
+    Write(C);
+}
+void AHappyMartState::Write(const deubicho::Campaign& C) {
+    Save->Book=View.Book=UMartSave::Close(C); // View.Night stays on the night just played
+    Save->Keep();
+}
+void AHappyMartState::Deal(int32 ToDon) {
+    auto C=UMartSave::Open(View.Book);
+    if (!HasAuthority() || !Save || !C.Pending()) return;
+    View.Supper=int32(C.Split(ToDon));
+    Write(C);
+}
+void AHappyMartState::Decide(deubicho::EChoice What) {
+    auto C=UMartSave::Open(View.Book);
+    if (HasAuthority() && Save && C.Choose(What)) Write(C);
+}
+void AHappyMartState::HandCan() {
+    auto C=UMartSave::Open(View.Book);
+    if (HasAuthority() && Save && C.HandCan()) Write(C);
+}
+
+AMartRaccoon* AHappyMartState::Hero(int32 Index) const {
+    if (Slots.IsValidIndex(Index)) return Slots[Index].IsValid() ? Slots[Index]->GetPawn<AMartRaccoon>() : nullptr;
+    return Index>=0 && Index<4 ? Bots[Index].Get() : nullptr;
+}
+
+// A computer raccoon decides once per rules tick and asks for things like anybody else.
+void AHappyMartState::Lead(int32 Index) {
+    auto* R=Bots[Index].Get();
+    const FBuddyMove Next=Minds[Index].Think(Mission);
+    R->Follow(Next);
+    R->bLamp=Next.lamp && !Mission.State().Power.powered(deubicho::PowerGrid::Circuit::Lights);
+    if (Next.say!=EBuddySay::None) R->Say(uint8(Next.say));
+    if (Next.command<0) return;
+    const int32 Before=Mission.State().Bags[Index].Carried;
+    const auto What=static_cast<deubicho::HappyMart::Command>(Next.command);
+    if (!Mission.Do(Index,What,Next.target,Next.stance) || What!=deubicho::HappyMart::Command::Use) return;
+    const int32 Side=Dock::FFloor{}.Shelf(Mission.State().Crew[Index].cell);
+    const bool bShelf=Mission.State().Bags[Index].Carried>Before && Side>=0;
+    if (bShelf) R->SetActorRotation(FVector(Dock::DX[Side],Dock::DY[Side],0).Rotation());
+    R->ShowOnce(bShelf ? 2 : 0);
+}
+
+void AHappyMartState::Order(EBuddyOrder What) {
+    if (HasAuthority()) for (int32 i=0;i<4;++i) if (Bots[i].IsValid()) Minds[i].Order(What);
+}
+
+void AMartController::ServerOrder_Implementation(uint8 What) {
+    if (What<=uint8(EBuddyOrder::Leave)) if (auto* GS=GetWorld()->GetGameState<AHappyMartState>()) GS->Order(static_cast<EBuddyOrder>(What));
+}
+
+// The Mannequin stands still while somebody can see it: in front of their eyes, nothing in between, and lit.
+void AHappyMartState::Glance() {
+    const auto& Doll=Mission.Doll();
+    bool bSeen=false;
+    if (Doll.Here()) {
+        const FVector At=AMartStage::World(Doll.body.x,Doll.body.y)+FVector(0,0,120);
+        const bool bLit=Mission.State().Power.powered(deubicho::PowerGrid::Circuit::Lights);
+        for (int32 i=0;i<Mission.State().Humans && !bSeen;++i) {
+            const auto* R=Hero(i);
+            const auto& M=Mission.State().Crew[i];
+            if (!R || (!M.Standing() && !M.Fallen())) continue;
+            const FVector Eye=R->GetActorLocation()+FVector(0,0,30), To=At-Eye;
+            const double Far=To.Size();
+            if (Far>2200 || (!bLit && Far>(R->bLamp ? 1300 : 260))) continue;
+            const double Wide=bLit ? .55 : R->bLamp ? .82 : .5; // in the dark only the beam counts
+            if (FVector::DotProduct(R->GetViewRotation().Vector(),To/FMath::Max(Far,1.))<Wide) continue;
+            FHitResult Hit;
+            bSeen=!GetWorld()->LineTraceSingleByObjectType(Hit,Eye,At,FCollisionObjectQueryParams(ECC_WorldStatic));
+        }
+    }
+    Mission.Watch(bSeen);
 }
 
 // The pawn moves the crew member while it can walk. Otherwise the rules move the pawn.
 void AHappyMartState::Drive(int32 Index) {
-    auto* R=Slots[Index].IsValid() ? Slots[Index]->GetPawn<AMartRaccoon>() : nullptr;
+    auto* R=Hero(Index);
     if (!R) return;
     R->Slot=Index;
     const auto& M=Mission.State().Crew[Index];
@@ -150,7 +261,13 @@ void AHappyMartState::Drive(int32 Index) {
     Mission.Lamp(Index,R->bLamp);
     if (int32(M.state)!=R->Felt) {
         R->Felt=int32(M.state);
-        if (M.state==ECrewStatus::Wounded || M.state==ECrewStatus::Downed) R->Struck(AMartStage::World(Mission.Body().x,Mission.Body().y));
+        if (M.state==ECrewStatus::Wounded || M.state==ECrewStatus::Downed) {
+            deubicho::Point By=Mission.Body(); // whoever is closest did it
+            using W=deubicho::Walker;
+            if (Mission.Blind().Here() && W::Gap(P,Mission.Blind().body)<W::Gap(P,By)) By=Mission.Blind().body;
+            if (Mission.Doll().Here() && W::Gap(P,Mission.Doll().body)<W::Gap(P,By)) By=Mission.Doll().body;
+            R->Struck(AMartStage::World(By.x,By.y));
+        }
     }
     if (Mission.Locker(Index)>=0) {
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->StopMovementImmediately(); R->GetCharacterMovement()->DisableMovement(); }
@@ -205,6 +322,7 @@ void AHappyMartState::Publish() {
         V.bHidden=Mission.Hidden(i);
         V.bWinded=Mission.Winded(i);
         V.bStale=Mission.Stale(i);
+        V.Bot=Bots[i].IsValid() ? int32(Minds[i].Kind()) : -1;
         V.Locker=Mission.Locker(i);
         V.bFound=Mission.Found(i);
         V.Tosses=Mission.Tosses(i);
@@ -228,6 +346,11 @@ void AHappyMartState::Publish() {
     View.ButcherAt=FVector2D(B.body.x,B.body.y);
     View.ButcherYaw=float(FMath::RadiansToDegrees(B.heading));
     View.ButcherAct=uint8(B.act);
+    const auto& D=Mission.Doll();
+    View.DollAt=FVector2D(D.body.x,D.body.y);
+    View.DollYaw=float(FMath::RadiansToDegrees(D.heading));
+    View.DollAct=uint8(D.act);
+    View.DollPose=uint8(D.pose);
     View.Hour=float(Mission.Hour());
     View.Call=uint8(Mission.Call());
     View.CallCell=Mission.CallCell();

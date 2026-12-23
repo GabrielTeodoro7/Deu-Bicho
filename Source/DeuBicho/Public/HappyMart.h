@@ -4,6 +4,7 @@
 #include "HeistRules.h"
 #include "Rules/RespawnSelection.h"
 #include "Rules/Butcher.h"
+#include "Rules/Mannequin.h"
 
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
 enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag, Tidy };
@@ -76,6 +77,8 @@ public:
   void Lamp(int m,bool on) { if (game.Valid(m)) lamp[m]=on; }
   double Wriggle() const { return double(wriggle)/Fight; }
   const Butcher& Blind() const { return butcher; }
+  const Mannequin& Doll() const { return doll; }
+  void Watch(bool seen) { watched=seen; } // whether anybody has the doll in sight, only the engine can tell
   int Tosses(int m) const { return distractions[m]; }
   double Hour() const { return 23+ticks*Step*7/Limit; }
   ECall Call() const { return ticks<callEnds ? call : ECall::None; }
@@ -131,6 +134,7 @@ public:
       game.Loot.Add(stock[i],2+int(Next()%2),false,stock[i]);
     }
     if (night>=3) butcher.Arrive();
+    if (night==2 || night>=4) { doll.Arrive(seed); doll.Begin(EMannequinAct::Gone,0); } // walks in unseen. One new face a night, then all of them
     game.Loot.Add(Pallet,3,true,Pallet);
     for (unsigned p=1; p<Dock::Count; ++p) {
       if (paths.Valid(p) && paths.Distance[p]<=3)
@@ -265,6 +269,8 @@ private:
   double pending=0,lock=0,delay[4]={},effort[4]={};
   bool hidden[4]={};
   Butcher butcher;
+  Mannequin doll;
+  bool watched=false;
   int loud[4]={}; // until when each member counts as making noise
   int habit[Dock::Count]={};
   unsigned Next() { rng=1664525u*rng+1013904223u; return rng^(rng>>16); }
@@ -462,6 +468,15 @@ private:
       if (butcher.Tick(floor,reach ? Gap(at[near],butcher.body) : 9999,near>=0 ? at[near] : Point{},near>=0 && ticks<loud[near])) {
         game.Damage(near);
         immunity[near]=Stagger;
+      }
+    }
+    if (ticks>Calm) {
+      bool prey[4]={};
+      for (int i=0;i<game.Humans;++i) prey[i]=game.Crew[i].Standing() && locker[i]<0 && !hidden[i] && immunity[i]<=0;
+      int caught=-1;
+      if (doll.Tick(floor,watched,at,prey,game.Humans,caught) && caught>=0) {
+        game.Damage(caught);
+        immunity[caught]=Stagger;
       }
     }
     for (int i=0;i<game.Humans;++i) {

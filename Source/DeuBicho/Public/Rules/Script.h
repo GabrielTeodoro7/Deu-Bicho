@@ -56,6 +56,39 @@ inline constexpr FLine MeetDom[]={
   {Who::Dom,"Eu gosto de olhar."},
   {Who::Dom,"Ah, antes que eu esqueça. A Dona Filó ainda põe sete pratos?"},
 };
+inline constexpr FLine Freedom[]={
+  {Who::Dom,"Esse caderno tinha trinta anos de gente."},
+  {Who::Zeca,"Agora tem trinta anos de confete."},
+  {Who::Dom,"Vocês não sabem do que estão abrindo mão."},
+  {Who::Marlene,"Sabemos. De jantar olhando para o senhor."},
+  {Who::Binho,"Vó, por que sete pratos? Somos seis."},
+  {Who::Filo,"Porque sim, menino. Come."},
+};
+inline constexpr FLine Deal[]={
+  {Who::Dom,"Assina aqui. E aqui. A caneta também é minha."},
+  {Who::Juca,"Pai, a despensa encheu sozinha."},
+  {Who::Marlene,"De novo. É a terceira vez hoje."},
+  {Who::Pipoca,"Mãe, me mede? Você disse que eu ia crescer até o Natal."},
+  {Who::Marlene,"O risco está no mesmo lugar, filha."},
+  {Who::Binho,"Alguém lembra como é ficar cheio?"},
+};
+inline constexpr FLine Secret[]={
+  {Who::Lia,"São oito da manhã. A loja está lotada. Aperta o play."},
+  {Who::Zeca,"\"Atenção, clientes. Esta é a voz de quem nunca bateu o ponto de saída.\""},
+  {Who::Juca,"Eles largaram os carrinhos. Pai, eles largaram tudo!"},
+  {Who::Marlene,"Fecharam a rede. Está no rádio."},
+  {Who::Lia,"Tem uma lista de unidades aqui. Duzentos e doze endereços."},
+  {Who::Zeca,"Duzentos e doze?"},
+};
+inline constexpr FLine Hidden[]={
+  {Who::Zeca,"Corredor sete. Toalha, sete pratos, uma vela. Ele está vindo."},
+  {Who::Marlene,"Ninguém corre."},
+  {Who::Pipoca,"Ele parou. Ele não gritou."},
+  {Who::Filo,"Senta, menino. Todo mundo já comeu."},
+  {Who::Binho,"Vó, ele está chorando?"},
+  {Who::Filo,"Está mastigando. Deixa ele."},
+  {Who::Filo,"Pronto, Beto. Seis horas. Pode bater o ponto."},
+};
 inline constexpr FLine DomRadio[]={
   {Who::Dom,"Aqui é Dom Guaxin. Se outra voz disser que sou eu, seja educado e corra."},
   {Who::Dom,"O gorgonzola fica no fundo. Não é da missão. É pela minha paz."},
