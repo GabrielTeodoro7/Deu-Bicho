@@ -24,3 +24,12 @@ t = T_(4); x = bp(r.normal(size=len(t)), 250, 1500)*np.clip(np.sin(2*np.pi*t/2),
 t = T_(1.6); x = np.zeros(len(t))
 for em, f in ((0, 659.3), (.32, 523.3), (.64, 587.3)): q = T_(.9); poe(x, em, (np.sin(2*np.pi*f*q)+.35*np.sin(2*np.pi*f*2.01*q))*np.exp(-q*4.5))
 x = bp(np.tanh(x*2.2), 420, 3200)+.03*bp(r.normal(size=len(t)), 800, 3000); salva('Chamada', x, .7)   # alto-falante rachado
+# assobio do Acougueiro: valsa menor composta para o jogo, abafada pelo papel, com sopro e respiro no fim da frase
+t = T_(14.4); f = np.zeros(len(t)); g = np.zeros(len(t)); em = 0.
+for nota, dur in ((69, .6), (72, .3), (71, .3), (69, .6), (64, 1.2), (None, .6), (69, .6), (72, .3), (74, .3), (76, 1.2), (74, .6), (None, .6), (77, .6), (76, .3), (74, .3), (72, .6), (71, 1.2), (None, .6), (68, .6), (69, .3), (71, .3), (69, 1.8), (None, 1.2)):
+    i, j = int(em*SR), int((em+dur)*SR); q = np.arange(j-i)/SR
+    if nota: f[i:j] = 440*2**((nota+12-69)/12)*(1-.035*np.exp(-q*22)); g[i:j] = np.clip(q/.05, 0, 1)*np.clip((dur-q)/.09, 0, 1)
+    else: f[i:j] = f[i-1]
+    em += dur
+f = sosfilt(butter(1, 14, 'low', fs=SR, output='sos'), f)*(1+.007*np.sin(2*np.pi*5.3*t)+.003*sosfilt(butter(1, 3, 'low', fs=SR, output='sos'), r.normal(size=len(t)))*20); p = 2*np.pi*np.cumsum(f)/SR; ar = bp(r.normal(size=len(t)), 900, 2600)
+x = g*(np.sin(p)+.10*np.sin(2*p)+.20*ar); eco = np.zeros(len(t)); [np.add(eco, np.roll(x, int(d*SR))*k, out=eco) for d, k in ((.083, .30), (.151, .22), (.263, .15), (.41, .09))]; salva('Assobio', sosfilt(butter(2, 2600, 'low', fs=SR, output='sos'), x+eco), .55)

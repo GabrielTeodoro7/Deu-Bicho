@@ -78,6 +78,19 @@ UBoxComponent* AMartStage::Wall(const FVector& Centre, const FVector& Half, FNam
     return C;
 }
 
+USkeletalMeshComponent* AMartStage::Monster(USkeletalMesh* Mesh, float Size) {
+    auto* C = NewObject<USkeletalMeshComponent>(this);
+    C->SetSkeletalMesh(Mesh);
+    C->SetAnimInstanceClass(UMartAnim::StaticClass());
+    C->SetRelativeScale3D(FVector(Size));
+    C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    C->SetupAttachment(RootComponent);
+    C->RegisterComponent();
+    C->SetVisibility(false);
+    if (Skin) for (int32 m = 0; m < C->GetNumMaterials(); ++m) C->SetMaterial(m, Skin);
+    return C;
+}
+
 void AMartStage::BeginPlay() {
     Super::BeginPlay();
     // The walls come from the same grid the rules use, so art and gameplay cannot disagree.
@@ -114,15 +127,8 @@ void AMartStage::BeginPlay() {
         Bars[i] = Prop(CageDoor);
         Bars[i]->SetWorldLocationAndRotation(FVector(i ? 1505 : -1695, -905, 0), FRotator(0, 100, 0));
     }
-    Guard = NewObject<USkeletalMeshComponent>(this);
-    Guard->SetSkeletalMesh(Fiscal);
-    Guard->SetAnimInstanceClass(UMartAnim::StaticClass());
-    Guard->SetRelativeScale3D(FVector(1.45)); // almost three metres: the crew reaches his knees
-    Guard->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Guard->SetupAttachment(RootComponent);
-    Guard->RegisterComponent();
-    Guard->SetVisibility(false);
-    if (Skin) for (int32 m = 0; m < Guard->GetNumMaterials(); ++m) Guard->SetMaterial(m, Skin);
+    Guard = Monster(Fiscal, 1.45f); // almost three metres: the crew reaches his knees
+    Blind = Monster(Butcher, 1.25f);
     // Solid for loose objects only: he wades through cartons and trips on carts.
     GuardBody = NewObject<UCapsuleComponent>(this);
     GuardBody->InitCapsuleSize(45, 135);
@@ -142,6 +148,10 @@ void AMartStage::BeginPlay() {
     Near->Attenuation.OcclusionVolumeAttenuation = .65f;
     Near->Attenuation.OcclusionInterpolationTime = .25f;
     if (Breath) UGameplayStatics::SpawnSoundAttached(Breath, Guard, NAME_None, FVector(0, 0, 170), EAttachLocation::KeepRelativeOffset, false, .8f, 1, 0, Near);
+    if (Whistle) {
+        WhistleVoice = UGameplayStatics::SpawnSoundAttached(Whistle, Blind, NAME_None, FVector(0, 0, 170), EAttachLocation::KeepRelativeOffset, false, .9f, 1, 0, Near, nullptr, false);
+        if (WhistleVoice) WhistleVoice->Stop();
+    }
     if (Ambience) UGameplayStatics::SpawnSound2D(this, Ambience, .45f);
     if (Chase) {
         ChaseVoice = UGameplayStatics::SpawnSound2D(this, Chase, .8f, 1, 0, nullptr, false, false);
@@ -159,6 +169,7 @@ void AMartStage::Tick(float Dt) {
     if (!State || State->View.Crew.IsEmpty()) return;
     Hurt = FMath::Max(0.f, Hurt - Dt * .9f);
     ShowGuard(*State, Dt);
+    ShowButcher(*State, Dt);
     ShowItems(*State, Dt);
 }
 
@@ -211,6 +222,34 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
     }
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (PC && PC->GetPawn()) Fear = FMath::FInterpTo(Fear, FMath::Clamp(1.1f - float(FVector::Dist2D(GuardPos, PC->GetPawn()->GetActorLocation())) / 900, 0.f, 1.f), Dt, 2.5f);
+}
+
+void AMartStage::ShowButcher(const AHappyMartState& State, float Dt) {
+    const auto& V = State.View;
+    const auto Act = EButcherAct(V.ButcherAct);
+    if (Act == EButcherAct::Away) return;
+    const FVector Goal = World(V.ButcherAt.X, V.ButcherAt.Y);
+    if (!bButcher) { bButcher = true; ButcherPos = Goal; ButcherYaw = V.ButcherYaw; Blind->SetVisibility(true); }
+    const FVector Before = ButcherPos;
+    ButcherPos = FMath::VInterpTo(ButcherPos, Goal, Dt, 11);
+    ButcherYaw += FMath::FindDeltaAngleDegrees(ButcherYaw, V.ButcherYaw) * FMath::Min(1.f, Dt * 7);
+    const float Speed = float(FVector::Dist(Before, ButcherPos)) / FMath::Max(Dt, .001f);
+    Blind->SetWorldLocationAndRotation(ButcherPos, FRotator(0, ButcherYaw - 90, 0)); // the model faces +Y
+    // The whistle is the whole warning. When it stops, he has heard something.
+    const bool bSing = Act == EButcherAct::Work || Act == EButcherAct::Back;
+    if (WhistleVoice && WhistleVoice->IsPlaying() != bSing) { if (bSing) WhistleVoice->FadeIn(1.2f); else WhistleVoice->Stop(); }
+    auto* A = Cast<UMartAnim>(Blind->GetAnimInstance());
+    if (!A) return;
+    if (V.ButcherAct != LastButcher && Act == EButcherAct::Strike) A->Once(Clip(TEXT("A_Golpe")), 1, .08f);
+    if (LastButcher == uint8(EButcherAct::Strike) && Act == EButcherAct::Feel) Sound(Clang, ButcherPos, 1, .55f); // the cleaver meets the floor
+    LastButcher = V.ButcherAct;
+    if (!A->Busy()) {
+        if (Speed > 25 && (Act == EButcherAct::Go || Act == EButcherAct::Back)) A->Loop(Clip(TEXT("A_Andar")), FMath::Clamp(Speed / 235, .4f, 1.3f), .3f, true);
+        else if (Act == EButcherAct::Listen) A->Loop(Clip(TEXT("A_Escutar")), 1, .12f);
+        else if (Act == EButcherAct::Feel || Act == EButcherAct::Go) A->Loop(Clip(TEXT("A_Tatear")), 1, .35f);
+        else A->Loop(Clip(TEXT("A_Trabalhar")), 1, .4f);
+    }
+    if (A->Footfall()) Sound(Thud, ButcherPos, .55f, FMath::FRandRange(.6f, .7f));
 }
 
 void AMartStage::Scare() {
@@ -498,6 +537,8 @@ void AMartHUD::DrawHUD() {
     if (V.GuardAct == uint8(EFiscalAct::Tidy) && V.Alert) Text(TEXT("ele parou para arrumar a prateleira"), W / 2, H * .25f, Mint, 22, true);
     static const TCHAR* Moods[] = {TEXT(""), TEXT("ele ouviu alguma coisa"), TEXT("CORRE!"), TEXT("ele está te procurando")};
     if (V.Alert > 0 && V.Alert < 4) Text(Moods[V.Alert], W / 2, H * .09f, Red, V.Alert == 2 ? 58 + int32(4 * FMath::Sin(Now * 14)) : 26, true);
+    if ((V.ButcherAct == uint8(EButcherAct::Listen) || V.ButcherAct == uint8(EButcherAct::Go)) && PC->GetPawn() && FVector::Dist2D(AMartStage::World(V.ButcherAt.X, V.ButcherAt.Y), PC->GetPawn()->GetActorLocation()) < 1300)
+        Text(TEXT("o assobio parou."), W / 2, H * .3f, White, 30, true);
     static const TCHAR* Names[] = {TEXT("inteiro"), TEXT("ferido"), TEXT("caído"), TEXT("sangrando"), TEXT("carregado"), TEXT("preso"), TEXT("levantando"), TEXT("morto"), TEXT("tonto"), TEXT("fugiu")};
     const float Row = 44 * K, Top = H - 60 * K - Row * V.Crew.Num();
     for (int32 i = 0; i < V.Crew.Num(); ++i) {

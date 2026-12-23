@@ -36,13 +36,18 @@ public:
     void Sound(USoundBase* What, const FVector& Where, float Volume, float Pitch = 1) const;
     FVector Trail() const { return GuardPos - FRotator(0, GuardYaw, 0).Vector() * 95; } // where a captive is dragged
     float GuardFacing() const { return GuardYaw; }
-    float Dread(const FVector& Where) const { return bPlaced ? FMath::Clamp(1.1f - float(FVector::Dist2D(GuardPos, Where)) / 900, 0.f, 1.f) : 0; }
+    float Dread(const FVector& Where) const {
+        const double Near2D = FMath::Min(FVector::Dist2D(GuardPos, Where), bButcher ? FVector::Dist2D(ButcherPos, Where) : 1.e9);
+        return bPlaced ? FMath::Clamp(1.1f - float(Near2D) / 900, 0.f, 1.f) : 0;
+    }
     USoundAttenuation* GetNear() const { return Near; }
     void Scare(); // points the stage camera at his face
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
-    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UAnimSequence>> Clips; // the Fiscal's are prefixed F_ in ClipNames
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Butcher;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Whistle;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UAnimSequence>> Clips; // monsters carry a prefix in ClipNames: F_ Fiscal, A_ butcher
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> ClipNames;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Food;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Kit;
@@ -86,11 +91,18 @@ private:
     FName Idle = TEXT("F_Procurar");
     TMap<int32, FVector> Shown; // where each item was last drawn, so a grab can be seen
     TMap<int32, float> Flying;
-    bool bPlaced = false;
+    bool bPlaced = false, bButcher = false;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Blind;
+    UPROPERTY() TObjectPtr<UAudioComponent> WhistleVoice;
+    FVector ButcherPos = FVector::ZeroVector;
+    float ButcherYaw = 0;
+    uint8 LastButcher = 0;
 
     UStaticMeshComponent* Prop(UStaticMesh* Mesh);
     UBoxComponent* Wall(const FVector& Centre, const FVector& Half, FName Tag = NAME_None, bool bCamera = true);
     void ShowGuard(const AHappyMartState& State, float Dt);
+    void ShowButcher(const AHappyMartState& State, float Dt);
+    USkeletalMeshComponent* Monster(USkeletalMesh* Mesh, float Size);
     void ShowItems(const AHappyMartState& State, float Dt);
 };
 

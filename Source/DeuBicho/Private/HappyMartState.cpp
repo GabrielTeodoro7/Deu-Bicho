@@ -211,6 +211,10 @@ void AHappyMartState::Publish() {
     View.GuardAt=FVector2D(Mission.Body().x,Mission.Body().y);
     View.GuardYaw=float(FMath::RadiansToDegrees(Mission.Heading()));
     View.GuardAct=uint8(Mission.Act());
+    const auto& B=Mission.Blind();
+    View.ButcherAt=FVector2D(B.body.x,B.body.y);
+    View.ButcherYaw=float(FMath::RadiansToDegrees(B.heading));
+    View.ButcherAct=uint8(B.act);
     View.Hour=float(Mission.Hour());
     View.Call=uint8(Mission.Call());
     View.CallCell=Mission.CallCell();

@@ -64,6 +64,9 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) FVector2D GuardAt = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float GuardYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 GuardAct = 0;
+    UPROPERTY(BlueprintReadOnly) FVector2D ButcherAt = FVector2D::ZeroVector;
+    UPROPERTY(BlueprintReadOnly) float ButcherYaw = 0;
+    UPROPERTY(BlueprintReadOnly) uint8 ButcherAct = 0; // EButcherAct, 0 while he is not on shift
     UPROPERTY(BlueprintReadOnly) float Hour = 23;
     UPROPERTY(BlueprintReadOnly) uint8 Call = 0; // loudspeaker, see ECall
     UPROPERTY(BlueprintReadOnly) int32 CallCell = -1;

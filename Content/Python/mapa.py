@@ -31,7 +31,7 @@ def material(nome, base, rugo, brilho=0, molhado=False):
 def grade():
     t = open(os.path.join(RAIZ, 'Source/DeuBicho/Public/DockFloor.h'), encoding='utf-8').read(); r = re.findall(r'"([.H#MLE]{17})"', t); assert len(r) == 11, len(r); return r
 def montar():
-    loja, fis, gua = importar('Loja'), importar('Fiscal'), importar('Guaxinim')
+    loja, fis, gua, aco = importar('Loja'), importar('Fiscal'), importar('Guaxinim'), importar('Acougueiro')
     tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
     ach = lambda s: next(t for n, t in tex.items() if s in n)
     mats = {'cor': material('M_HM_Cor', None, .55), 'rotulo': material('M_HM_Rotulo', ach('Rotulo'), .38), 'placa': material('M_HM_Placa', ach('Placa'), .5, .6), 'luz': material('M_HM_Luz', None, .5, 14)}
@@ -103,13 +103,13 @@ def montar():
     # elenco: o MartStage (C++) mostra guaxinins, Fiscal, itens e som durante o jogo
     cena = unreal.load_class(None, '/Script/DeuBicho.MartStage'); modo = unreal.load_class(None, '/Script/DeuBicho.MartGameMode')
     if not cena or not modo: raise RuntimeError('Modulo C++ DeuBicho nao carregado: abra DeuBicho.uproject e compile')
-    som = {n: importar(n, 'wav')[0] for n in ('Ambiente', 'Perseguicao', 'Respiro', 'Grito', 'Passo', 'Pega', 'Baque', 'Lata', 'Chamada')}
-    for n in ('Ambiente', 'Perseguicao', 'Respiro'): som[n].set_editor_property('looping', True); E.save_loaded_asset(som[n])
+    som = {n: importar(n, 'wav')[0] for n in ('Ambiente', 'Perseguicao', 'Respiro', 'Grito', 'Passo', 'Pega', 'Baque', 'Lata', 'Chamada', 'Assobio')}
+    for n in ('Ambiente', 'Perseguicao', 'Respiro', 'Assobio'): som[n].set_editor_property('looping', True); E.save_loaded_asset(som[n])
     def clipes(l, pre, nomes): s = [a for a in l if isinstance(a, unreal.AnimSequence)]; return [(pre + n, min((a for a in s if a.get_name().endswith(n)), key=lambda a: len(a.get_name()))) for n in nomes]
     fotos_ = [next(a for a in importar('Cracha%d' % i, 'png') if isinstance(a, unreal.Texture2D)) for i in range(1, 6)]
-    cl = clipes(gua, '', ('Parado', 'FurtivoParado', 'Andar', 'Correr', 'Furtivo', 'Ar', 'Caido', 'Rastejar', 'Cair', 'Levantar', 'Pegar', 'PegarPrateleira', 'Apanhar', 'Mancar', 'Cocar', 'Tremer', 'Ofegar', 'Segurar')) + clipes(fis, 'F_', ('Andar', 'Correr', 'Procurar', 'Perceber', 'Bote', 'Quadrupede', 'Espiar', 'Tropecar', 'Arrastar'))
+    cl = clipes(gua, '', ('Parado', 'FurtivoParado', 'Andar', 'Correr', 'Furtivo', 'Ar', 'Caido', 'Rastejar', 'Cair', 'Levantar', 'Pegar', 'PegarPrateleira', 'Apanhar', 'Mancar', 'Cocar', 'Tremer', 'Ofegar', 'Segurar')) + clipes(fis, 'F_', ('Andar', 'Correr', 'Procurar', 'Perceber', 'Bote', 'Quadrupede', 'Espiar', 'Tropecar', 'Arrastar')) + clipes(aco, 'A_', ('Andar', 'Trabalhar', 'Escutar', 'Tatear', 'Golpe'))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage')
-    for k, v in dict(raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
+    for k, v in dict(raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)
     f = A.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); f.component.set_fog_density(.03); f.component.set_volumetric_fog(True)
     pp = A.spawn_actor_from_class(unreal.PostProcessVolume, V(0, 0, 0)); pp.set_editor_property('unbound', True); s = pp.get_editor_property('settings')
