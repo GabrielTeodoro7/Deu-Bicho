@@ -1152,7 +1152,8 @@ FVector AMartController::Robot(const FMartView& V, bool& bLow) {
     const double Now = GetWorld()->GetTimeSeconds();
     int32 Bag = 0, Goal = -1, Best = 999;
     for (const auto& L : V.Loot) Bag += L.Owner == Slot && !L.bDelivered;
-    const Dock::FFloor Floor;
+    Dock::FFloor Floor;
+    Floor.ClosedDoor = V.bDoorClosed ? FMart::Door : -1;
     if (Bag >= 3) Goal = FMart::Exit;
     else {
         const auto From = Floor.Route(Me.Cell);
