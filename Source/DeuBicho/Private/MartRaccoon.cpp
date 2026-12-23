@@ -29,7 +29,8 @@
 
 using FMart = deubicho::HappyMart;
 using EStatus = ECrewStatus;
-static constexpr float Beam = 80000;
+static float Beam = 1000000;
+static FAutoConsoleVariableRef CVarBeam(TEXT("deu.Facho"), Beam, TEXT("Força da lanterna."));
 static bool Down(int32 S) { return S == int32(EStatus::Downed) || S == int32(EStatus::Bleeding); }
 static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32(EStatus::Wounded) || S == int32(EStatus::Recovered); }
 
@@ -294,6 +295,10 @@ const FMartMemberView* AMartRaccoon::Self() const {
 }
 
 float AMartRaccoon::Pace() const {
+    const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
+    return OwnPace() * (Tonight ? Tonight->View.Wade : 1); // the water takes its share
+}
+float AMartRaccoon::OwnPace() const {
     const auto* Me = Self();
     if (!Me) return 0;
     if (Down(Me->Status)) return FMart::CrawlPace;
@@ -660,9 +665,19 @@ void AMartRaccoon::Pull(float Dt) {
     M->SetWorldLocationAndRotation(FMath::Lerp(M->GetComponentLocation(), Origin, K), FQuat::Slerp(M->GetComponentQuat(), Turn, K));
 }
 
+void AMartRaccoon::Startle(float Shock) {
+    if (!Stage) return;
+    static const TCHAR* Ways[] = {TEXT("Segurar"), TEXT("Tremer"), TEXT("Apanhar"), TEXT("Ofegar")}; // braces, shakes, leaps back, loses his breath
+    static const float Voices[] = {.85f, .74f, 1.18f, 1.02f};
+    const int32 h = FMath::Clamp(Hero, 0, 3);
+    if (auto* A = Cast<UMartAnim>(GetMesh()->GetAnimInstance()); A && !A->Busy()) A->Once(Stage->Clip(Ways[h]), 1.2f, .06f);
+    Stage->Hear(TEXT("GuaSusto"), 3, GetActorLocation(), .35f + .5f * Shock, Voices[h]);
+}
+
 void AMartRaccoon::Shine(float Dt) {
     const auto* Me = Self();
-    const bool bOn = bLamp && Me && (Upright(Me->Status) || Down(Me->Status)) && !IsHidden();
+    const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
+    const bool bOn = bLamp && Me && !(Tonight && Tonight->View.bDead) && (Upright(Me->Status) || Down(Me->Status)) && !IsHidden();
     if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn, true);
     Held->SetVisibility(bOn && !GetMesh()->bOwnerNoSee && !IsHidden());
     if (!bOn) { Squeeze = 0; return; }
@@ -676,14 +691,18 @@ void AMartRaccoon::Shine(float Dt) {
     Torch->SetOuterConeAngle(FMath::Lerp(18.f, 8.f, Squeeze));
     Torch->SetAttenuationRadius(FMath::Lerp(2400.f, 4000.f, Squeeze));
     const bool bFlat = Down(Me->Status);
-    Torch->SetWorldLocationAndRotation(GetActorLocation() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? -24 : bIsCrouched ? 8 : 28)), Aim);
+    Torch->SetWorldLocationAndRotation(GetActorLocation() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? -24 : bIsCrouched ? 8 : 28)) + Aim.Vector() * 26, Aim); // from in front of the lens, or his own paw burns white
     // It fails when he is close, the same way the ceiling lights do.
-    const float N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11);
+    const float N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11), Clock2 = GetWorld()->GetTimeSeconds();
+    const bool bCut = IsLocallyControlled() && IsPlayerControlled() && ((Clock2 > Stage->BlindFrom && Clock2 < Stage->BlindEnd) || (Clock2 > Stage->BlindEnd + .35 && Clock2 < Stage->BlindEnd + .6)); // dark, him, dark, nothing
+    const bool bDying = Tonight && Tonight->View.Event == uint8(deubicho::EEvent::TorchesOut) && Tonight->View.EventPhase == uint8(deubicho::EPhase::Omen);
     FHitResult Wall; // the iris closes on what is under his nose
     const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
-    const float Left = (bNear ? FMath::Max(.02f, FMath::Square(Wall.Distance / 520)) : 1) * (Scared > .35f && N > .55f - Scared * .4f ? .12f : 1);
-    Torch->SetIntensity(Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left);
-    Spill->SetIntensity(Beam * FMath::Lerp(.2f, .02f, Squeeze) * Left);
+    float Gap = bNear ? Wall.Distance : 520;
+    if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
+    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(.16f, FMath::Square(Gap / 520)), Dt, 7)) * ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f) ? .3f : 1);
+    Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left);
+    Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.2f, .02f, Squeeze) * Left);
 }
 
 void AMartRaccoon::Animate(float Dt) {

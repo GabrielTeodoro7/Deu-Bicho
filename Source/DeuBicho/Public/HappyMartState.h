@@ -7,6 +7,7 @@
 #include "HappyMart.h"
 #include "Rules/Buddy.h"
 #include "Rules/Campaign.h"
+#include "Rules/Disaster.h"
 #include "HappyMartState.generated.h"
 namespace deubicho { struct FLine; }
 
@@ -24,6 +25,7 @@ public:
     UPROPERTY() int32 Night = 1; // before the campaign: only read to convert old files
     UPROPERTY() TArray<int32> Book; // deubicho::Campaign, field by field
     UPROPERTY() TArray<int32> Scars; // deubicho::Memory, five numbers each
+    UPROPERTY() int32 Feats = 0; // every EFeat ever earned
     static deubicho::Memory Recall(const TArray<int32>& Marks) { return deubicho::Memory::Read(Marks.GetData(),Marks.Num()); }
     static deubicho::Campaign Open(const TArray<int32>& Pages);
     static TArray<int32> Close(const deubicho::Campaign& C);
@@ -105,6 +107,21 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) int32 CallCell = -1;
     UPROPERTY(BlueprintReadOnly) int32 Night = 1;
     UPROPERTY(BlueprintReadOnly) int32 Hardness = 1; // deubicho::EMode
+    UPROPERTY(BlueprintReadOnly) TArray<int32> Report; // two numbers for each of them: title, count. Filled when the night ends, see Rules/Disaster.h
+    UPROPERTY(BlueprintReadOnly) int32 Feats = 0; // earned tonight
+    // Tonight's surprise, see Rules/Director.h.
+    UPROPERTY(BlueprintReadOnly) uint8 Event = 0;
+    UPROPERTY(BlueprintReadOnly) uint8 EventPhase = 0;
+    UPROPERTY(BlueprintReadOnly) float EventPower = 0;
+    UPROPERTY(BlueprintReadOnly) float EventLeft = 0;
+    UPROPERTY(BlueprintReadOnly) int32 EventTarget = -1;
+    UPROPERTY(BlueprintReadOnly) FString EventLine;
+    UPROPERTY(BlueprintReadOnly) uint8 Flashes = 0; // lightning so far
+    UPROPERTY(BlueprintReadOnly) bool bDip = false;
+    UPROPERTY(BlueprintReadOnly) bool bDead = false; // no torch works
+    UPROPERTY(BlueprintReadOnly) float Wade = 1; // walking pace left by the water
+    UPROPERTY(BlueprintReadOnly) FVector DoubleAt = FVector::ZeroVector; // the impostor, zero when there is none
+    UPROPERTY(BlueprintReadOnly) float DoubleYaw = 0;
     UPROPERTY(BlueprintReadOnly) bool bHumming = false; // the trainee, wherever he walks
     UPROPERTY(BlueprintReadOnly) bool bFading = false; // the generator is about to give up
     UPROPERTY() TArray<int32> Book; // the campaign, see UMartSave
@@ -143,6 +160,9 @@ public:
     const deubicho::FLine* Speaking() const;
     UFUNCTION(Exec) void Noite(int32 Night);
     UFUNCTION(Exec) void Ir(int32 X, int32 Y);
+    UFUNCTION(Exec) void Evento(int32 Which); // 1 to 10, see EEvent
+    UFUNCTION(Exec) void Susto(int32 Which); // 1 to 14, see EScare
+    UFUNCTION(Exec) void Isca(); // stand in front of the Fiscal
     UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
     UFUNCTION(Exec) void Filmar(); // testing: 15 pictures a second into Saved/Filme.mjpeg
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
@@ -193,6 +213,7 @@ public:
     bool bMenu = false;
     int32 Row = 0;
     UPROPERTY(Config) int32 Hero = 0; // who this player likes to be
+    bool bRead = false; // the disaster report comes before the table
     UFUNCTION(Server, Reliable) void ServerHero(int32 Who);
     UPROPERTY(Config) int32 Hardness = 1; // deubicho::EMode, the host's choice
     int32 Button = 0, Chapter = 1; // the title's strip, and the night waiting behind it
@@ -229,6 +250,7 @@ public:
     void Pilot();
     void Finish(int32 Food);
     void Portend(int32 What);
+    void Summon(int32 Event) { if (HasAuthority()) Mission.Summon(static_cast<deubicho::EEvent>(Event)); } // testing
     // Between nights, host only.
     void Deal(int32 ToDon);
     void Decide(deubicho::EChoice What);
@@ -243,6 +265,8 @@ public:
     // Reported by physical props on the server.
     void Clatter(const FVector& Where);
     void Spill(const FVector& Where);
+    void Shadow(float Dt);
+    double Lit = 0, Bored = 0;
     void Trip();
     void Apply(AMartController* Sender, EMartAction Action, int32 Target, uint8 Stance);
 private:
@@ -268,6 +292,9 @@ private:
     void Write(const deubicho::Campaign& C);
     UPROPERTY() TObjectPtr<UMartSave> Save;
     deubicho::Memory Tonight;
+    deubicho::FDisaster Ledger;
+    FVector Trail[4]{};
+    double Loud[4]{}; // one shout is one noise
     void Mark(int32 Index, deubicho::EScar What);
     void Remember();
 };

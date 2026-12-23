@@ -18,7 +18,7 @@ enum class EPingKind : uint8 { Help, Danger, Objective };
 namespace deubicho {
 struct Tuning {
   double bleed = 40, revive = 3, hold = 3, grace = 15, vulnerable = 5;
-  bool soloKit = true;
+  bool soloKit = true, events = true; // events: the director may change the night
   bool Valid() const {
     for (double t : {bleed, revive, hold, grace, vulnerable})
       if (!std::isfinite(t) || t < .05 || t > 3600) return false;
@@ -102,6 +102,9 @@ struct FHeistSession {
     Round.OnLootDelivered(TotalDelivered());
     return Value;
   }
+  // From outside the shelves: somebody left food on the dock, or the contract changed in the middle of the night.
+  void Gift(int food) { if (Running() && food>0) { Bags[0].Delivered+=food; Round.OnLootDelivered(TotalDelivered()); } }
+  void Requota(int change) { if (Running()) { Round.LootTarget=std::max(1,Round.LootTarget+change); Round.OnLootDelivered(TotalDelivered()); } }
   int32 TotalDelivered() const {
     int64 Sum = 0;
     for (int32 i = 0; i < 4; ++i) Sum += Bags[i].Delivered;

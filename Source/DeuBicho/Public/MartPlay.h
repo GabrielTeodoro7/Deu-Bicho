@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "DockFloor.h"
+#include "Rules/Scares.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
@@ -41,6 +42,7 @@ public:
     const UPrimitiveComponent* Bulk() const;
     float AlertAge = 0; // seconds since his mood changed
     float GuardFacing() const { return GuardYaw; }
+    FVector GuardStands() const { return GuardPos; }
     float Dread(const FVector& Where) const {
         const double Near2D = FMath::Min(FVector::Dist2D(GuardPos, Where), bButcher ? FVector::Dist2D(ButcherPos, Where) : 1.e9);
         return bPlaced ? FMath::Clamp(1.1f - float(Near2D) / 900, 0.f, 1.f) : 0;
@@ -108,6 +110,8 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> ChainLink;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Shackle;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Coil;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Paper; // the receipt
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Water;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Shine; // an animal's eye giving the light back
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Logo;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Studio;
@@ -136,7 +140,14 @@ private:
     float LitAt = 0, DarkSince = 0;
     void Dress(int32 Hardness);
 public:
+    float EndAge = 0; // since the night was over
     float ShiftAge = 0; // since this shift opened here
+    bool Frighten(deubicho::EScare What, const AHappyMartState& State); // false when the place will not do
+    double Mute = 0; // everything holds its breath until then
+    double BlindFrom = -9, BlindEnd = -9; // this player's own torch
+    FString Murmur;
+    double MurmurEnd = 0;
+    float EventAge = 0; // since this phase of it began
     int32 Lost = -1; // the last one taken to his room, for the loudspeaker
     float LostAge = 99;
 private:
@@ -174,8 +185,32 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> DecoyLens;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Phantom; // seen between two flashes, never there
     float PhantomEnd = 0;
+    // The small frights, see Rules/Scares.h. This player's alone.
+    void Fright(const AHappyMartState& State, float Dt);
+    void Along(const TCHAR* Name, int32 Variants, const FVector& From, const FVector& To, int32 Times, float Every, float Volume);
+    deubicho::FScares Nerves;
+    int32 Unnerved = -1; // the night Nerves was started for
+    int32 Acting = 0; // what the phantom is doing: 0 nothing, 1 watching, 2 crossing, 3 between two failures of the torch
+    float PhantomFrom = 0;
+    FVector PhantomGo = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Slit[2]; // eyes between the products
+    float SlitEnd = 0;
+    int32 Shot = 0; // which way the last capture was filmed
     int32 Jailed = 0;
     void Trick(const AHappyMartState& State);
+    // The night's events, as seen from here.
+    void ShowEvent(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Pool;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Double; // the impostor
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Stranger;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Stare[2];
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Sky; // lightning through the glass
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Beacon; // a shelf on sale, or the dock closed
+    UPROPERTY() TObjectPtr<UAudioComponent> Weather;
+    UPROPERTY() TObjectPtr<UAudioComponent> Jingle;
+    int32 LastEvent = -1, LastFlash = 0;
+    double FlashAt = -9, ThunderAt = 0;
+    FVector DoublePos = FVector::ZeroVector;
     // His chain: over the hip when he hunts, round an ankle when he has somebody.
     static constexpr int32 Joints = 15;
     static constexpr float Span = 6;
@@ -234,6 +269,11 @@ class DEUBICHO_API AMartHUD : public AHUD {
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+private:
+    float Unroll = 0; // the receipt in the corner
+    double OutUntil = 0, HintAt = 0, FaceAt[4] = {-9, -9, -9, -9};
+    int32 Known = -1, Faces[4] = {0, 0, 0, 0};
+    FString Hinted;
 };
 
 UCLASS()

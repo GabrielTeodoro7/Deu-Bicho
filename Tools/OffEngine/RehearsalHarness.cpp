@@ -14,7 +14,7 @@ static Night play(unsigned seed,bool flees,int night=1) {
   m.Start(seed,1,{},night);
   Night n;
   bool chased=false;
-  int chop=0,strike=0,refuge=-1,since=0,known=m.Guard();
+  int chop=0,strike=0,guest=0,refuge=-1,since=0,known=m.Guard();
   unsigned luck=seed*7919u+13;
   P was=m.Body();
   auto state=m.State().Crew[0].state;
@@ -60,7 +60,7 @@ static Night play(unsigned seed,bool flees,int night=1) {
       const double left=std::hypot(to.x-here.x,to.y-here.y);
       const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
       const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
-      const double go=std::min(left,.05*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
+      const double go=std::min(left,.05*m.Wade()*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
       if (left>1) m.Place(0,here.x+(to.x-here.x)*go/left,here.y+(to.y-here.y)*go/left,pace,true);
       else {
         m.Place(0,here.x,here.y,pace,false);
@@ -75,10 +75,11 @@ static Night play(unsigned seed,bool flees,int night=1) {
     was=now;
     const auto next=m.State().Crew[0].state;
     if (next!=state && (next==S::Wounded || next==S::Downed || next==S::Captured)) {
-      assert(strike>=10 || chop>=11 || m.State().Caged(0)); // never without a readable wind-up; the store collecting him off the floor is not a blow
+      assert(strike>=10 || chop>=11 || guest>=8 || m.State().Caged(0)); // never without a readable wind-up; the store collecting him off the floor is not a blow
       ++(next==S::Captured ? n.caught : n.blows);
     }
     strike=m.Act()==EFiscalAct::Strike ? strike+1 : 0;
+    guest=m.Doll().act==EMannequinAct::Strike || m.Above().act==EDanglerAct::Lower || m.Above().act==EDanglerAct::Snatch ? guest+1 : 0; // a visitor has a wind-up of its own
     chop=m.Blind().act==EButcherAct::Strike ? chop+1 : 0;
     state=next;
     const bool chase=m.Alert()==EFiscalState::Chase;

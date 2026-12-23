@@ -87,7 +87,7 @@ struct Player {
     const double left=std::hypot(to.x-here.x,to.y-here.y);
     const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
     const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
-    const double go=std::min(left,.05*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
+    const double go=std::min(left,.05*m.Gait(0)*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
     if (left>1) { m.Place(0,here.x+(to.x-here.x)*go/left,here.y+(to.y-here.y)*go/left,pace,true); return; }
     m.Place(0,here.x,here.y,pace,false);
     if (me.cell!=goal || refuge>=0) return;
@@ -104,7 +104,7 @@ static void obey(M& m,int b,const FBuddyMove& d,int cart=-1) {
     const int to=M::CellAt({d.x,d.y});
     if (d.move) assert(Dock::FFloor{}.Open(to) && Dock::Manhattan(a.cell,to)<=1); // always within one straight step
     const auto pace=d.stance==EStealthMove::Run && m.Winded(b) ? EStealthMove::Walk : d.stance;
-    const double left=std::hypot(d.x-here.x,d.y-here.y),go=d.move ? std::min(left,.05*M::Pace(pace)*M::Burden(m.State().Bags[b].Carried)) : 0;
+    const double left=std::hypot(d.x-here.x,d.y-here.y),go=d.move ? std::min(left,.05*m.Gait(b)*M::Pace(pace)*M::Burden(m.State().Bags[b].Carried)) : 0;
     P next=left>0 ? P{here.x+(d.x-here.x)*go/left,here.y+(d.y-here.y)*go/left} : here;
     if (cart>=0 && a.cell!=cart && M::CellAt(next)==cart) next=here;
     m.Place(b,next.x,next.y,d.stance,go>0);
@@ -220,7 +220,7 @@ static Night play(unsigned seed,const Setup& s) {
   return n;
 }
 struct Sum { int wins=0,aids=0,falls=0,raised=0,taken=0,freed=0,botFood=0,food=0,fair=0,blows=0; double seconds=0,still=0,hid=0,vigil=0; };
-static Sum many(const Setup& s,int seeds) {
+[[maybe_unused]] static Sum many(const Setup& s,int seeds) {
   Sum r;
   const auto half=[&](int from) { std::vector<Night> v; for (int i=from;i<seeds;i+=2) v.push_back(play(unsigned(i),s)); return v; };
   auto odd=std::async(std::launch::async,half,1);

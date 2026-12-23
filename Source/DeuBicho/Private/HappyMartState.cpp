@@ -80,6 +80,10 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     View.Hardness=int32(Mission.Mode());
     View.Scars=Save->Scars;
     Tonight={};
+    Ledger={};
+    for (auto& P:Trail) P=FVector::ZeroVector;
+    View.Report.Reset();
+    View.Feats=0;
     for (const auto& S:UMartSave::Recall(Save->Scars).scars) if (S.kind==int(deubicho::EScar::Hideout)) Mission.Learn(deubicho::Walker::CellAt({double(S.x),double(S.y)}));
     // Everybody is one of the four, and there are never two of the same. First come, first served.
     TArray<int32> Free={0,1,2,3};
@@ -178,12 +182,67 @@ void AHappyMartState::Tick(float DeltaSeconds) {
         if (Bots[i].IsValid() || (bPilot && i==0)) Lead(i);
         Drive(i);
     }
+    for (int32 i=0;i<Mission.State().Humans;++i) {
+        const FVector Now=Hero(i) ? Hero(i)->GetActorLocation() : FVector::ZeroVector;
+        if (Mission.State().Crew[i].Standing() && !Trail[i].IsZero()) Ledger.Walk(i,FVector::Dist2D(Now,Trail[i]));
+        Trail[i]=Now;
+    }
     Mission.Tick(DeltaSeconds);
+    Shadow(DeltaSeconds);
+    int32 Chased=-1;
+    if (Mission.Alert()==EFiscalState::Chase) for (int32 i=0;i<Mission.State().Humans;++i) if (Mission.State().Crew[i].Standing()
+        && (Chased<0 || deubicho::Walker::Gap(Mission.Stands(i),Mission.Body())<deubicho::Walker::Gap(Mission.Stands(Chased),Mission.Body()))) Chased=i;
+    Ledger.Watch(Mission.State(),Chased,DeltaSeconds);
 #if !UE_BUILD_SHIPPING
     if ((NextNote-=DeltaSeconds)<0) { NextNote=3; Note(); }
 #endif
     if (!Mission.State().Running()) Settle();
     Publish();
+}
+
+// The impostor. It wears one of them, comes to the others, stops a little too far away and does not blink. A torch held on it, or a hand, is enough.
+void AHappyMartState::Shadow(float Dt) {
+    const auto& N=Mission.Night();
+    if (N.Flash()) ++View.Flashes;
+    if (!N.On(deubicho::EEvent::Impostor)) { View.DoubleAt=FVector::ZeroVector; Lit=0; return; }
+    const auto& G=Mission.State();
+    if (!G.Valid(N.target) || G.Crew[N.target].state==ECrewStatus::Captured) { Mission.Unmask(); return; } // everybody knows where the real one is
+    const Dock::FFloor Floor;
+    if (View.DoubleAt.IsZero()) { // from the far end of the store
+        int32 Best=-1; double Far=0;
+        for (int32 c=0;c<Dock::Count;++c) if (Floor.Tile(c)=='.' && !Dock::FFloor::Den(c)) {
+            double Near=1e9;
+            for (int32 i=0;i<G.Humans;++i) Near=FMath::Min(Near,deubicho::Walker::Gap(Mission.Stands(i),deubicho::Walker::Centre(c)));
+            if (Near>Far) { Far=Near; Best=c; }
+        }
+        View.DoubleAt=AMartStage::At(Best);
+    }
+    const FVector Zero=AMartStage::World(0,0);
+    int32 Prey=-1; double Near=1e9;
+    for (int32 i=0;i<G.Humans;++i) if (i!=N.target && G.Crew[i].Standing()) {
+        const auto P=Mission.Stands(i);
+        if (const double D=FVector::Dist2D(View.DoubleAt,AMartStage::World(P.x,P.y)); D<Near) { Near=D; Prey=i; }
+    }
+    if (Prey<0) return;
+    const auto P=Mission.Stands(Prey);
+    const FVector Mark=AMartStage::World(P.x,P.y);
+    View.DoubleYaw=(Mark-View.DoubleAt).Rotation().Yaw;
+    const int32 Here=deubicho::Walker::CellAt({View.DoubleAt.X-Zero.X,View.DoubleAt.Y-Zero.Y});
+    if (Near>330) {
+        const int32 Next=Floor.Route(G.Crew[Prey].cell).Step(Here);
+        if (Next>=0) {
+            const FVector To=Next==Here ? Mark : AMartStage::At(Next);
+            View.DoubleYaw=(To-View.DoubleAt).Rotation().Yaw;
+            View.DoubleAt+=(To-View.DoubleAt).GetSafeNormal2D()*FMath::Min(double(150*Dt),FVector::Dist2D(To,View.DoubleAt));
+        }
+    }
+    bool bCaught=Near<120;
+    bool bOn=false;
+    for (int32 i=0;i<G.Humans;++i) if (const auto* R=Hero(i); R && i!=N.target && R->Lights(View.DoubleAt+FVector(0,0,60)) && FVector::Dist2D(R->GetActorLocation(),View.DoubleAt)<700) bOn=true;
+    Lit=bOn ? Lit+Dt : 0;
+    if (!bCaught && Lit<.9) return;
+    Mission.Clatter(View.DoubleAt.X-Zero.X,View.DoubleAt.Y-Zero.Y); // it screams, and he hears
+    Mission.Unmask();
 }
 
 // Runs once, when the shift ends.
@@ -192,11 +251,17 @@ void AHappyMartState::Settle() {
     auto C=UMartSave::Open(Save->Book);
     const bool bWon=G.Round.Result==EHeistResult::Won;
     bool bLeft=false;
-    for (int32 i=0;i<G.Humans;++i) bLeft|=G.Crew[i].state==ECrewStatus::Dead;
+    for (int32 i=0;i<G.Humans;++i) bLeft|=G.Crew[i].state==ECrewStatus::Dead || G.Crew[i].state==ECrewStatus::Captured;
     if (bWon && G.Evidence) for (int32 Bit=1;Bit<=int32(deubicho::EClue::Door);Bit<<=1) // every tape shows one more thing
         if (C.Find(static_cast<deubicho::EClue>(Bit))) { View.Clue=Bit; break; }
     Remember();
+    deubicho::FDisaster::FAward Awards[4];
+    Ledger.Judge(G.Humans,Awards);
+    for (int32 i=0;i<G.Humans;++i) { View.Report.Add(int32(Awards[i].title)); View.Report.Add(Awards[i].value); }
+    View.Feats=int32(Ledger.Earned(G,Mission.Hour()));
+    Save->Feats|=View.Feats;
     C.Night(G.TotalDelivered(),G.Round.LootTarget,bWon,bLeft);
+    if (bWon && C.debt>0) C.debt=std::max(0,C.debt+Mission.Favour()); // what the contract gave back
     if (C.debt==0) View.Supper=int32(C.Split(0)); // nobody to share with
     Write(C);
 }
@@ -500,13 +565,16 @@ void AHappyMartState::Drive(int32 Index) {
 
 void AHappyMartState::Clatter(const FVector& Where) {
     const FVector P=Where-AMartStage::World(0,0);
-    if (HasAuthority()) Mission.Clatter(P.X,P.Y);
+    if (!HasAuthority()) return;
+    Mission.Clatter(P.X,P.Y);
+    const double T=GetWorld()->GetTimeSeconds();
+    for (int32 i=0;i<Mission.State().Humans;++i) if (const auto* R=Hero(i); R && T>Loud[i] && FVector::Dist2D(R->GetActorLocation(),Where)<220) { Ledger.Noise(i); Loud[i]=T+2; break; }
 }
 void AHappyMartState::Spill(const FVector& Where) {
     const FVector P=Where-AMartStage::World(0,0);
     if (HasAuthority()) Mission.Spill(P.X,P.Y);
 }
-void AHappyMartState::Trip() { if (HasAuthority()) Mission.Trip(); }
+void AHappyMartState::Trip() { if (HasAuthority() && Mission.Trip()) Ledger.cart=true; }
 
 void AHappyMartState::Publish() {
     const auto& G=Mission.State();
@@ -590,6 +658,16 @@ void AHappyMartState::Publish() {
     View.bDoorClosed=Mission.DoorClosed();
     View.bEmergency=G.Emergency;
     View.bPowered=G.Power.powered(deubicho::PowerGrid::Circuit::Lights);
+    const auto& N=Mission.Night();
+    View.Event=uint8(N.event);
+    View.EventPhase=uint8(N.phase);
+    View.EventPower=float(N.Strength());
+    View.EventLeft=float(N.Left());
+    View.EventTarget=N.target;
+    View.EventLine=UTF8_TO_TCHAR(N.Line());
+    View.bDip=N.Dipping();
+    View.bDead=Mission.Dead();
+    View.Wade=float(Mission.Wade());
     View.bHumming=Mission.Humming();
     View.bFading=Mission.Fading();
     View.bCameras=G.Power.powered(deubicho::PowerGrid::Circuit::Cameras);

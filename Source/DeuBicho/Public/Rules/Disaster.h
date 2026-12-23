@@ -19,7 +19,7 @@ inline constexpr struct { const char* name; const char* line; } TitleText[]={
 };
 enum EFeat : uint32_t {
   RealBug=1, FalseFriend=2, Overtime=4, JustBread=8, Cancelled=16, LastRaccoon=32,
-  FlyingCart=64, PerfectPlan=128, NoNoise=256, DomSad=512, Family=1024
+  FlyingCart=64, PerfectPlan=128, NoNoise=256, DomSad=512, FamilyFirst=1024
 };
 inline constexpr struct { const char* name; const char* line; } FeatText[]={
   {"Deu Bicho Mesmo","Ninguém voltou."},
@@ -99,7 +99,7 @@ struct FDisaster {
     if (won && !downs && !cages) f|=PerfectPlan;
     if (loudest>=15) f|=NoNoise;
     if (!won && !got) f|=DomSad;
-    if (won && home==g.Humans && got*2>=need*3) f|=Family;
+    if (won && home==g.Humans && got*2>=need*3) f|=FamilyFirst;
     return f;
   }
 private:

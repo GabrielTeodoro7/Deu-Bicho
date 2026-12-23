@@ -3,6 +3,7 @@
 #include "MartRaccoon.h"
 #include "Rules/Script.h"
 #include "Rules/Mode.h"
+#include "Rules/Director.h"
 #include "Camera/CameraActor.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
@@ -84,11 +85,12 @@ void AMartStage::Mix(const AHappyMartState& State, float Dt) {
     const auto& V = State.View;
     const float Now = GetWorld()->GetTimeSeconds();
     if (V.bPowered != bLit) { bLit = V.bPowered; (bLit ? LitAt : DarkSince) = Now; Hear2D(bLit ? TEXT("LuzVolta") : TEXT("LuzCai"), 0, .8f); }
-    if (Hum) Hum->SetVolumeMultiplier(bLit ? .16f : .01f);
-    if (Gloom) Gloom->SetVolumeMultiplier(FMath::FInterpTo(Gloom->VolumeMultiplier, bLit ? .01f : .8f, Dt, bLit ? 4 : .7f));
+    const bool bHush = Now < Mute;
+    if (Hum) Hum->SetVolumeMultiplier(bLit && !bHush ? .16f : .01f);
+    if (Gloom) Gloom->SetVolumeMultiplier(FMath::FInterpTo(Gloom->VolumeMultiplier, bLit || bHush ? .01f : .8f, Dt, bLit || bHush ? 4 : .7f));
     const float Scared = FMath::Max(Fear, V.Alert == int32(EFiscalState::Chase) ? 1.f : V.Alert ? .5f : 0.f);
     const float Level[] = {FMath::Clamp(.12f + Scared, 0.f, .6f), FMath::Clamp(Scared * 1.2f - .35f, .01f, .55f), FMath::Clamp(Scared * 1.6f - 1, .01f, .5f)};
-    for (int32 i = 0; i < 3; ++i) if (Beds[i]) Beds[i]->SetVolumeMultiplier(FMath::FInterpTo(Beds[i]->VolumeMultiplier, Level[i], Dt, .9f));
+    for (int32 i = 0; i < 3; ++i) if (Beds[i]) Beds[i]->SetVolumeMultiplier(FMath::FInterpTo(Beds[i]->VolumeMultiplier, bHush ? .01f : Level[i], Dt, bHush ? 5 : .9f));
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
     // False alarms. Only when nothing is happening, never on a rhythm.
     if (Now > NextFar && PC && PC->GetPawn()) {
@@ -237,6 +239,31 @@ void AMartStage::BeginPlay() {
     if (Promoter) Lady = Monster(Promoter, 1.05f);
     if (Mannequin) Doll = Monster(Mannequin, 1);
     if (Dangler) Hang = Monster(Dangler, 1.3f);
+    for (int32 i = 0; i < 2 && Cloud && Shine; ++i) { Slit[i] = Prop(Cloud); Slit[i]->SetMaterial(0, Shine); Slit[i]->SetWorldScale3D(FVector(.012f, .034f, .02f)); Slit[i]->SetCastShadow(false); Slit[i]->SetVisibility(false); }
+    const auto Bulb = [&](const FVector& Where, FLinearColor Colour, float Reach) {
+        auto* L = NewObject<UPointLightComponent>(this);
+        L->SetMobility(EComponentMobility::Movable);
+        L->SetIntensity(0);
+        L->SetAttenuationRadius(Reach);
+        L->SetLightColor(Colour);
+        L->SetCastShadows(false);
+        L->SetupAttachment(RootComponent);
+        L->RegisterComponent();
+        L->SetWorldLocation(Where);
+        return L;
+    };
+    for (const float X : {-1200.f, 0.f, 1200.f}) Sky.Add(Bulb(FVector(X, 1500, 300), FLinearColor(.55f, .7f, 1), 2600));
+    Beacon = Bulb(FVector::ZeroVector, FLinearColor(1, .7f, .1f), 520);
+    Pool = Prop(Slat);
+    Pool->SetWorldScale3D(FVector(36, 28, .02));
+    if (Water) Pool->SetMaterial(0, Water);
+    Pool->SetCastShadow(false);
+    Pool->SetVisibility(false);
+    for (auto* Slot2 : {&Double, &Stranger}) {
+        *Slot2 = Monster(Raccoon, 1);
+        for (int32 m = 0; Coat && m < (*Slot2)->GetNumMaterials(); ++m) (*Slot2)->SetMaterial(m, Coat);
+    }
+    for (int32 i = 0; i < 2 && Cloud && Shine; ++i) { Stare[i] = Prop(Cloud); Stare[i]->SetMaterial(0, Shine); Stare[i]->SetWorldScale3D(FVector(.022f)); Stare[i]->SetCastShadow(false); Stare[i]->SetVisibility(false); }
     Phantom = Monster(Fiscal, 1.45f);
     DecoyLens = Prop(Lantern);
     DecoyLens->SetVisibility(false);
@@ -334,12 +361,15 @@ void AMartStage::Tick(float Dt) {
     const auto* State = GetWorld()->GetGameState<AHappyMartState>();
     if (!State || State->View.Crew.IsEmpty()) { Haunt(); return; }
     ShiftAge += Dt;
+    EndAge = State->View.Outcome ? EndAge + Dt : 0;
     if (Dressed != State->View.Hardness) Dress(State->View.Hardness);
     if (Aged != State->View.Night) { Age(State->View.Night); Etch(State->View.Scars); }
     Hurt = FMath::Max(0.f, Hurt - Dt * .9f);
     Mix(*State, Dt);
     ShowGuard(*State, Dt);
     Trick(*State);
+    ShowEvent(*State, Dt);
+    Fright(*State, Dt);
     Rattle(*State, Dt);
     ShowButcher(*State, Dt);
     ShowDoll(*State, Dt);
@@ -466,7 +496,7 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         const bool bNear = FVector::DistSquared2D(Mains[i]->GetActorLocation(), GuardPos) < FMath::Square(620);
         const float Mine = FMath::Frac(FMath::Abs(Mains[i]->GetActorLocation().X * .0137f + Mains[i]->GetActorLocation().Y * .0071f)); // tubes wake one by one, blinking
         const bool bWaking = T < LitAt + .3f + Mine * 1.6f, bDying = V.bFading && FMath::PerlinNoise1D(T * 13 + Mine * 90) > -.05f;
-        const bool bOff = !V.bPowered || bDying || (bWaking && (T < LitAt + Mine * 1.6f || FMath::Frac(T * 11) < .5f)) || (T < DimEnd && FVector::DistSquared2D(Mains[i]->GetActorLocation(), DimAt) < FMath::Square(760)) || (bNear && FMath::PerlinNoise1D(T * 9 + FMath::RoundToInt(Mains[i]->GetActorLocation().X) * .37f) > .08f);
+        const bool bOff = !V.bPowered || V.bDip || bDying || (bWaking && (T < LitAt + Mine * 1.6f || FMath::Frac(T * 11) < .5f)) || (T < DimEnd && FVector::DistSquared2D(Mains[i]->GetActorLocation(), DimAt) < FMath::Square(760)) || (bNear && FMath::PerlinNoise1D(T * 9 + FMath::RoundToInt(Mains[i]->GetActorLocation().X) * .37f) > .08f);
         if (Mains[i]->IsHidden() != bOff) Mains[i]->SetActorHiddenInGame(bOff);
     }
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -725,7 +755,7 @@ void AMartStage::Etch(const TArray<int32>& Scars) {
             C->SetWorldLocationAndRotation(P + FVector(0, 0, .4f), FRotator(0, Turn, 0));
             C->SetWorldScale3D(FVector(Kind == deubicho::EScar::Fell ? 1.2f : .6f));
         }
-        if (Kind == deubicho::EScar::Blood) continue;
+        if (Kind == deubicho::EScar::Blood || Dock::FFloor::Den(deubicho::Walker::CellAt({double(M.x), double(M.y)}))) continue; // his own room needs no notes
         if (Kind == deubicho::EScar::Fell && Sign) Prop(Sign)->SetWorldLocationAndRotation(P + FRotator(0, Turn, 0).Vector() * 62, FRotator(0, Turn, 0));
         const auto Taken = [&](const deubicho::Scar& O) { return O.kind == int(deubicho::EScar::Taken) && FVector::Dist2D(P, World(O.x, O.y)) < 160; };
         if (Kind == deubicho::EScar::Fell && std::any_of(All.begin(), All.end(), Taken)) continue; // the later line says it all
@@ -817,6 +847,72 @@ void AMartStage::Rattle(const AHappyMartState& State, float Dt) {
     if (Scraping) Scraping->SetVolumeMultiplier(FMath::FInterpTo(Scraping->VolumeMultiplier, FMath::Clamp(GuardSpeed / 260, .01f, 1.f) * (Prize ? 1 : .55f), Dt, 6));
 }
 
+void AMartStage::ShowEvent(const AHappyMartState& State, float Dt) {
+    using namespace deubicho;
+    const auto& V = State.View;
+    const auto What = EEvent(V.Event);
+    const auto Part = EPhase(V.EventPhase);
+    const double T = GetWorld()->GetTimeSeconds();
+    const bool bLive = Part == EPhase::Live;
+    EventAge += Dt;
+    if (const int32 Now = V.Event * 4 + V.EventPhase; Now != LastEvent) {
+        LastEvent = Now;
+        EventAge = 0;
+        if (Weather) { Weather->FadeOut(2.5f, 0); Weather = nullptr; }
+        if (Jingle) { Jingle->FadeOut(.4f, 0); Jingle = nullptr; }
+        const FVector Gate(-1700, 800, 150);
+        if (Part == EPhase::Omen) Sound(Chime, FVector(0, 0, 400), .7f);
+        if (What == EEvent::Flood && Part != EPhase::Leaving) Weather = UGameplayStatics::SpawnSound2D(this, Noise(TEXT("AguaSobe")), .5f);
+        if (What == EEvent::Storm && Part != EPhase::Leaving) Weather = UGameplayStatics::SpawnSound2D(this, Noise(TEXT("ChuvaTelhado")), bLive ? .8f : .35f);
+        if (What == EEvent::TorchesOut && bLive) Hear2D(TEXT("LanternaMorre"), 0, .8f);
+        if (What == EEvent::ExitBlocked) Hear(Part == EPhase::Omen ? TEXT("CaminhaoRe") : TEXT("PortaoDesce"), 0, Gate, 1);
+        if (What == EEvent::Stranger && Part == EPhase::Omen) Hear2D(TEXT("Psiu"), 0, .8f);
+        if (What == EEvent::Contract && bLive) Hear2D(TEXT("ContratoCarimbo"), 0, .9f);
+        if (What == EEvent::Impostor && Part == EPhase::Leaving && !DoublePos.IsZero()) { Hear(TEXT("ImpostorEstalo"), 0, DoublePos + FVector(0, 0, 60), 1); Sound(Scream, DoublePos + FVector(0, 0, 60), .8f, 1.6f); DimAt = DoublePos; DimEnd = T + 1.4; }
+        if (What == EEvent::Promo && bLive && V.EventTarget >= 0) Jingle = UGameplayStatics::SpawnSoundAtLocation(this, Noise(TEXT("JingleOferta")), At(V.EventTarget) + FVector(0, 0, 130), FRotator::ZeroRotator, 1, 1, 0, Near);
+    }
+    const float Wet = What == EEvent::Flood ? V.EventPower : 0;
+    Pool->SetVisibility(Wet > .01f);
+    if (Wet > .01f) Pool->SetWorldLocation(FVector(0, 200, Wet * 34 + .6f * FMath::Sin(T * 1.3)));
+    // Lightning: two strokes, then the thunder walks in.
+    if (V.Flashes != LastFlash) { LastFlash = V.Flashes; FlashAt = T; ThunderAt = T + FMath::FRandRange(.25, 1.6); }
+    const double Since = T - FlashAt;
+    const float Stroke = What == EEvent::Storm && (Since < .09 || (Since > .16 && Since < .34)) ? 1 - float(Since) * 1.8f : 0;
+    for (auto& L : Sky) L->SetIntensity(Stroke * 60000);
+    if (ThunderAt > 0 && T > ThunderAt) { ThunderAt = 0; Hear2D(TEXT("Trovao"), 3, 1); }
+    // What blinks: the shelf on sale, the closed dock.
+    const bool bSale = What == EEvent::Promo && bLive && V.EventTarget >= 0, bShut = What == EEvent::ExitBlocked && Part != EPhase::Leaving;
+    Beacon->SetIntensity(bSale ? 1500 + 1100 * FMath::Sin(T * 7) : bShut ? 2600 * FMath::Max(0., FMath::Sin(T * 6)) : 0);
+    if (bSale) { Beacon->SetWorldLocation(At(V.EventTarget) + FVector(0, 0, 150)); Beacon->SetLightColor(FLinearColor(1, .7f, .1f)); }
+    if (bShut) { Beacon->SetWorldLocation(FVector(-1690, 800, 300)); Beacon->SetLightColor(FLinearColor(1, .25f, .02f)); }
+    // One raccoon too many.
+    const bool bDouble = !V.DoubleAt.IsZero();
+    if (bDouble) {
+        if (!Double->IsVisible()) {
+            DoublePos = V.DoubleAt;
+            if (auto* Real = Body(GetWorld(), V.EventTarget)) for (int32 m = 0; m < Double->GetNumMaterials(); ++m) Double->SetMaterial(m, Real->GetMesh()->GetMaterial(m)); // same hoodie
+        }
+        const FVector Was = DoublePos;
+        DoublePos = FMath::VInterpTo(DoublePos, V.DoubleAt, Dt, 9);
+        const bool bWalks = FVector::Dist2D(Was, DoublePos) > 40 * Dt;
+        Double->SetWorldLocationAndRotation(DoublePos, FRotator(0, V.DoubleYaw - 90, 0));
+        if (auto* A = Cast<UMartAnim>(Double->GetAnimInstance())) A->Loop(Clip(bWalks ? TEXT("Andar") : TEXT("Parado")), bWalks ? .8f : .12f, .25f); // it forgets to breathe
+    }
+    Double->SetVisibility(bDouble);
+    // Somebody behind the freezers, only eyes until a light finds him.
+    const bool bThere = What == EEvent::Stranger && Part != EPhase::Quiet;
+    if (bThere && !Stranger->IsVisible()) {
+        Stranger->SetWorldLocationAndRotation(FVector(1690, 1040, 0), FRotator(0, 130, 0));
+        for (int32 m = 0; m < Stranger->GetNumMaterials(); ++m) if (auto* D = Stranger->CreateDynamicMaterialInstance(m)) D->SetVectorParameterValue(TEXT("Tinta"), FLinearColor(.01f, .01f, .012f));
+        if (auto* A = Cast<UMartAnim>(Stranger->GetAnimInstance())) A->Loop(Clip(TEXT("FurtivoParado")), .6f);
+    }
+    Stranger->SetVisibility(bThere);
+    for (int32 i = 0; i < 2; ++i) if (Stare[i]) {
+        Stare[i]->SetVisibility(bThere && FMath::Frac(T * .23) > .04);
+        if (bThere) Stare[i]->SetWorldLocation(Stranger->GetSocketLocation(TEXT("cabeca")) + Stranger->GetRightVector() * 13 + Stranger->GetForwardVector() * (i ? 3.6f : -3.6f) + FVector(0, 0, 7));
+    }
+}
+
 // Two lies he tells. A friend's torch coming down a dark aisle, in his hand. And somebody standing there while the tubes blink awake.
 void AMartStage::Trick(const AHappyMartState& State) {
     const auto& V = State.View;
@@ -838,7 +934,7 @@ void AMartStage::Trick(const AHappyMartState& State) {
         DecoyLens->SetWorldLocationAndRotation(At, Way + FRotator(0, -90, 0));
     }
     const auto* PC = GetWorld()->GetFirstPlayerController();
-    if (V.bPowered && LitAt == T && T > 5 && PC && PC->GetPawn() && PC->PlayerCameraManager && FVector::Dist2D(GuardPos, PC->GetPawn()->GetActorLocation()) > 1100 && FMath::FRand() < .6f) {
+    if (!Acting && V.bPowered && LitAt == T && T > 5 && PC && PC->GetPawn() && PC->PlayerCameraManager && FVector::Dist2D(GuardPos, PC->GetPawn()->GetActorLocation()) > 1100 && FMath::FRand() < .6f) {
         const FVector From = PC->PlayerCameraManager->GetCameraLocation(), Ahead = PC->PlayerCameraManager->GetCameraRotation().Vector().GetSafeNormal2D();
         FHitResult Hit;
         const float Far = GetWorld()->LineTraceSingleByObjectType(Hit, From, From + Ahead * 1100, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Hit.Distance - 70 : 1000;
@@ -848,7 +944,155 @@ void AMartStage::Trick(const AHappyMartState& State) {
             PhantomEnd = T + 1.15f;
         }
     }
-    Phantom->SetVisibility(T < PhantomEnd && FMath::Frac(T * 5.5f) < .6f);
+    if (!Acting) Phantom->SetVisibility(T < PhantomEnd && FMath::Frac(T * 5.5f) < .6f);
+}
+
+// Sounds one after the other along a line: a chain passing, something walking over the ceiling.
+void AMartStage::Along(const TCHAR* Name, int32 Variants, const FVector& From, const FVector& To, int32 Times, float Every, float Volume) {
+    for (int32 i = 0; i < Times; ++i) {
+        FTimerHandle Later;
+        const FVector At = FMath::Lerp(From, To, i / float(FMath::Max(1, Times - 1)));
+        GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, Name, Variants, At, Volume] { Hear(Name, Variants, At, Volume, FMath::FRandRange(.92f, 1.06f)); }), .02f + i * Every, false);
+    }
+}
+
+void AMartStage::Fright(const AHappyMartState& State, float Dt) {
+    const auto& V = State.View;
+    const float T = GetWorld()->GetTimeSeconds();
+    const auto* PC = Cast<AMartController>(GetWorld()->GetFirstPlayerController());
+    const auto* Me = PC ? PC->GetPawn<AMartRaccoon>() : nullptr;
+    // What is already on stage goes on.
+    if (Acting) {
+        const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+        const float Age = T - PhantomFrom;
+        if (Acting == 2) Phantom->AddWorldOffset(PhantomGo * Dt);
+        if (Acting == 3) Phantom->SetVisibility(Age > 1.25f && Age < 1.6f);
+        const bool bStared = Acting == 1 && Age > .5f && PC && FVector::DotProduct(PC->GetControlRotation().Vector().GetSafeNormal2D(), (Phantom->GetComponentLocation() - Eye).GetSafeNormal2D()) > .985f;
+        if (bStared) PhantomEnd = FMath::Min(PhantomEnd, T + .45f); // looked at, he is not there any more
+        if (T > PhantomEnd || V.Alert == int32(EFiscalState::Chase)) { Phantom->SetVisibility(false); Acting = 0; }
+    }
+    for (int32 i = 0; i < 2; ++i) if (Slit[i]) Slit[i]->SetVisibility(T < SlitEnd && !(SlitEnd - T > .9f && SlitEnd - T < 1.02f)); // it blinks, once
+    if (!Me || V.Outcome || !V.Crew.IsValidIndex(PC->GetSlot())) return;
+    if (Unnerved != V.Night) { Unnerved = V.Night; Nerves.Start(uint32(V.Night * 7919 + PC->GetSlot() * 131 + FMath::Rand()), V.Hardness); }
+    const auto& Mine = V.Crew[PC->GetSlot()];
+    deubicho::FScareNow N;
+    N.calm = Mine.Status < 2 && Mine.Locker < 0 && V.Alert == 0 && !Acting && !V.Event && PC->GetViewTarget() == Me;
+    N.dark = !V.bPowered;
+    N.fiscal = FVector::Dist2D(GuardPos, Me->GetActorLocation()) / 100;
+    N.hour = (V.Hour - 23) / 7;
+    N.alone = true;
+    for (int32 i = 0; i < V.Crew.Num(); ++i) if (i != PC->GetSlot() && V.Crew[i].Status < 2) {
+        N.friends = true;
+        if (const auto* Him = Body(GetWorld(), i)) N.alone &= FVector::Dist2D(Him->GetActorLocation(), Me->GetActorLocation()) > 800;
+    }
+    if (const auto What = Nerves.Step(N, Dt); What != deubicho::EScare::None && !Frighten(What, State)) Nerves.wait = 3;
+}
+
+bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
+    using deubicho::EScare;
+    const auto& V = State.View;
+    const float T = GetWorld()->GetTimeSeconds();
+    const auto* PC = Cast<AMartController>(GetWorld()->GetFirstPlayerController());
+    auto* Me = PC ? PC->GetPawn<AMartRaccoon>() : nullptr;
+    if (!Me || !PC->PlayerCameraManager) return false;
+    const FVector Eye = PC->PlayerCameraManager->GetCameraLocation(), Here = Me->GetActorLocation(), Way = PC->GetControlRotation().Vector().GetSafeNormal2D(), Side(-Way.Y, Way.X, 0);
+    const auto Clear = [&](const FVector& To) { FHitResult Hit; return !GetWorld()->LineTraceSingleByObjectType(Hit, Eye, To, FCollisionObjectQueryParams(ECC_WorldStatic)); };
+    // An open tile he can see, somewhere ahead. -1 when the shelves are in the way.
+    const auto Spot = [&](float Nearest, float Farthest, float Narrow) {
+        TArray<int32> Fit;
+        const Dock::FFloor Floor;
+        for (int32 c = 0; c < Dock::Count; ++c) if (Floor.Open(c) && Floor.Tile(c) != 'H') {
+            const FVector To = At(c) - Eye;
+            if (To.Size2D() > Nearest && To.Size2D() < Farthest && (To.GetSafeNormal2D() | Way) > Narrow && Clear(At(c) + FVector(0, 0, 190))) Fit.Add(c);
+        }
+        return Fit.Num() ? Fit[FMath::RandRange(0, Fit.Num() - 1)] : -1;
+    };
+    const auto Enter = [&](int32 As, const FVector& Where, float Yaw, const TCHAR* Doing, float Long) {
+        Acting = As;
+        PhantomFrom = T;
+        PhantomEnd = T + Long;
+        Phantom->SetWorldLocationAndRotation(Where * FVector(1, 1, 0), FRotator(0, Yaw - 90, 0)); // the model faces +Y
+        if (auto* A = Cast<UMartAnim>(Phantom->GetAnimInstance())) A->Loop(Clip(Doing), 1, .01f);
+        Phantom->SetVisibility(As != 3);
+    };
+    const auto Whisper = [&](const FString& Said) { Murmur = Said; MurmurEnd = T + 2.6; };
+    float Shock = 0;
+    switch (What) {
+    case EScare::Peek: {
+        const int32 c = Spot(1100, 2500, .86f);
+        if (c < 0) return false;
+        Enter(1, At(c), (Eye - At(c)).Rotation().Yaw, TEXT("F_Imovel"), 4);
+        break;
+    }
+    case EScare::Crossing: {
+        const int32 c = Spot(900, 2200, .93f);
+        if (c < 0) return false;
+        PhantomGo = Side * (FMath::RandBool() ? 620 : -620);
+        Enter(2, At(c) - PhantomGo * .55f, PhantomGo.Rotation().Yaw, TEXT("F_Quadrupede"), 1.1f);
+        Along(TEXT("PassoPiso"), 4, At(c) - PhantomGo * .5f, At(c) + PhantomGo * .6f, 7, .13f, 1);
+        Shock = .6f;
+        break;
+    }
+    case EScare::TorchDies: {
+        if (!Me->bLamp) return false;
+        const int32 c = Spot(520, 900, .93f);
+        if (c < 0) return false;
+        BlindFrom = T;
+        BlindEnd = T + 1.25;
+        Hear2D(TEXT("LanternaMorre"), 0, .9f);
+        Enter(3, At(c), (Eye - At(c)).Rotation().Yaw, TEXT("F_Imovel"), 1.9f);
+        Shock = 1;
+        break;
+    }
+    case EScare::Shelf: {
+        int32 Best = -1;
+        for (int32 c = 0; c < Dock::Count; ++c) if (Dock::FFloor{}.Tile(c) == '#') {
+            const FVector To = At(c) - Eye;
+            if (To.Size2D() > 260 && To.Size2D() < 900 && (To.GetSafeNormal2D() | Way) > .8f && (Best < 0 || To.Size2D() < FVector::Dist2D(At(Best), Eye))) Best = c;
+        }
+        if (Best < 0 || !Slit[0] || !Slit[1]) return false;
+        FHitResult Hit; // in front of the boxes, so they are really seen
+        const FVector Mark = At(Best) + FVector(0, 0, 104);
+        const FVector Out = GetWorld()->LineTraceSingleByObjectType(Hit, Eye, Mark, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Hit.ImpactPoint : Mark, Back = (Eye - Out).GetSafeNormal();
+        for (int32 i = 0; i < 2; ++i) Slit[i]->SetWorldLocationAndRotation(Out + Back * 3 + Side * (i ? 5.5f : -5.5f), Back.Rotation());
+        SlitEnd = T + 2.3f;
+        break;
+    }
+    case EScare::Locker: Omen(2, Here, 0); break;
+    case EScare::ChainPass: Along(TEXT("CorrenteTilinta"), 4, Here - Way * 420 - Side * 700, Here - Way * 420 + Side * 700, 6, .55f, .9f); break;
+    case EScare::Steps: Along(TEXT("PenduradoTeto"), 4, Here - Way * 500 + FVector(0, 0, 330), Here + Way * 700 + FVector(0, 0, 330), 5, .42f, 1); break;
+    case EScare::Sniff: Hear(TEXT("FiscalFareja"), 0, Eye - Way * 55 + Side * 22, .8f); Shock = .3f; break;
+    case EScare::Name: Hear(TEXT("EscuroSussurro"), 3, Eye - Way * 70 - Side * 40, .7f); Whisper(FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[V.Crew[PC->GetSlot()].Hero % 4]])).ToLower() + TEXT("...")); break;
+    case EScare::Register: Hear(TEXT("CartaoPonto"), 0, World(1000, 1900) + FVector(0, 0, 100), 1); Whisper(TEXT("Caixa 3 livre. Próximo.")); break;
+    case EScare::Silence: {
+        Mute = T + 4.2;
+        FTimerHandle Later;
+        const FVector Behind = Here - Way * 520;
+        GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, Behind] { Hear(TEXT("Baque"), 0, Behind, 1, .8f); }), 3.7f, false);
+        break;
+    }
+    case EScare::CanDrop: Hear(TEXT("EscuroLata"), 2, Here + Side * (FMath::RandBool() ? 460 : -460) + Way * 150, 1); break;
+    case EScare::Friend: {
+        TArray<int32> Others;
+        for (int32 i = 0; i < V.Crew.Num(); ++i) if (i != PC->GetSlot() && V.Crew[i].Status < 2) Others.Add(deubicho::Heroes[V.Crew[i].Hero % 4]);
+        if (Others.IsEmpty()) return false;
+        Omen(4, Here - Way * 620 + Side * FMath::RandRange(-300, 300), uint8(Others[FMath::RandRange(0, Others.Num() - 1)]));
+        break;
+    }
+    case EScare::Glass: { // outside, against the street lamps, looking in
+        const FVector Pane(FMath::Clamp(Here.X + Way.X * 300, -1100.f, 1100.f), 1310, 0);
+        if (Way.Y < .75f || FVector::Dist2D(Pane, Here) > 1600) return false;
+        Enter(1, Pane, -90, TEXT("F_Grade"), 3.2f);
+        break;
+    }
+    default: return false;
+    }
+    if (Shock > 0) {
+        Me->Startle(Shock);
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (*It != Me && FVector::Dist2D(It->GetActorLocation(), Here) < 600) It->Startle(Shock);
+    }
+    UE_LOG(LogTemp, Display, TEXT("SUSTO %s"), UTF8_TO_TCHAR(deubicho::ScareTable[int32(What)].name));
+    return true;
 }
 
 // Each mode hangs its own things around the store.
@@ -884,8 +1128,10 @@ void AMartStage::Haunt() {
 
 void AMartStage::Scare() {
     const FVector Head = Guard->GetSocketLocation(TEXT("cabeca")) + FVector(0, 0, 6), Front = FRotator(0, GuardYaw, 0).Vector();
-    Camera->SetWorldLocation(Head + Front * 105 - FVector(0, 0, 20));
-    Camera->SetWorldRotation((Head - Camera->GetComponentLocation()).Rotation());
+    Shot = (Shot + FMath::RandRange(1, 2)) % 3;
+    const FVector Across(-Front.Y, Front.X, 0);
+    Camera->SetWorldLocation(Shot == 0 ? Head + Front * 105 - FVector(0, 0, 20) : Shot == 1 ? FVector(Head.X, Head.Y, 24) + Front * 130 + Across * 40 : Head + Front * 70 + Across * 74 + FVector(0, 0, 6));
+    Camera->SetWorldRotation((Head - Camera->GetComponentLocation()).Rotation() + FRotator(0, 0, Shot == 1 ? 14 : Shot == 2 ? -9 : 0)); // in his face, from the floor, over the shoulder
     if (auto* A = Cast<UMartAnim>(Guard->GetAnimInstance())) A->Once(Clip(TEXT("F_Perceber")), 1.5f, .02f);
     if (Scream) UGameplayStatics::PlaySound2D(this, Scream);
 }
@@ -949,7 +1195,7 @@ void AMartStage::ShowItems(const AHappyMartState& State, float Dt) {
         LastCall = V.Call;
     }
     // The way out opens as the crew holds the dock.
-    Lift = FMath::FInterpTo(Lift, V.Outcome > 0 && V.Outcome < 4 ? 1.f : FMath::Clamp(V.Hold, 0.f, 1.f), Dt, 1.6f);
+    Lift = FMath::FInterpTo(Lift, V.Event == uint8(deubicho::EEvent::ExitBlocked) && V.EventPhase == uint8(deubicho::EPhase::Live) ? 0.f : V.Outcome > 0 && V.Outcome < 4 ? 1.f : FMath::Clamp(V.Hold, 0.f, 1.f), Dt, 1.6f);
     if (Shutter) Shutter->SetActorLocation(FVector(Shutter->GetActorLocation().X, Shutter->GetActorLocation().Y, Lift * 255));
     const auto Show = [&](UStaticMeshComponent* C, int32 Cell) {
         C->SetVisibility(Cell >= 0);
@@ -1187,6 +1433,20 @@ bool AMartController::Choose() {
 
 // Testing: jump to a night from the console.
 void AMartController::Olhar(float Pitch, float Yaw) { SetControlRotation(FRotator(Pitch, Yaw, 0)); }
+void AMartController::Evento(int32 Which) {
+#if !UE_BUILD_SHIPPING
+    if (auto* State = GetWorld()->GetGameState<AHappyMartState>(); State && Which > 0 && Which <= 10) State->Summon(Which);
+#endif
+}
+void AMartController::Susto(int32 Which) {
+#if !UE_BUILD_SHIPPING
+    if (auto* State = GetWorld()->GetGameState<AHappyMartState>(); State && Stage && Which > 0 && Which < int32(deubicho::EScare::Count)) UE_LOG(LogTemp, Display, TEXT("SUSTO %d %s"), Which, Stage->Frighten(static_cast<deubicho::EScare>(Which), *State) ? TEXT("sim") : TEXT("sem lugar"));
+#endif
+}
+void AMartController::Isca() {
+    const auto* State = GetWorld()->GetGameState<AHappyMartState>();
+    if (APawn* P = GetPawn(); P && State) P->TeleportTo(AMartStage::World(State->View.GuardAt.X, State->View.GuardAt.Y) + FRotator(0, State->View.GuardYaw, 0).Vector() * 190 + FVector(0, 0, 50), FRotator::ZeroRotator);
+}
 void AMartController::Ir(int32 X, int32 Y) {
 #if !UE_BUILD_SHIPPING
     if (HasAuthority() && GetPawn()) GetPawn()->TeleportTo(AMartStage::At(Dock::Index(X, Y)) + FVector(0, 0, 50), GetPawn()->GetActorRotation(), false, true);
@@ -1449,7 +1709,8 @@ void AMartController::PlayerTick(float Dt) {
     if (!V.Crew.IsValidIndex(Slot)) return;
     Watch(V.Crew[Slot], V);
     if (V.Outcome != 0) {
-        if (HasAuthority()) Table(V);
+        if (!bRead && V.Report.Num()) bRead = WasInputKeyJustPressed(EKeys::R) || WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::LeftMouseButton);
+        else if (HasAuthority()) Table(V);
         return;
     }
     auto* R = GetPawn<AMartRaccoon>();
@@ -1517,7 +1778,6 @@ void AMartHUD::DrawHUD() {
         Canvas->DrawItem(Item);
     };
     const FLinearColor White(1, .95f, .85f), Red(1, .1f, .06f), Gold(1, .72f, .12f), Mint(.35f, 1, .65f), Ink(.01f, .012f, .018f, .78f);
-    const auto Card = [&](float X, float Y, float CW, float CH, FLinearColor Edge) { DrawRect(Ink, X, Y, CW, CH); DrawRect(Edge, X, Y, 7 * K, CH); };
     if (PC->bMenu) {
         static const TCHAR* Levels[] = {TEXT("baixo"), TEXT("médio"), TEXT("alto"), TEXT("máximo")};
         const FString Rows[] = {TEXT("Continuar"), FString::Printf(TEXT("Volume   < %d >"), PC->Volume * 10), FString::Printf(TEXT("Sensibilidade do mouse   < %.1f >"), PC->Sensitivity), FString::Printf(TEXT("Campo de visão   < %.0f >"), PC->ViewAngle),
@@ -1605,6 +1865,49 @@ void AMartHUD::DrawHUD() {
         static const TCHAR* Ends[] = {TEXT(""), TEXT("FUGA PERFEITA"), TEXT("FUGA PARCIAL"), TEXT("FUGA DE EMERGÊNCIA"), TEXT("O DIA AMANHECEU"), TEXT("DEU BICHO!")};
         static const TCHAR* Notes[] = {TEXT(""), TEXT("Jantar para todo mundo. A caçula guardou um pedaço para você."), TEXT("Tem comida na mesa. E um lugar vazio."), TEXT("Saíram correndo. A comida ficou."), TEXT("Os clientes chegaram. Explique o guaxinim."), TEXT("O Fiscal agradece a preferência.")};
         const int32 E = FMath::Clamp(V.Outcome, 0, 5);
+        if (!PC->bRead && V.Report.Num() >= V.Crew.Num() * 2) { // what happened, told by somebody who was not there. The numbers are real
+            using namespace deubicho;
+            static const TCHAR* Won[] = {TEXT("Roubo concluído. Dignidade não encontrada."), TEXT("O jantar está salvo. A reputação, não."), TEXT("Plano A falhou. Plano B também. O C era correr."), TEXT("Tudo sob controle, menos tudo.")};
+            static const TCHAR* Fell[] = {TEXT("A comida continua na loja. Vocês também."), TEXT("Tecnicamente, foi um passeio noturno."), TEXT("O plano era bom. Faltou o resto."), TEXT("Dom Guaxin pediu para não comentar.")};
+            static const FLinearColor Hoods[] = {FLinearColor(.75f, .05f, .04f), FLinearColor(.12f, .5f, .16f), FLinearColor(.95f, .6f, .05f), FLinearColor(.42f, .16f, .75f)};
+            const float Age = PC->Stage->EndAge;
+            DrawRect(FLinearColor(.012f, .01f, .012f, .94f), 0, 0, W, H);
+            Text(TEXT("RELATÓRIO DO DESASTRE"), W / 2, H * .07f, (E > 3) ? Red : Gold, 62, true);
+            Text(FString::Printf(TEXT("%s     noite %d     %s"), Ends[E], V.Night, ((E > 3) ? Fell : Won)[(V.Night + V.Score) % 4]), W / 2, H * .15f, White, 21, true, true);
+            const int32 N = V.Crew.Num();
+            const float CW = FMath::Min(W * .215f, 430 * K), Gap = 18 * K, X0 = W / 2 - (N * CW + (N - 1) * Gap) / 2, Y0 = H * .23f, CH = H * .4f;
+            for (int32 i = 0; i < N; ++i) {
+                if (Age < .35f + i * .45f) continue; // one at a time, like bad news
+                const float Left = X0 + i * (CW + Gap), Pop = FMath::Max(0.f, 1 - (Age - .35f - i * .45f) * 5) * 14 * K;
+                const auto& M = V.Crew[i];
+                const auto& T = TitleText[FMath::Clamp(V.Report[i * 2], 0, 8)];
+                const FLinearColor Hood = Hoods[M.Hero % 4];
+                DrawRect(FLinearColor(.05f, .045f, .05f, 1), Left, Y0 + Pop, CW, CH);
+                DrawRect(Hood, Left, Y0 + Pop, CW, 9 * K);
+                Text(FString(UTF8_TO_TCHAR(WhoName[Who::Bandit + Heroes[M.Hero % 4]])).ToUpper(), Left + CW / 2, Y0 + 30 * K + Pop, White, 36, true);
+                Text(i == PC->GetSlot() ? TEXT("você") : M.Bot >= 0 ? TEXT("da máquina") : TEXT("parceiro"), Left + CW / 2, Y0 + 80 * K + Pop, FLinearColor(1, 1, 1, .45f), 14, true, true);
+                const auto Wrapped = [&](const FString& Said, float Y, const FLinearColor& Ink2, int32 Size, int32 Wide, bool bThin) {
+                    TArray<FString> Bits;
+                    Said.ParseIntoArray(Bits, TEXT(" "));
+                    FString Row;
+                    for (int32 b = 0; b <= Bits.Num(); ++b) {
+                        if (b == Bits.Num() || (Row.Len() && Row.Len() + Bits[b].Len() >= Wide)) { Text(Row, Left + CW / 2, Y, Ink2, Size, true, bThin); Y += Size * 1.45f * K; Row.Reset(); }
+                        if (b < Bits.Num()) Row += (Row.Len() ? TEXT(" ") : TEXT("")) + Bits[b];
+                    }
+                };
+                Wrapped(UTF8_TO_TCHAR(T.name), Y0 + 150 * K + Pop, Gold, 27, 19, false);
+                Wrapped(FString(UTF8_TO_TCHAR(T.line)).Replace(TEXT("%d"), *FString::FromInt(V.Report[i * 2 + 1])), Y0 + 270 * K + Pop, White, 18, 34, true);
+            }
+            float Y = H * .68f;
+            if (Age > .6f + N * .45f) for (int32 f = 0, Shown = 0; f < Feats && Shown < 4; ++f) if (V.Feats >> f & 1) {
+                Text(FString(TEXT("CONQUISTA   ")) + UTF8_TO_TCHAR(FeatText[f].name), W / 2, Y, Mint, 23, true);
+                Text(UTF8_TO_TCHAR(FeatText[f].line), W / 2, Y + 31 * K, FLinearColor(1, .95f, .85f, .6f), 15, true, true);
+                Y += 58 * K;
+                ++Shown;
+            }
+            Text(TEXT("ENTER   continuar"), W / 2, H * .935f, White, 20, true);
+            return;
+        }
         const float Mid = E < 4 && PC->Stage->Badges.Num() ? W * .39f : W / 2; // the badge needs its side of the screen
         DrawRect(FLinearColor(0, 0, 0, .82f), 0, 0, W, H);
         DrawRect(E > 3 ? Red : Gold, Mid - W * .2f, H * .335f, W * .4f, 5 * K);
@@ -1656,114 +1959,144 @@ void AMartHUD::DrawHUD() {
         const FLinearColor C(.5f, .78f, 1, (1 - Me.Warmth / 100) * .34f * (1 - i / 6.f));
         DrawRect(C, 0, O, W, B); DrawRect(C, 0, H - O - B, W, B); DrawRect(C, O, 0, B, H); DrawRect(C, W - O - B, 0, B, H);
     }
-    if (deubicho::Frost::Cold(Me.Cell) && Me.Warmth > 84) Text(TEXT("Aqui ele não te enxerga. Mas o frio morde."), W / 2, H * .3f, FLinearColor(.6f, .85f, 1, 1), 22, true);
-    else if (Me.Warmth < deubicho::Frost::Shiver) Text(TEXT("seus dentes estão batendo. encoste em alguém."), W / 2, H * .3f, FLinearColor(.6f, .85f, 1, 1), 22, true);
+    // One voice at a time, in one place. Whoever matters most gets the line.
+    static const FLinearColor Hoods[] = {FLinearColor(1, .32f, .27f), FLinearColor(.42f, .9f, .45f), FLinearColor(1, .75f, .2f), FLinearColor(.75f, .52f, 1)};
+    const auto Named = [&](int32 Role4) { return FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[Role4 % 4]])); };
+    const auto Tone = [&](int32 Which) { for (int32 i = 0; i < 4; ++i) if (deubicho::Heroes[i] == Which) return Hoods[i]; return White; };
+    FString Heard;
+    FLinearColor HeardIn = White;
+    int32 Rank = 0;
+    const auto Say = [&](int32 How, const FString& Said, const FLinearColor& In) { if (How > Rank && !Said.IsEmpty()) { Rank = How; Heard = Said; HeardIn = In; } };
+    const FLinearColor Speaker(1, .8f, .35f), Cold(.6f, .85f, 1);
+
+    // What there is to do. The markers only float while the receipt is out.
+    const bool bTab = PC->IsInputKeyDown(EKeys::Tab), bOut = Unroll > .5f;
     const auto Pointer = [&](int32 Cell, const TCHAR* Name) {
+        if (!bOut) return;
         const FVector To = AMartStage::At(Cell) + FVector(0, 0, 190), P = Project(To);
         const float Metres = FVector::Dist2D(PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : To, To) / 100;
-        if (P.Z > 0 && Metres > 3) Text(FString::Printf(TEXT("%s  %.0f m"), Name, Metres), FMath::Clamp(float(P.X), W * .1f, W * .9f), FMath::Clamp(float(P.Y), H * .2f, H * .75f), FLinearColor(1, .72f, .12f, .8f), 19, true);
+        if (P.Z > 0 && Metres > 3) Text(FString::Printf(TEXT("%s %.0f m"), Name, Metres), FMath::Clamp(float(P.X), W * .1f, W * .9f), FMath::Clamp(float(P.Y), H * .2f, H * .72f), FLinearColor(1, .72f, .12f, .75f * Unroll), 14, true);
     };
-    FString Goal, Why;
-    if (!V.bPowered && !(V.bEmergency && V.bEvidence)) { Goal = TEXT("Ligue o gerador"); Why = TEXT("Com luz você enxerga tudo. Ele também."); Pointer(FMart::Switch, TEXT("GERADOR")); }
-    else if (!V.bEvidence) { Goal = TEXT("Copie a fita da segurança"); Why = TEXT("Alguém vendeu algo depois de fechar."); Pointer(FMart::Security, TEXT("SEGURANÇA")); }
-    else if (V.Delivered < V.Required) {
-        Goal = Me.PackValue > 0 ? TEXT("Leve a comida para a Doca 07") : TEXT("Roube comida pela loja");
-        Why = Me.PackValue > 0 ? TEXT("Pesado corre menos. Q larga tudo, e ele para pra arrumar.") : TEXT("Carrinho na canela dele também resolve.");
-        if (Me.PackValue > 0) Pointer(FMart::Exit, TEXT("DOCA 07"));
-    } else { Goal = TEXT("Todos na Doca 07"); Why = TEXT("Segurem até a porta abrir."); Pointer(FMart::Exit, TEXT("DOCA 07")); }
-    Card(34 * K, 34 * K, 600 * K, 128 * K, Gold);
-    Text(Goal, 60 * K, 44 * K, White, 25, false);
-    Text(Why, 60 * K, 84 * K, FLinearColor(1, .95f, .85f, .65f), 15, false, true);
-    DrawRect(FLinearColor(1, 1, 1, .14f), 60 * K, 124 * K, 300 * K, 14 * K);
-    DrawRect(Gold, 60 * K, 124 * K, 300 * K * FMath::Clamp(float(V.Delivered) / FMath::Max(1, V.Required), 0.f, 1.f), 14 * K);
-    Text(FString::Printf(TEXT("%d/%d  +%d"), V.Delivered, V.Required, Me.PackValue), 374 * K, 114 * K, Gold, 18, false);
-    if (V.Hold > 0) Text(FString::Printf(TEXT("SEGURA!  %.0f%%"), V.Hold * 100), W / 2, H * .26f, Mint, 52, true);
+    FString Goal;
+    int32 Stage4 = 0;
+    if (!V.bPowered && !(V.bEmergency && V.bEvidence)) { Goal = TEXT("ligar o gerador"); Pointer(FMart::Switch, TEXT("GERADOR")); }
+    else if (!V.bEvidence) { Stage4 = 1; Goal = TEXT("copiar a fita da segurança"); Pointer(FMart::Security, TEXT("SEGURANÇA")); }
+    else if (V.Delivered < V.Required) { Stage4 = 2; Goal = Me.PackValue > 0 ? TEXT("levar a comida pra doca 07") : TEXT("roubar comida"); if (Me.PackValue > 0) Pointer(FMart::Exit, TEXT("DOCA 07")); }
+    else { Stage4 = 3; Goal = TEXT("todos na doca 07"); Pointer(FMart::Exit, TEXT("DOCA 07")); }
+    const bool bCaged = Me.Status == int32(ECrewStatus::Captured) && Me.Cell == V.Cage;
+    int32 Locked = 0;
+    for (const auto& M : V.Crew) Locked += M.Status == int32(ECrewStatus::Captured) && M.Cell == V.Cage;
+    if (Locked && Me.Status < 2) Pointer(V.Cage, TEXT("JAULA"));
+    if (V.Event == uint8(deubicho::EEvent::Promo) && V.EventPhase == uint8(deubicho::EPhase::Live) && V.EventTarget >= 0) Pointer(V.EventTarget, TEXT("OFERTA"));
+    const int32 News = Stage4 + V.Delivered * 8 + Locked * 1024 + (V.Event && V.EventPhase == uint8(deubicho::EPhase::Live) ? V.Event : 0) * 8192 + V.Night * 131072;
+    if (News != Known) { Known = News; OutUntil = Now + 5; }
+    Unroll = FMath::FInterpTo(Unroll, bTab || Now < OutUntil ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 9);
+
+    // The receipt: it sticks out of the corner, and comes up when something is worth reading.
+    const float PW = 236 * K, PH = 400 * K, Stub = 84 * K, PX = 22 * K, PY = H - Stub - (PH - Stub - 26 * K) * Unroll;
+    if (PC->Stage->Paper) DrawTexture(PC->Stage->Paper, PX, PY, PW, PH, 0, 0, 1, 1, FLinearColor(.8f, .78f, .72f, .93f), BLEND_Translucent);
+    else DrawRect(FLinearColor(.7f, .66f, .56f, .93f), PX, PY, PW, PH);
+    const auto Print = [&](const FString& S, float X, float Y, int32 Size, bool bRight = false, FLinearColor C = FLinearColor(.05f, .045f, .04f)) {
+        FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(S), GEngine->GetLargeFont(), C);
+        Item.SlateFontInfo = FCoreStyle::GetDefaultFontStyle("Mono", FMath::RoundToInt(Size * K));
+        if (bRight) Item.Position.X -= S.Len() * Size * K * .8f; // monospaced: width is arithmetic
+        Canvas->DrawItem(Item);
+    };
+    const FLinearColor Stamp(.5f, .02f, .01f);
     const int32 Minute = FMath::FloorToInt(V.Hour * 60);
-    Text(FString::Printf(TEXT("%02d:%02d"), Minute / 60 % 24, Minute % 60 / 10 * 10), W - 34 * K - 60 * K, 34 * K, V.Hour >= 29 ? Red : White, 40, true);
-    if (Me.Status == int32(ECrewStatus::Captured) && Me.Cell == V.Cage) {
-        Text(TEXT("Aqui dentro ninguém te machuca. Mas daqui você não sai sozinho tão cedo."), W / 2, H * .3f, FLinearColor(1, .95f, .85f, .8f), 21, true, true);
-        if (Me.Picking > 0) { DrawRect(FLinearColor(0, 0, 0, .6f), W / 2 - 220 * K, H * .79f, 440 * K, 14 * K); DrawRect(Gold, W / 2 - 220 * K, H * .79f, 440 * K * Me.Picking, 14 * K); }
-    } else for (const auto& M : V.Crew) if (Me.Status < 2 && M.Status == int32(ECrewStatus::Captured) && M.Cell == V.Cage) { Pointer(V.Cage, TEXT("JAULA")); break; }
-    const auto& Level = deubicho::ModeTable[FMath::Clamp(V.Hardness, 0, deubicho::Modes - 1)];
-    if (const float Age = PC->Stage->ShiftAge; Age < 7) {
-        const float Show = FMath::Clamp(FMath::Min(Age, 7 - Age), 0.f, 1.f);
-        const FLinearColor C = V.Hardness == 3 ? FLinearColor(1, .85f, 0, Show) : V.Hardness == 2 ? FLinearColor(1, .1f, .06f, Show) : FLinearColor(1, .95f, .85f, Show);
-        Text(UTF8_TO_TCHAR(Level.title), W / 2, H * .36f, C, 58, true);
-        Text(UTF8_TO_TCHAR(Level.line), W / 2, H * .445f, FLinearColor(1, .72f, .12f, Show), 24, true, true);
+    Print(FString::Printf(TEXT("%02d:%02d"), Minute / 60 % 24, Minute % 60 / 10 * 10), PX + 18 * K, PY + 14 * K, 25, false, V.Hour >= 29 ? Stamp : FLinearColor(.05f, .045f, .04f));
+    Print(FString::Printf(TEXT("%d/%d"), V.Delivered, V.Required), PX + PW - 18 * K, PY + 14 * K, 25, true);
+    if (Me.PackValue > 0) Print(FString::Printf(TEXT("+%d na mochila"), Me.PackValue), PX + 18 * K, PY + 54 * K, 11, false, Stamp);
+    if (Unroll > .04f) {
+        const auto& Level = deubicho::ModeTable[FMath::Clamp(V.Hardness, 0, deubicho::Modes - 1)];
+        float Y = PY + 84 * K;
+        const auto Rule = [&] { Print(TEXT("- - - - - - - - - -"), PX + 18 * K, Y, 11); Y += 24 * K; };
+        Rule();
+        TArray<FString> Bits;
+        Goal.ParseIntoArray(Bits, TEXT(" "));
+        FString Line = TEXT(">");
+        for (int32 b = 0; b <= Bits.Num(); ++b) {
+            if (b == Bits.Num() || Line.Len() + Bits[b].Len() >= 17) { Print(Line, PX + 18 * K, Y, 14); Y += 26 * K; Line = TEXT(" "); }
+            if (b < Bits.Num()) Line += TEXT(" ") + Bits[b];
+        }
+        Rule();
+        const auto Item = [&](const TCHAR* What, const FString& Much, bool bLoud = false) { Print(What, PX + 18 * K, Y, 12, false, bLoud ? Stamp : FLinearColor(.05f, .045f, .04f)); Print(Much, PX + PW - 18 * K, Y, 12, true, bLoud ? Stamp : FLinearColor(.05f, .045f, .04f)); Y += 23 * K; };
+        Item(TEXT("noite"), FString::FromInt(V.Night));
+        Item(TEXT("turno"), FString(UTF8_TO_TCHAR(Level.name)).ToLower());
+        if (Me.Tosses > 0) Item(TEXT("arremessos"), FString::FromInt(Me.Tosses));
+        if (const auto C = UMartSave::Open(V.Book); C.debt > 0) Item(TEXT("dívida"), FString::FromInt(C.debt), true);
+        if (V.Event && V.EventPhase == uint8(deubicho::EPhase::Live)) {
+            static const TCHAR* Labels[] = {TEXT(""), TEXT("enchente"), TEXT("visitante"), TEXT("sem luz"), TEXT("oferta"), TEXT("portas"), TEXT("um a mais"), TEXT("doca fechada"), TEXT("tempestade"), TEXT("favor"), TEXT("")};
+            if (const FString Tag = Labels[FMath::Min<int32>(V.Event, 10)]; !Tag.IsEmpty()) Item(*Tag, FString::Printf(TEXT("%.0fs"), V.EventLeft), true);
+        }
+        Rule();
+        Print(TEXT("sem troca. sem nota."), PX + 18 * K, Y, 10);
     }
-    Text(UTF8_TO_TCHAR(Level.name), W - 34 * K - 60 * K, 140 * K, FLinearColor(1, .95f, .85f, .5f), 13, true);
-    Text(FString::Printf(TEXT("noite %d"), V.Night), W - 34 * K - 60 * K, 92 * K, Gold, 17, true);
-    if (const auto C = UMartSave::Open(V.Book); C.debt > 0) Text(FString::Printf(TEXT("dívida %d"), C.debt), W - 34 * K - 60 * K, 118 * K, FLinearColor(1, .2f, .12f, .85f), 14, true);
+
+    // The crew: four faces in the colour of their hoods. A word only when something happens to one.
+    static const TCHAR* Names[] = {TEXT("inteiro"), TEXT("ferido"), TEXT("caído"), TEXT("sangrando"), TEXT("carregado"), TEXT("preso"), TEXT("levantando"), TEXT("morto"), TEXT("tonto"), TEXT("fugiu")};
+    float FX = PX + PW + 20 * K;
+    for (int32 i = 0; i < V.Crew.Num() && i < 4; ++i) {
+        const auto& M = V.Crew[i];
+        if (Faces[i] != M.Status) { Faces[i] = M.Status; FaceAt[i] = Now; }
+        const bool bMine = i == PC->GetSlot(), bLow = Fallen(M.Status), bJail = M.Status == int32(ECrewStatus::Captured), bGone = M.Status == int32(ECrewStatus::Dead);
+        const float Fresh = FMath::Clamp(1 - float(Now - FaceAt[i]) * 2.5f, 0.f, 1.f), S = (bMine ? 44 : 36) * K * (1 + .5f * Fresh), Beat = bLow ? .55f + .45f * FMath::Sin(Now * 9) : 1;
+        const FLinearColor Hood = Hoods[M.Hero % 4], C = bGone ? FLinearColor(.2f, .2f, .2f, .5f) : bLow ? FLinearColor(1, .08f, .04f, Beat) : bJail ? FLinearColor(Hood.R * .4f, Hood.G * .4f, Hood.B * .4f, .9f) : FLinearColor(Hood.R, Hood.G, Hood.B, .92f);
+        const float Base = H - 18 * K;
+        if (PC->Stage->Icons.Num() && PC->Stage->Icons[0]) DrawTexture(PC->Stage->Icons[0], FX, Base - S, S, S, 0, 0, 1, 1, C, BLEND_Translucent);
+        if (bJail) for (int32 g = 0; g < 4; ++g) DrawRect(FLinearColor(.75f, .75f, .75f, .9f), FX + S * (.12f + .24f * g), Base - S * 1.05f, 2.5f * K, S * 1.05f);
+        if (M.Status == int32(ECrewStatus::Wounded)) DrawRect(Red, FX, Base - S - 6 * K, S * .5f, 3 * K); // half a life
+        if (bLow && M.SecondsLeft > 0) Text(FString::Printf(TEXT("%.0f"), M.SecondsLeft), FX + S / 2, Base - S - 24 * K, Red, 14, true);
+        if (bMine && M.Stamina < 99) DrawRect(M.bWinded ? Red : FLinearColor(1, 1, 1, .8f), FX, Base + 4 * K, S * M.Stamina / 100, 3 * K);
+        if (M.Warmth < 99) DrawRect(FLinearColor(.25f, .7f, 1, .9f), FX, Base + 9 * K, S * M.Warmth / 100, 3 * K);
+        if (bTab || (Now - FaceAt[i] < 2.6 && M.Status && PC->Stage->ShiftAge > 3)) Text(bTab ? Named(M.Hero) + TEXT("  ") + Names[FMath::Clamp(M.Status, 0, 9)] : FString(Names[FMath::Clamp(M.Status, 0, 9)]), FX, Base - S - (bTab ? 26 + i * 22 : 24) * K, Hood, 13, false);
+        FX += S + 12 * K;
+    }
+
+    // Voices.
+    if (V.Hold > 0) Text(FString::Printf(TEXT("SEGURA!  %.0f%%"), V.Hold * 100), W / 2, H * .2f, Mint, 36, true);
+    if (bCaged && Now - FaceAt[PC->GetSlot()] < 6) Say(6, TEXT("Aqui dentro ninguém te machuca. Mas sair sozinho é outra história."), White);
+    if (deubicho::Frost::Cold(Me.Cell) && Me.Warmth > 90) Say(2, TEXT("Aqui ele não te enxerga. Mas o frio morde."), Cold);
+    else if (Me.Warmth < deubicho::Frost::Shiver) Say(5, TEXT("Seus dentes estão batendo. Encoste em alguém."), Cold);
+    if (const auto& Level = deubicho::ModeTable[FMath::Clamp(V.Hardness, 0, deubicho::Modes - 1)]; PC->Stage->ShiftAge < 5) {
+        const float Age = PC->Stage->ShiftAge, Show = FMath::Clamp(FMath::Min(Age, 5 - Age), 0.f, 1.f);
+        Text(UTF8_TO_TCHAR(Level.title), W / 2, H * .4f, V.Hardness == 3 ? FLinearColor(1, .85f, 0, Show) : V.Hardness == 2 ? FLinearColor(1, .1f, .06f, Show) : FLinearColor(1, .95f, .85f, Show), 50, true);
+        Text(UTF8_TO_TCHAR(Level.line), W / 2, H * .475f, FLinearColor(1, .72f, .12f, Show), 20, true, true);
+    }
     if (V.Call) {
         const int32 Aisle = V.CallCell >= 0 ? V.CallCell % Dock::Width / 4 + 1 : 0;
-        const FString Voice = V.Call == uint8(ECall::Midnight) ? TEXT("Atenção, clientes: a luz acabou. Boas compras.")
+        Say(5, V.Call == uint8(ECall::Midnight) ? TEXT("Atenção, clientes: a luz acabou. Boas compras.")
             : V.Call == uint8(ECall::Overtime) ? TEXT("Senhor Fiscal, hora extra liberada.")
             : V.Call == uint8(ECall::Cut) ? TEXT("Economia de energia. Ordem do senhor Fiscal.")
             : V.Call == uint8(ECall::Truck) ? TEXT("Fiscal, favor receber o caminhão na Doca 07.")
-            : FString::Printf(TEXT("Limpeza no corredor %d. Repetindo: corredor %d."), Aisle, Aisle);
-        DrawRect(Ink, W / 2 - 430 * K, H * .185f, 860 * K, 50 * K);
-        Text(Voice, W / 2, H * .185f + 8 * K, Gold, 22, true);
+            : *FString::Printf(TEXT("Limpeza no corredor %d. Repetindo: corredor %d."), Aisle, Aisle), Speaker);
     }
-    if (!V.Call && PC->Stage->LostAge < 7 && V.Crew.IsValidIndex(PC->Stage->Lost)) {
-        DrawRect(Ink, W / 2 - 430 * K, H * .185f, 860 * K, 50 * K);
-        Text(PC->Stage->Lost == PC->GetSlot() ? FString(TEXT("Achados e perdidos: encontramos um guaxinim. É você.")) : FString::Printf(TEXT("Cliente %s: retirada na Sala do Fiscal. Traga documento."), *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[V.Crew[PC->Stage->Lost].Hero % 4]]))), W / 2, H * .185f + 8 * K, Gold, 22, true);
-    } else if (!V.Call && PC->Stage->AdAge < 7) {
-        const float Show = FMath::Clamp(FMath::Min(PC->Stage->AdAge * 3, 7 - PC->Stage->AdAge), 0.f, 1.f);
-        if (const auto* Ad = PC->Stage->Ad) {
-            DrawRect(FLinearColor(Ink.R, Ink.G, Ink.B, Ink.A * Show), W / 2 - 520 * K, H * .185f, 1040 * K, 50 * K);
-            Text(UTF8_TO_TCHAR(Ad->text), W / 2, H * .185f + 9 * K, FLinearColor(1, .86f - .2f * Ad->weight, .55f - .15f * Ad->weight, Show), 20, true);
-        } else if (const auto* Say = PC->Stage->Radio) {
-            DrawRect(FLinearColor(Ink.R, Ink.G, Ink.B, Ink.A * Show), 34 * K, H * .74f, 760 * K, 66 * K);
-            Text(TEXT("RÁDIO   Dom Guaxin"), 52 * K, H * .74f + 6 * K, FLinearColor(1, .2f, .1f, Show), 14, false);
-            Text(UTF8_TO_TCHAR(Say->text), 52 * K, H * .74f + 28 * K, FLinearColor(1, .95f, .85f, Show), 17, false, true);
-        }
+    if (V.Event && !V.EventLine.IsEmpty() && (V.EventPhase == uint8(deubicho::EPhase::Omen) || PC->Stage->EventAge < 6)) {
+        const auto Who = deubicho::EventTable[V.Event].voice;
+        Say(7, V.EventLine, Who == deubicho::EVoice::Dom ? Red : Who == deubicho::EVoice::Whisper ? Mint : Speaker);
     }
-    if (V.GuardAct == uint8(EFiscalAct::Tidy) && V.Alert) Text(TEXT("ele parou para arrumar a prateleira"), W / 2, H * .25f, Mint, 22, true);
-    static const TCHAR* Moods[] = {TEXT(""), TEXT("ele ouviu alguma coisa"), TEXT("CORRE!"), TEXT("ele está te procurando")};
-    const bool bFree = V.Crew.IsValidIndex(PC->GetSlot()) && !Fallen(V.Crew[PC->GetSlot()].Status) && V.Crew[PC->GetSlot()].Status != int32(ECrewStatus::Captured);
-    if (bFree && V.Alert > 0 && V.Alert < 4) { // nothing to run from inside a cage; said once, then gone: the rest is his footsteps
-        const float Age = PC->Stage->AlertAge, Show = FMath::Clamp((V.Alert == 2 ? 1.6f : 3.f) - Age, 0.f, .5f) * 2;
-        if (Show > 0) Text(Moods[V.Alert], W / 2, H * .11f, FLinearColor(Red.R, Red.G, Red.B, Show), V.Alert == 2 ? 58 + int32(26 * FMath::Exp(-Age * 9)) : 24, true);
+    if (PC->Stage->LostAge < 5 && V.Crew.IsValidIndex(PC->Stage->Lost) && PC->Stage->Lost != PC->GetSlot()) Say(4, FString::Printf(TEXT("Cliente %s: retirada na Sala do Fiscal. Traga documento."), *Named(V.Crew[PC->Stage->Lost].Hero)), Speaker);
+    if (PC->Stage->AdAge < 6) {
+        if (PC->Stage->Ad) Say(1, UTF8_TO_TCHAR(PC->Stage->Ad->text), Speaker);
+        else if (PC->Stage->Radio) Say(2, FString(TEXT("Dom Guaxin: ")) + UTF8_TO_TCHAR(PC->Stage->Radio->text), Red);
     }
-    if ((V.ButcherAct == uint8(EButcherAct::Listen) || V.ButcherAct == uint8(EButcherAct::Go)) && PC->GetPawn() && FVector::Dist2D(AMartStage::World(V.ButcherAt.X, V.ButcherAt.Y), PC->GetPawn()->GetActorLocation()) < 1300)
-        Text(TEXT("o assobio parou."), W / 2, H * .3f, White, 30, true);
-    static const TCHAR* Names[] = {TEXT("inteiro"), TEXT("ferido"), TEXT("caído"), TEXT("sangrando"), TEXT("carregado"), TEXT("preso"), TEXT("levantando"), TEXT("morto"), TEXT("tonto"), TEXT("fugiu")};
-    const float Row = 44 * K, Top = H - 60 * K - Row * V.Crew.Num();
-    for (int32 i = 0; i < V.Crew.Num(); ++i) {
-        const auto& M = V.Crew[i];
-        const bool bMine = i == PC->GetSlot();
-        const FLinearColor Tint = M.Status == 0 ? Mint : M.Status == 1 || M.Status == 8 ? Gold : Red;
-        Card(34 * K, Top + Row * i, 330 * K, 38 * K, Tint);
-        FString Line = FString::Printf(TEXT("%s   %s"), bMine ? TEXT("VOCÊ") : *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[M.Hero % 4]])), Names[FMath::Clamp(M.Status, 0, 9)]);
-        if (M.SecondsLeft > 0) Line += FString::Printf(TEXT("  %.0f s"), M.SecondsLeft);
-        Text(Line, 54 * K, Top + Row * i + 5 * K, White, 17, false);
-        if (bMine) DrawRect(M.bWinded ? Red : White, 34 * K, Top + Row * i + 38 * K, 3.3f * K * M.Stamina, 4 * K);
-        if (M.Warmth < 99) DrawRect(FLinearColor(.25f, .7f, 1, .9f), 34 * K, Top + Row * i, 3.3f * K * M.Warmth, 3 * K);
-    }
-    // What the others say floats over their heads, or at the edge of the screen when they are behind you.
-    float Under = 0;
-    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) {
-        if (It->Kind < 0 || Now > It->WordsEnd || !PC->GetPawn() || FVector::Dist(It->GetActorLocation(), PC->GetPawn()->GetActorLocation()) > 2600) continue;
-        const FVector P = Project(It->GetActorLocation() + FVector(0, 0, 85));
-        const float X = P.Z > 0 ? FMath::Clamp(float(P.X), W * .26f, W * .74f) : W / 2, Y = (P.Z > 0 ? FMath::Clamp(float(P.Y), H * .3f, H * .56f) : H * .56f) + Under;
-        Under += 58 * K; // two at once never overlap
-        Text(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + It->Kind % 6]), X, Y - 25 * K, Gold, 14, true);
-        Text(It->Words, X, Y, White, 21, true, true);
-    }
-    if (Now < PC->Stage->GhostEnd) { // same name, same place on screen. Only the words are a little off
+    const bool bFree = !Fallen(Me.Status) && Me.Status != int32(ECrewStatus::Captured);
+    if (bFree && V.Alert == 2 && PC->Stage->AlertAge < 1.1f) Text(TEXT("CORRE!"), W / 2, H * .13f, FLinearColor(Red.R, Red.G, Red.B, FMath::Clamp((1.1f - PC->Stage->AlertAge) * 3, 0.f, 1.f)), 40 + int32(22 * FMath::Exp(-PC->Stage->AlertAge * 9)), true); // the rest is his footsteps
+    if ((V.ButcherAct == uint8(EButcherAct::Listen) || V.ButcherAct == uint8(EButcherAct::Go)) && PC->GetPawn() && FVector::Dist2D(AMartStage::World(V.ButcherAt.X, V.ButcherAt.Y), PC->GetPawn()->GetActorLocation()) < 1300) Say(6, TEXT("O assobio parou."), White);
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It)
+        if (It->Kind >= 0 && Now < It->WordsEnd && PC->GetPawn() && FVector::Dist(It->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < 1600)
+            Say(3, FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + It->Kind % 6])) + TEXT(": ") + It->Words, Tone(It->Kind % 6));
+    if (Now < PC->Stage->MurmurEnd) Say(4, PC->Stage->Murmur, FLinearColor(1, .95f, .85f, FMath::Clamp(float(PC->Stage->MurmurEnd - Now), 0.f, 1.f)));
+    if (Now < PC->Stage->GhostEnd) { // same name, same colour, same place. Only the words are a little off
         static const TCHAR* Lure[] = {TEXT("Aqui. Vem cá."), TEXT("Achei comida! Vem sozinho."), TEXT("Me ajuda. Me ajuda. Me ajuda."), TEXT("Cadê você? Eu tô te vendo."), TEXT("Pode sair. Ele já foi."), TEXT("Tá quentinho aqui dentro.")};
-        const FVector P = Project(PC->Stage->GhostAt + FVector(0, 0, 85));
-        const float X = P.Z > 0 ? FMath::Clamp(float(P.X), W * .26f, W * .74f) : W / 2, Y = (P.Z > 0 ? FMath::Clamp(float(P.Y), H * .3f, H * .56f) : H * .56f) + Under;
-        Text(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + PC->Stage->GhostWho]), X, Y - 25 * K, Gold, 14, true);
-        Text(Lure[PC->Stage->GhostLine], X + (Now > PC->Stage->GhostEnd - .4f ? FMath::FRandRange(-9.f, 9.f) * K : 0.f), Y, White, 21, true, true);
+        Say(4, FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + PC->Stage->GhostWho])) + TEXT(": ") + Lure[PC->Stage->GhostLine], Tone(PC->Stage->GhostWho));
     }
     if (Now - PC->OrderAt < 2) {
         static const TCHAR* Told[] = {TEXT("Façam como acharem melhor."), TEXT("Comigo!"), TEXT("Esperem aqui."), TEXT("Todo mundo se esconde!"), TEXT("Procurem comida."), TEXT("Ajudem quem caiu!"), TEXT("Pra doca, agora!")};
-        Text(Told[FMath::Clamp(PC->LastOrder, 0, 6)], W / 2, H * .68f, Mint, 26, true);
+        Say(8, FString(TEXT("Você: ")) + Told[FMath::Clamp(PC->LastOrder, 0, 6)], Mint);
     }
-    if (V.Crew.ContainsByPredicate([](const FMartMemberView& M) { return M.Bot >= 0; }) && (Now < 40 || PC->IsInputKeyDown(EKeys::Tab)))
-        Text(TEXT("EQUIPE   1 comigo    2 esperem    3 escondam    4 comida    5 ajudem    6 doca    0 livres"), W / 2, H - 110 * K, Gold, 15, true, true);
-    if (Me.Tosses > 0) Text(FString::Printf(TEXT("%d x arremesso"), Me.Tosses), W - 220 * K, H - 74 * K, White, 18, false);
+    if (Rank && !bTab) Text(Heard, W / 2, H * .885f, HeardIn, 18, true, true);
+    if (bCaged && Me.Picking > 0) { DrawRect(FLinearColor(0, 0, 0, .6f), W / 2 - 120 * K, H * .845f, 240 * K, 6 * K); DrawRect(Gold, W / 2 - 120 * K, H * .845f, 240 * K * Me.Picking, 6 * K); }
     FString Hint;
     if (Fallen(Me.Status)) Hint = Me.bKit ? TEXT("X   usar o kit") : TEXT("H   gritar por ajuda");
     else if (bDragged) Hint = TEXT("");
@@ -1796,12 +2129,16 @@ void AMartHUD::DrawHUD() {
         DrawRect(Gold, W / 2 - 220 * K, H * .79f, 440 * K * FMath::Clamp(V.Wriggle, 0.f, 1.f), 18 * K);
     }
     if (V.PromoMark == PC->GetSlot() && !Fallen(Me.Status)) Hint = TEXT("E   provar a amostra.   sorria.");
-    if (const auto* Dark = PC->GetPawn<AMartRaccoon>(); Hint.IsEmpty() && bFree && !V.bPowered && Dark && !Dark->bLamp && Dark->FirstPerson()) Hint = TEXT("F   acender a lanterna");
-    if (!Hint.IsEmpty()) { DrawRect(Ink, W / 2 - 250 * K, H * .76f, 500 * K, 52 * K); Text(Hint, W / 2, H * .76f + 7 * K, Mint, 24, true); }
-    if (PC->GetPawn<AMartRaccoon>() && PC->GetPawn<AMartRaccoon>()->Voice > 150) Text(TEXT("ele pode te ouvir"), W - 220 * K, H - 112 * K, Red, 17, false);
-    if (Now < 22 || PC->IsInputKeyDown(EKeys::Tab)) {
-        Text(TEXT("WASD andar    Shift correr    C agachar    Espaço pular    E usar    F lanterna    Botão direito fecha o facho    Clique arremessar    Q largar a comida"), W / 2, H - 78 * K, White, 17, true, true);
-        Text(TEXT("V primeira/terceira pessoa    [ ] sensibilidade    - = campo de visão    M câmera calma    N microfone    Tab mostra isto de novo"), W / 2, H - 46 * K, FLinearColor(1, 1, 1, .6f), 14, true, true);
+    if (const auto* Dark = PC->GetPawn<AMartRaccoon>(); Hint.IsEmpty() && bFree && !V.bPowered && Dark && !Dark->bLamp && Dark->FirstPerson()) Hint = TEXT("F   lanterna");
+    if (Hint.IsEmpty() && PC->Stage->ShiftAge > 5 && PC->Stage->ShiftAge < 14) Hint = TEXT("TAB   ver tudo");
+    if (Hint != Hinted) { Hinted = Hint; HintAt = Now; }
+    // A key and a word, under the eyes. It fades once read: in the cage it would be there all night.
+    if (const float Show = FMath::Clamp(6 - float(Now - HintAt), .28f, 1.f); !Hint.IsEmpty() && !bTab) Text(Hint, W / 2, H * .8f, FLinearColor(Mint.R, Mint.G, Mint.B, Show), 17, true);
+    if (PC->GetPawn<AMartRaccoon>() && PC->GetPawn<AMartRaccoon>()->Voice > 150 && FMath::Frac(Now * 2) < .6f) DrawRect(Red, FMath::Min(FX, W * .6f), H - 34 * K, 9 * K, 9 * K); // recording: he can hear you
+    if (bTab) {
+        if (V.Crew.ContainsByPredicate([](const FMartMemberView& M) { return M.Bot >= 0; })) Text(TEXT("1 comigo    2 esperem    3 escondam    4 comida    5 ajudem    6 doca    0 livres"), W * .6f, H * .82f, Gold, 14, true, true);
+        Text(TEXT("WASD andar    Shift correr    C agachar    Espaço pular    E usar    F lanterna    Botão direito fecha o facho"), W * .6f, H * .86f, White, 14, true, true);
+        Text(TEXT("Clique arremessar    Q largar a comida    V câmera    [ ] mouse    - = visão    M câmera calma    N microfone"), W * .6f, H * .895f, FLinearColor(1, 1, 1, .6f), 13, true, true);
     }
 }
 

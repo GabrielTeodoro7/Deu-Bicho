@@ -39,11 +39,11 @@ int main() {
   auto won=g; won.Round.Result=EHeistResult::Won; won.Outcome=EEscape::Perfect; won.Round.LootTarget=0;
   for (auto& c:won.Crew) c.state=S::Extracted;
   assert(d.Earned(won,27)&NoNoise); assert(!(d.Earned(won,27)&PerfectPlan)); assert(!(d.Earned(won,27)&Overtime)); assert(d.Earned(won,29.5)&Overtime);
-  assert(FDisaster{}.Earned(won,27)&PerfectPlan); assert(FDisaster{}.Earned(won,27)&Family);
-  auto left=won; left.Crew[1].state=S::Captured; assert(d.Earned(left,27)&FalseFriend); assert(!(d.Earned(left,27)&(Family|LastRaccoon)));
+  assert(FDisaster{}.Earned(won,27)&PerfectPlan); assert(FDisaster{}.Earned(won,27)&FamilyFirst);
+  auto left=won; left.Crew[1].state=S::Captured; assert(d.Earned(left,27)&FalseFriend); assert(!(d.Earned(left,27)&(FamilyFirst|LastRaccoon)));
   left.Crew[2].state=left.Crew[3].state=S::Dead; assert(d.Earned(left,27)&LastRaccoon);
   auto lost=g; lost.Round.LootTarget=12; lost.Round.Result=EHeistResult::Lost; lost.Outcome=EEscape::Defeat;
-  const auto f=d.Earned(lost,27); assert((f&RealBug) && (f&DomSad) && !(f&(FalseFriend|JustBread|LastRaccoon|PerfectPlan|Family|Overtime|FlyingCart)));
+  const auto f=d.Earned(lost,27); assert((f&RealBug) && (f&DomSad) && !(f&(FalseFriend|JustBread|LastRaccoon|PerfectPlan|FamilyFirst|Overtime|FlyingCart)));
   d.cart=true; assert(d.Earned(lost,27)&FlyingCart);
   for (int i=1;i<9;++i) { const char* p=std::strchr(TitleText[i].line,'%'); assert(p && p[1]=='d' && !std::strchr(p+1,'%')); } // the engine prints exactly one number
   std::puts("disaster ok");

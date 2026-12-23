@@ -100,6 +100,7 @@ struct Director {
     kept=event==EEvent::Stranger;
     Leave();
   }
+  void Force(EEvent e) { event=e; Set(EPhase::Omen,T0(4)); } // testing
   void Tick(const Pulse& p) {
     ++clock;
     struck=false;

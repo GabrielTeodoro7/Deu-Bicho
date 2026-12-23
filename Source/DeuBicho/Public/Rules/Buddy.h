@@ -67,6 +67,7 @@ public:
       planned=cell;
     }
     Act(m,floor,out);
+    if (lure>=0 && out.command<0 && now>=commandAt) { out.command=int(Cmd::Throw); out.target=lure; commandAt=now+100; lure=-1; }
     out.lamp=!(Aware(fiscal,200) && Walker::Gap(here,fiscal.at)<1300) && !m.Hidden(self);
     out.say=say;
     say=EBuddySay::None;
@@ -98,7 +99,7 @@ private:
   EBuddyTask task=EBuddyTask::Follow;
   EBuddySay say=EBuddySay::None;
   unsigned rng=1;
-  int now=0,obeyAt=0,plan=0,planned=-1,cell=0,goal=-1,post=-1,patient=-1;
+  int now=0,obeyAt=0,plan=0,planned=-1,cell=0,goal=-1,post=-1,patient=-1,lure=-1;
   int commandAt=0,pause=0,quiet=0,hush[int(EBuddySay::Count)]={};
   int still=0,fails=0,tries=0,calmAt=0;
   int stoodAt=0;
@@ -279,6 +280,11 @@ private:
     const auto& g=m.State();
     const bool lit=g.Power.powered(C::Lights);
     patient=Patient(g);
+    const int locked=Locked(g);
+    lure=locked>=0 && patient<0 && Aware(fiscal,60) && !fiscal.angry && m.Tosses(self)>0 && Dock::Manhattan(fiscal.cell,locked)<=4 ? Decoy(floor,locked) : -1;
+    // The cage does not kill. What he has on his back gets home first, unless the way there is the long one.
+    if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && g.Bags[self].Carried>0 && Reach(HappyMart::Exit) &&
+        (patient<0 || way.Distance[HappyMart::Exit]<=way.Distance[locked]+4)) { patient=-1; Set(EBuddyTask::Deliver,HappyMart::Exit); return; }
     if (patient>=0) { Set(EBuddyTask::Rescue,g.Crew[patient].cell); Say(EBuddySay::Helping); return; }
     const bool orphan=g.Valid(leader) && !Led(g); // locked up or gone: they manage on their own
     if (orphan && Raise(g,lit)) return;
@@ -337,7 +343,7 @@ private:
       if (t.helper>=0 && t.helper!=self) continue;
       const bool caged=t.state==S::Captured;
       // He is in there or right outside: come back later. The cage does not kill, he does.
-      if (caged && Aware(fiscal,200) && Dock::Manhattan(fiscal.cell,t.cell)<=4) continue;
+      if (caged && Aware(fiscal,80) && Dock::Manhattan(fiscal.cell,t.cell)<=4) continue;
       // One goes, the rest carry on. Even for the player: he is safe behind bars.
       if (caged && order!=EBuddyOrder::Help && t.helper!=self && !First(g,t.cell)) continue;
       if (i==leader) return i;
@@ -349,6 +355,13 @@ private:
       if (nearer && t.expiry>20 && t.helper!=self && order!=EBuddyOrder::Help) continue;
       if (best<0 || way.Distance[t.cell]<way.Distance[g.Crew[best].cell]) best=i;
     }
+    return best;
+  }
+  int Locked(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Caged(i)) return g.Crew[i].cell; return -1; }
+  // Something to throw at, away from the room and from here: he goes to look, the way is clear.
+  int Decoy(const Dock::FFloor& floor,int room) const {
+    int best=-1,top=5;
+    for (int c=0;c<Dock::Count;++c) if (floor.Open(c) && Dock::Manhattan(cell,c)==4 && floor.Clear(cell,c) && Dock::Manhattan(c,room)>top) { top=Dock::Manhattan(c,room); best=c; }
     return best;
   }
   bool First(const FHeistSession& g,int c) const {

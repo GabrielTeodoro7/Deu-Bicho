@@ -67,7 +67,8 @@ public:
     virtual void MoveBlockedBy(const FHitResult& Impact) override;
 
     bool IsRunning() const;
-    float Pace() const; // cm/s the rules allow right now
+    float Pace() const;
+    float OwnPace() const; // before the night has its say
     void Throw();
     void Drive(const FVector& Stick, bool bRun, bool bCrouch, float FovBase, bool bCalm, float Fear);
     UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 floor, 1 throw, 2 shelf
@@ -108,7 +109,7 @@ public:
 private:
     bool bEyes = true, bPulled = false, bWalk = false;
     FVector Toward = FVector::ZeroVector;
-    float EyeBlend = 1, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
+    float Iris = 1, EyeBlend = 1, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
     FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector, Foot = FVector::ZeroVector, FootSpeed = FVector::ZeroVector; // the two ends of a body on a chain
     FRotator Aim = FRotator::ZeroRotator;
     FQuat Sway = FQuat::Identity;
@@ -125,6 +126,7 @@ private:
 public:
     static constexpr float Leash = 112; // of chain between his fist and the ankle
     FVector Shackled() const { return Foot; }
+    void Startle(float Shock); // each of the four jumps in his own way
 private:
     void Pull(float Dt);
     void Shine(float Dt);
