@@ -40,22 +40,24 @@ def marcas(x, f0, passo=441):                            # um ponto por ciclo, p
         if k >= len(x): break
         o.append((k, T, f[k] > 0)); i = k+T
     return o
-def psola(x, tom, garganta, grunhido, f0):
-    ms = marcas(x, f0); pos = np.array([m[0] for m in ms]); y = np.zeros(len(x)+SR); g = np.pad(filtro(x, None, 16500/garganta), SR//10); em = float(pos[0]); k = 0
-    while em < len(x):
+def psola(x, tom, garganta, grunhido, f0, melodia=1., pressa=1.):   # melodia > 1 exagera a entonacao da pessoa; pressa > 1 fala mais rapido
+    ms = marcas(x, f0); pos = np.array([m[0] for m in ms])/pressa; meio = np.median(f0[f0 > 0]) if (f0 > 0).any() else 150.; fim = int(len(x)/pressa); y = np.zeros(fim+SR); g = np.pad(filtro(x, None, 16500/garganta), SR//10); em = float(pos[0]); k = 0
+    while em < fim:
         j = np.searchsorted(pos, em); j = j-1 if j == len(pos) or j and em-pos[j-1] < pos[j]-em else j; c, T, voz = ms[j]; h = int(T/garganta); u = np.arange(-h, h+1); i = c+SR//10+u*garganta          # o ciclo encolhe: a garganta tambem
         q = np.interp(i, np.arange(len(g)), g)*(.5+.5*np.cos(np.pi*u/(h+1))); a = 1-grunhido*(k % 2)-.5*grunhido*(k % 3 == 0) if voz else 1.                                                             # ciclos alternados mais fracos = f0/2 e f0/3: rosnado preso a voz
-        d = int(em)+u; ok = d >= 0; y[d[ok]] += q[ok]*a; em += T/tom*(1+(.006*S.r.normal() if voz else .25*S.r.uniform(-1, 1))) if voz else T/garganta*(1+.25*S.r.uniform(-1, 1)); k += 1
-    y = y[:len(x)]; return y*np.minimum(rms(x, 25)/(rms(y, 25)+1e-6), 8)
+        d = int(em)+u; ok = d >= 0; y[d[ok]] += q[ok]*a; em += T/(tom*np.clip(SR/T/meio, .5, 2)**(melodia-1))*(1+(.006*S.r.normal() if voz else .25*S.r.uniform(-1, 1))) if voz else T/garganta*(1+.25*S.r.uniform(-1, 1)); k += 1
+    y = y[:fim]; e = np.interp(np.arange(fim)*pressa, np.arange(len(x)), rms(x, 25)); return y*np.minimum(e/(rms(y, 25)+1e-6), 8)
 def frases(x):                                           # trechos de fala separados por 0,28 s de silencio
     e = rms(x, 30); k = np.flatnonzero(e > .07*np.quantile(e, .98)); c = np.flatnonzero(np.diff(k) > .28*SR); return list(zip(k[np.r_[0, c+1]], k[np.r_[c, len(k)-1]]))
-def guaxinim(x, quem, efeitos=True):
-    g = GENTE[quem]; S.r = np.random.default_rng(zlib.crc32(quem.encode())); x = filtro(x, 70, None); f0 = altura(x); y = psola(x, g['tom'], g['garganta'], g['grunhido'] if efeitos else 0., f0)
+def acorda(x):                                           # microfone abafado: iguala o volume das frases e devolve o brilho que faltou, fabricado do proprio medio
+    e = rms(x, 400); x = x*np.clip(.12/(e+.004), 0, 9); m = filtro(x, 1400, 4200); b = filtro(np.tanh(m/(rms(m, 30)+1e-4)*1.6)*rms(m, 30), 3800, 12000); y = filtro(x, 90, None)+.9*filtro(x, 1800, 6000)+1.1*b; return y/np.abs(y).max()
+def guaxinim(x, quem, efeitos=True, **troca):
+    g = {**GENTE[quem], **troca}; S.r = np.random.default_rng(zlib.crc32(quem.encode())); x = filtro(x, 70, None); f0 = altura(x); y = psola(x, g['tom'], g['garganta'], g['grunhido'] if efeitos else 0., f0, g.get('melodia', 1.) if efeitos else 1., g.get('pressa', 1.) if efeitos else 1.)
     if not efeitos: return y
     n = len(y); y *= 1-.10*(.5+.5*np.sin(pi2*np.cumsum(g['p']['trino']*(1+.15*lento(n, 6)))/SR)); e = rms(y, 20); y += g['ar']*2.2*filtro(S.r.normal(size=n), 1800, 9000)*e                                     # tremor de bicho e ar, os dois discretos
     e = rms(y, 40); ref = np.quantile(e, .9); y *= np.clip((e/ref+1e-9)**-.35, .5, 1.9)*np.clip(e/ref/.03, 0, 1); y = np.r_[y, np.zeros(int(.5*SR))]; fs = frases(x); alvo = np.sqrt((y[:n][e > .3*ref]**2).mean())       # compressao 1,5:1 e porta para o chiado do quarto
-    for k, (a, b) in enumerate(fs):
-        v = f0[max(0, b//441-60):b//441+1]; v = v[v > 0]; base = np.median(v)*g['tom']*1.35 if len(v) else g['p']['f0']; t = M.bicho({**g['p'], 'f0': base}, g['rabo']); prox = fs[k+1][0] if k+1 < len(fs) else len(y); t = t[:max(0, prox-b)]          # nunca por cima da palavra seguinte
+    for k, (a, b) in enumerate(fs if g['rabo'] else []):   # rabo '' = so a fala; chilreio em toda frase cansa
+        q = int(b*g.get('pressa', 1.))//441; v = f0[max(0, q-60):q+1]; v = v[v > 0]; base = np.median(v)*g['tom']*1.35 if len(v) else g['p']['f0']; t = M.bicho({**g['p'], 'f0': base}, g['rabo']); prox = fs[k+1][0] if k+1 < len(fs) else len(y); t = t[:max(0, prox-b)]          # nunca por cima da palavra seguinte
         if len(t) > SR*.12: t = t*np.clip((len(t)-np.arange(len(t)))/(.03*SR), 0, 1); poe(y, b/SR, t, .55*alvo/np.sqrt((t*t).mean()))
     y = np.tanh(y/np.abs(y).max()*1.3); return y/np.abs(y).max()*.82
 def grava(caminho, x):
