@@ -16,6 +16,8 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/Engine.h"
@@ -42,6 +44,7 @@
 #include "VoiceModule.h"
 #include "Interfaces/VoiceCapture.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/SWindow.h"
 #include "TimerManager.h"
 
 using FMart = deubicho::HappyMart;
@@ -206,6 +209,7 @@ void AMartStage::BeginPlay() {
         const bool bSide = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(L.yaw))) < .5f;
         Wall(P + FVector(0, 0, 97), bSide ? FVector(27, 35, 97) : FVector(35, 27, 97), NAME_None, false);
     }
+    HangCurtain();
     Guard = Monster(Fiscal, 1.45f); // almost three metres: the crew reaches his knees
     Blind = Monster(Butcher, 1.25f);
     if (Promoter) Lady = Monster(Promoter, 1.05f);
@@ -287,7 +291,7 @@ void AMartStage::Tick(float Dt) {
     Economise(Dt);
     const auto* State = GetWorld()->GetGameState<AHappyMartState>();
     if (!State || State->View.Crew.IsEmpty()) { Haunt(); return; }
-    if (Aged != State->View.Night) Age(State->View.Night);
+    if (Aged != State->View.Night) { Age(State->View.Night); Etch(State->View.Scars); }
     Hurt = FMath::Max(0.f, Hurt - Dt * .9f);
     Mix(*State, Dt);
     ShowGuard(*State, Dt);
@@ -295,6 +299,7 @@ void AMartStage::Tick(float Dt) {
     ShowDoll(*State, Dt);
     ShowLady(*State, Dt);
     ShowHang(*State, Dt);
+    ShowCurtain(Dt);
     ShowItems(*State, Dt);
     ShowLockers(*State, Dt);
     // The cameras follow whoever moves in front of them, until the tape is copied or the power goes.
@@ -466,6 +471,64 @@ void AMartStage::ShowLady(const AHappyMartState& State, float Dt) {
     } else A->Loop(Clip(Act == EPromoterAct::Offer ? TEXT("P_Oferecer") : Act == EPromoterAct::Sated ? TEXT("P_Sorrir") : TEXT("P_Parada")), 1, .3f);
 }
 
+// Plastic strips wherever the cold room meets the store. The rules say nobody sees through them.
+void AMartStage::HangCurtain() {
+    if (!Slat || !Plastic) return;
+    Curtain = NewObject<UInstancedStaticMeshComponent>(this);
+    Curtain->SetStaticMesh(Slat);
+    Curtain->SetMaterial(0, Plastic);
+    Curtain->SetMobility(EComponentMobility::Movable);
+    Curtain->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Curtain->SetupAttachment(RootComponent);
+    Curtain->RegisterComponent();
+    const Dock::FFloor Floor;
+    for (int32 c = 0; c < Dock::Count; ++c) for (int32 d = 0; d < 4; ++d) {
+        const int32 n = Dock::Neighbor(c, d);
+        if (n < 0 || !Floor.Open(c) || !Floor.Open(n) || !deubicho::Frost::Cold(c) || deubicho::Frost::Cold(n)) continue;
+        const FVector Out(Dock::DX[d], Dock::DY[d], 0), Along(-Out.Y, Out.X, 0);
+        auto* Pane = Wall(At(c) + Out * 100 + FVector(0, 0, 135), Out.GetAbs() * 1 + Along.GetAbs() * 100 + FVector(0, 0, 135)); // keeps a camera that follows from behind on this side of the plastic
+        Pane->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Pane->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+        for (int32 i = 0; i < 8; ++i) {
+            Slats.Add({At(c) + Out * (100 + (i % 2 ? 1.5f : -1.5f)) + Along * (i * 25 - 87.5f) + FVector(0, 0, 256), float(Out.Rotation().Yaw)});
+            Curtain->AddInstance(FTransform::Identity);
+        }
+    }
+    ShowCurtain(-1);
+}
+// Each strip swings from the top, pushed away by whoever walks through. A negative Dt just hangs them.
+void AMartStage::ShowCurtain(float Dt) {
+    if (!Curtain) return;
+    TArray<TPair<FVector, float>, TInlineAllocator<8>> Bodies; // where, how wide
+    if (Dt > 0) {
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (!It->IsHidden()) Bodies.Emplace(It->GetActorLocation(), 30.f);
+        for (const USkeletalMeshComponent* M : {Guard.Get(), Blind.Get(), Doll.Get(), Lady.Get()}) if (M && M->IsVisible()) Bodies.Emplace(M->GetComponentLocation(), 46.f);
+    }
+    bool bMoved = false;
+    const float Lapse = FMath::Clamp(Dt, 0.f, .033f);
+    for (int32 i = 0; i < Slats.Num(); ++i) {
+        auto& L = Slats[i];
+        const FVector Out = FRotator(0, L.Yaw, 0).Vector();
+        float Push = 0;
+        for (const auto& B : Bodies) {
+            const FVector To = B.Key - L.Top;
+            const float Through = float(To | Out), Side = FMath::Abs(float(To.X * Out.Y - To.Y * Out.X));
+            if (Side > B.Value || FMath::Abs(Through) > B.Value) continue;
+            const float Way = FMath::Abs(L.Bend) > 2 ? FMath::Sign(L.Bend) : Through < 0 ? 1.f : -1.f; // it stays on the side it was pushed to until he is past
+            Push = Way * FMath::Min(55.f, (Way * Through + B.Value) * .8f);
+        }
+        if (!Push && Dt >= 0 && FMath::Abs(L.Bend) < .05f && FMath::Abs(L.Speed) < .5f) continue;
+        const float Was = L.Bend;
+        L.Speed += ((Push - L.Bend) * (Push ? 160 : 34) - L.Speed * (Push ? 16 : 2.6f)) * Lapse;
+        L.Bend = FMath::Clamp(L.Bend + L.Speed * Lapse, -70.f, 70.f);
+        if (Push && FMath::Abs(Was) < 6 && FMath::Abs(L.Bend) >= 6 && GetWorld()->GetTimeSeconds() > Flapped) { Flapped = GetWorld()->GetTimeSeconds() + .5; Hear(TEXT("Plastico"), 3, L.Top - FVector(0, 0, 120), .55f, FMath::FRandRange(.9f, 1.1f)); }
+        const FRotator R(L.Bend, L.Yaw, 0);
+        Curtain->UpdateInstanceTransform(i, FTransform(R, L.Top - R.RotateVector(FVector(0, 0, 125)), FVector(.006, .29, 2.5)), true, false, true);
+        bMoved = true;
+    }
+    if (bMoved) Curtain->MarkRenderStateDirty();
+}
+
 // He holds the ceiling. The mesh is built around that plane, 3.36 m over its origin.
 void AMartStage::ShowHang(const AHappyMartState& State, float Dt) {
     const auto& V = State.View;
@@ -579,6 +642,36 @@ void AMartStage::Age(int32 Night) {
         Mains.RemoveAt(i);
     }
     for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It) It->GetComponent()->SetFogDensity(.03f + .005f * FMath::Min(Night - 1, 12));
+}
+
+// What happened on earlier nights is still on the floor, and he wrote down when.
+void AMartStage::Etch(const TArray<int32>& Scars) {
+    const auto All = UMartSave::Recall(Scars).scars;
+    for (const auto& M : All) {
+        const auto Kind = deubicho::EScar(M.kind);
+        if (Kind == deubicho::EScar::Cart) continue;
+        const FVector P = World(M.x, M.y);
+        const float Turn = float(GetTypeHash(FIntPoint(M.x, M.y)) % 360);
+        if (Kind == deubicho::EScar::Blood || Kind == deubicho::EScar::Fell) if (Stain) {
+            auto* C = Prop(Stain);
+            C->SetWorldLocationAndRotation(P + FVector(0, 0, .4f), FRotator(0, Turn, 0));
+            C->SetWorldScale3D(FVector(Kind == deubicho::EScar::Fell ? 1.2f : .6f));
+        }
+        if (Kind == deubicho::EScar::Blood) continue;
+        if (Kind == deubicho::EScar::Fell && Sign) Prop(Sign)->SetWorldLocationAndRotation(P + FRotator(0, Turn, 0).Vector() * 62, FRotator(0, Turn, 0));
+        const auto Taken = [&](const deubicho::Scar& O) { return O.kind == int(deubicho::EScar::Taken) && FVector::Dist2D(P, World(O.x, O.y)) < 160; };
+        if (Kind == deubicho::EScar::Fell && std::any_of(All.begin(), All.end(), Taken)) continue; // the later line says it all
+        const FString Who = M.who < 6 ? FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Tonhao + M.who])).ToUpper() : FString::Printf(TEXT("G%d"), M.who - 9);
+        auto* T = NewObject<UTextRenderComponent>(this);
+        T->SetupAttachment(RootComponent);
+        T->RegisterComponent();
+        T->SetWorldLocationAndRotation(P + FVector(0, 0, 2.6f), FRotator(90, M.y > 1000 ? -90 : 90, 0)); // flat on the floor, read from the middle of the store
+        T->SetHorizontalAlignment(EHTA_Center);
+        T->SetVerticalAlignment(EVRTA_TextCenter);
+        T->SetWorldSize(17);
+        T->SetTextRenderColor(FColor(225, 205, 170));
+        T->SetText(FText::FromString((Kind == deubicho::EScar::Fell ? Who + TEXT(" CAIU AQUI") : Kind == deubicho::EScar::Taken ? TEXT("LEVEI ") + Who + TEXT(" DAQUI") : FString(TEXT("EU SEI DAQUI"))) + FString::Printf(TEXT("\nnoite %d"), M.night)));
+    }
 }
 
 void AMartStage::Omen(uint8 What, const FVector& Where, uint8 Who) {
@@ -872,6 +965,7 @@ void AMartController::Noite(int32 Night) {
 #if !UE_BUILD_SHIPPING
     if (!HasAuthority()) return;
     auto* Save = NewObject<UMartSave>(this);
+    if (Night > 1) Save->Scars = UMartSave::Load(this)->Scars;
     Save->Book = UMartSave::Close(UMartSave::Skip(Night));
     Save->Story = Night > 3 ? 2 : 1;
     Save->Keep();
@@ -895,7 +989,8 @@ void AMartController::Filmar() {
 void AMartController::Film() {
 #if !UE_BUILD_SHIPPING
     const double Now = FPlatformTime::Seconds();
-    if (Now < FilmAt || FScreenshotRequest::IsScreenshotRequested()) return;
+    const auto Window = GEngine && GEngine->GameViewport ? GEngine->GameViewport->GetWindow() : nullptr;
+    if (Now < FilmAt || FScreenshotRequest::IsScreenshotRequested() || (Window && Window->IsWindowMinimized())) return; // nothing to copy from a minimised window: the engine asserts
     FilmAt = FMath::Max(FilmAt + 1. / 15, Now - .2);
     if (!UGameViewportClient::OnScreenshotCaptured().IsBoundToObject(this)) UGameViewportClient::OnScreenshotCaptured().AddUObject(this, &AMartController::Keep);
     FScreenshotRequest::RequestScreenshot(false);
@@ -1016,6 +1111,7 @@ void AMartController::Table(const FMartView& V) {
         bLeave = true;
     } else if (C.Ending() != deubicho::EEnding::None) {
         Save->Book = UMartSave::Close(deubicho::Campaign{});
+        Save->Scars.Empty();
         Save->Story = 0;
         Save->Keep();
         Show(uint8(2 + int32(C.Ending())));
@@ -1287,6 +1383,13 @@ void AMartHUD::DrawHUD() {
         const FLinearColor C(.32f, 0, 0, Dread * 2 * (1 - i / 7.f));
         DrawRect(C, 0, O, W, B); DrawRect(C, 0, H - O - B, W, B); DrawRect(C, O, 0, B, H); DrawRect(C, W - O - B, 0, B, H);
     }
+    if (Me.Warmth < 99) for (int32 i = 0; i < 6; ++i) { // ice creeps in from the corners of the eye
+        const float B = H * .022f, O = i * B;
+        const FLinearColor C(.5f, .78f, 1, (1 - Me.Warmth / 100) * .34f * (1 - i / 6.f));
+        DrawRect(C, 0, O, W, B); DrawRect(C, 0, H - O - B, W, B); DrawRect(C, O, 0, B, H); DrawRect(C, W - O - B, 0, B, H);
+    }
+    if (deubicho::Frost::Cold(Me.Cell) && Me.Warmth > 84) Text(TEXT("Aqui ele não te enxerga. Mas o frio morde."), W / 2, H * .3f, FLinearColor(.6f, .85f, 1, 1), 22, true);
+    else if (Me.Warmth < deubicho::Frost::Shiver) Text(TEXT("seus dentes estão batendo. encoste em alguém."), W / 2, H * .3f, FLinearColor(.6f, .85f, 1, 1), 22, true);
     const auto Pointer = [&](int32 Cell, const TCHAR* Name) {
         const FVector To = AMartStage::At(Cell) + FVector(0, 0, 190), P = Project(To);
         const float Metres = FVector::Dist2D(PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : To, To) / 100;
@@ -1352,6 +1455,7 @@ void AMartHUD::DrawHUD() {
         if (M.SecondsLeft > 0) Line += FString::Printf(TEXT("  %.0f s"), M.SecondsLeft);
         Text(Line, 54 * K, Top + Row * i + 5 * K, White, 17, false);
         if (bMine) DrawRect(M.bWinded ? Red : White, 34 * K, Top + Row * i + 38 * K, 3.3f * K * M.Stamina, 4 * K);
+        if (M.Warmth < 99) DrawRect(FLinearColor(.25f, .7f, 1, .9f), 34 * K, Top + Row * i, 3.3f * K * M.Warmth, 3 * K);
     }
     // What the others say floats over their heads, or at the edge of the screen when they are behind you.
     float Under = 0;
@@ -1453,7 +1557,11 @@ void AMartGameMode::OpenShift() {
     // Loose things to shove, hide behind and trip over, against the shelves so no route starts blocked.
     const auto Put = [&](int32 Kind, int32 X, int32 Y, FVector Off, float Yaw) { AMartProp::Spawn(GetWorld(), Kind, FTransform(FRotator(0, Yaw, 0), AMartStage::At(Dock::Index(X, Y)) + Off)); };
     const FIntPoint Carts[] = {{5, 5}, {10, 4}, {3, 8}, {13, 8}, {9, 2}};
-    for (const auto& C : Carts) Put(AMartProp::Cart, C.X, C.Y, FVector(FMath::FRandRange(-30.f, 30.f), 45, 56), FMath::FRandRange(0.f, 360.f));
+    TArray<FVector> Parked; // where last night left them
+    for (const auto& M : UMartSave::Recall(UMartSave::Load(this)->Scars).scars) if (M.kind == int(deubicho::EScar::Cart)) Parked.Add(AMartStage::World(M.x, M.y) + FVector(0, 0, 56));
+    for (int32 i = 0; i < UE_ARRAY_COUNT(Carts); ++i)
+        if (Parked.IsValidIndex(i)) AMartProp::Spawn(GetWorld(), AMartProp::Cart, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), Parked[i]));
+        else Put(AMartProp::Cart, Carts[i].X, Carts[i].Y, FVector(FMath::FRandRange(-30.f, 30.f), 45, 56), FMath::FRandRange(0.f, 360.f));
     const FIntPoint Piles[] = {{1, 4}, {15, 4}, {5, 9}, {11, 9}, {3, 0}, {13, 0}, {6, 5}};
     for (const auto& C : Piles) for (int32 i = 0; i < 3; ++i) Put(AMartProp::Carton, C.X, C.Y, FVector(i < 2 ? i * 50 - 60 : -35, -62, i < 2 ? 23 : 68), FMath::FRandRange(-8.f, 8.f));
     const bool bOpen = GetGameState<AHappyMartState>()->BeginShift(Players, Seed, Players.Num() ? Players[0]->Buddies : 0);

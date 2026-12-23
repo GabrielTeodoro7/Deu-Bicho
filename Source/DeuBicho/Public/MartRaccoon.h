@@ -115,6 +115,12 @@ private:
     void Wheel(float Dt);
     void Pull(float Dt);
     void Shine(float Dt);
+    void Chill();
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Puff; // breath you can see
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Haze;
+    FVector Mouth = FVector::ZeroVector, Aim2D = FVector::ForwardVector;
+    float Exhale = 0;
+    double NextTeeth = 0;
     UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
     UPROPERTY() TObjectPtr<AMartStage> Stage;
     UPROPERTY() TObjectPtr<UVOIPTalker> Talker;

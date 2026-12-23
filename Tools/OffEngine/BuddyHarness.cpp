@@ -286,7 +286,7 @@ static void rescues() {
   assert(raised==Seeds && slowest<20 && freed>=Seeds*3/4);
 }
 static void orders() {
-  constexpr int Seeds=24;
+  constexpr int Seeds=64;
   int hid=0,power=0,tape=0,dock=0,food[2]={},near=0,follow=0,shared=0,stayed=0,waited=0;
   for (unsigned seed=0;seed<Seeds;++seed) for (O what:{O::Wait,O::Follow,O::Loot,O::Hide,O::Help,O::Leave}) {
     M m;

@@ -529,6 +529,50 @@ void AMartRaccoon::Tick(float Dt) {
     if (Dragged()) Pull(Dt);
     else if (bPulled) { bPulled = false; GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight())); }
     Shine(Dt);
+    Chill();
+}
+
+// Ice underfoot, teeth that will not stay quiet and breath that shows.
+void AMartRaccoon::Chill() {
+    const auto* Me = Self();
+    const FVector P = GetActorLocation() - AMartStage::World(0, 0);
+    const bool bCold = deubicho::Frost::Cold(deubicho::Walker::CellAt({P.X, P.Y}));
+    auto* M = GetCharacterMovement(); // worked out from where he stands, so both machines slide the same
+    M->GroundFriction = bCold ? 1.1f : 5;
+    M->BrakingFriction = bCold ? .25f : 1.2f;
+    M->BrakingDecelerationWalking = bCold ? 190 : 950;
+    const double T = GetWorld()->GetTimeSeconds();
+    if (Me && Me->Warmth < deubicho::Frost::Shiver && bCold && T > NextTeeth && !IsHidden()) {
+        NextTeeth = T + FMath::FRandRange(1.5, 2.3);
+        Stage->Hear(TEXT("Dentes"), 3, GetActorLocation() + FVector(0, 0, 25), Me->Warmth < deubicho::Frost::Numb ? .9f : .5f, FMath::FRandRange(.94f, 1.08f));
+    }
+    if (!Puff) {
+        if (!bCold || !Stage->Cloud || !Stage->Mist) return;
+        Puff = NewObject<UStaticMeshComponent>(this);
+        Puff->SetStaticMesh(Stage->Cloud);
+        Puff->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Puff->SetCastShadow(false);
+        Puff->SetUsingAbsoluteLocation(true);
+        Puff->SetUsingAbsoluteRotation(true);
+        Puff->SetUsingAbsoluteScale(true);
+        Puff->SetupAttachment(GetRootComponent());
+        Puff->RegisterComponent();
+        Haze = UMaterialInstanceDynamic::Create(Stage->Mist, this);
+        Puff->SetMaterial(0, Haze);
+    }
+    const float Beat = Me && Me->Warmth < deubicho::Frost::Shiver ? 1.3f : 2.4f, Age = float(FMath::Fmod(T + GetUniqueID() % 7, double(Beat))) / Beat;
+    const bool bOwn = IsLocallyControlled() && FirstPerson();
+    if (Age < Exhale) { // a new one leaves the mouth
+        const FVector Way = bOwn ? GetViewRotation().Vector() : GetActorForwardVector();
+        Mouth = bOwn ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager->GetCameraLocation() + Way * 42 - FVector(0, 0, 11) : GetMesh()->GetSocketLocation(TEXT("cabeca")) + Way * 22;
+        Aim2D = Way;
+    }
+    Exhale = Age;
+    const float Out = FMath::Min(1.f, Age * 1.7f);
+    Puff->SetVisibility(bCold && Age < .75f && !IsHidden());
+    Puff->SetWorldLocation(Mouth + Aim2D * 26 * FMath::Sqrt(Out) + FVector(0, 0, 9 * Out));
+    Puff->SetWorldScale3D(FVector(.05f + .3f * FMath::Sqrt(Out)));
+    Haze->SetScalarParameterValue(TEXT("Forca"), .34f * FMath::Square(FMath::Clamp(1 - Age / .75f, 0.f, 1.f)));
 }
 
 // The Fiscal's fist holds the right ankle. Everything past it is dead weight on a rope: it swings wide, scrapes and hits things.
@@ -616,7 +660,7 @@ void AMartRaccoon::Animate(float Dt) {
         else if (Speed > 200) A->Loop(Clip(TEXT("Correr")), Speed / 340, .18f, true);
         else if (Speed > 12) A->Loop(Clip(bHurt ? TEXT("Mancar") : TEXT("Andar")), FMath::Clamp(Speed / (bHurt ? 125 : 150), .45f, 1.5f), .2f, true);
         else if (Me && Me->bWinded) A->Loop(Clip(TEXT("Ofegar")), 1, .35f);
-        else if (Stage->Dread(GetActorLocation()) > .45f) A->Loop(Clip(TEXT("Tremer")), 1, .4f);
+        else if ((Me && Me->Warmth < deubicho::Frost::Shiver) || Stage->Dread(GetActorLocation()) > .45f) A->Loop(Clip(TEXT("Tremer")), 1, .4f);
         else A->Loop(Clip(TEXT("Parado")), 1, .25f);
         Still = Speed < 12 && A->Playing(Clip(TEXT("Parado"))) ? Still + Dt : 0;
         if (Still > 6) { A->Once(Clip(TEXT("Cocar")), 1, .3f); Still = FMath::FRandRange(-5.f, 0.f); }

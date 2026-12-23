@@ -95,6 +95,21 @@ def montar():
     for x, y, yaw, tomb in ((330, 1180, 200, 0), (200, 1420, 10, 0), (240, 1450, 14, 0)): por('Carrinho', x, y, 30 if tomb else 0, yaw, tomb)
     por('Cavalete', 60, 950, yaw=-20); por('Cavalete', -1250, 420, yaw=60); por('Rastro', 60, 420, yaw=180); por('Poca', 60, 420, k=1.5); por('Poca', -900, -1010, k=1.8); por('Rastro', -1500, -800, yaw=35); por('Poca', 1320, 30)
     for x, y, yaw in ((0, -180, 0), (-1780, 640, -60), (1780, 1100, 120)): por('Camera', x, y, 430, yaw).set_editor_property('tags', ['Vigia'])
+    # camara fria: 5 x 8 m de chapa baixa, gelo no chao e cortina de tiras (as tiras sao do MartStage)
+    gelo = material('M_HM_GeloEscuro', (.06, .10, .13), .07); chapa = material('M_HM_ChapaFria', (.09, .11, .125), .35)
+    por_ = lambda *a: caixa(*a).set_folder_path('CamaraFria'); por_(1550, 300, .9, 500, 800, 1.8, gelo, 'Gelo'); por_(1550, 300, 270, 512, 812, 18, chapa, 'TetoFrio')
+    for y in (-100, 700): por_(1550, y, 261, 512, 10, 34, chapa, 'Verga')
+    for y in (0, 600): por_(1300, y, 261, 10, 200, 34, chapa, 'Verga')
+    for y in (-100, 100, 500, 700): por_(1298, y, 130, 9, 9, 260, chapa, 'Batente')
+    cone = E.load_asset('/Engine/BasicShapes/Cone')
+    for k in range(34):
+        c = g.uniform(8, 34); x, y = (g.uniform(1310, 1790), g.choice([-94, 694, g.uniform(-90, 690)])); a = A.spawn_actor_from_object(cone, V(x, y, 261-c/2)); a.set_actor_rotation(R(0, 0, 180), False); a.set_actor_scale3d(V(.03, .03, c/100)); a.static_mesh_component.set_material(0, gelo); a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); a.set_actor_label('Pingente'); a.set_folder_path('CamaraFria')
+    for x, y, yaw, t in ((1550, -108, -90, 'CÂMARA FRIA  -18°C'), (1550, 708, 90, 'FECHE A CORTINA'), (1291, 0, 180, 'CÂMARA FRIA'), (1291, 600, 180, 'NÃO ENTRE SOZINHO')):
+        a = A.spawn_actor_from_class(unreal.TextRenderActor, V(x, y, 262)); a.set_actor_rotation(R(yaw), False); q = a.text_render; q.set_text(t); q.set_world_size(26); q.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER); q.set_vertical_alignment(unreal.VerticalTextAligment.EVRTA_TEXT_CENTER); q.set_text_render_color(unreal.Color(r=190, g=225, b=255, a=255)); a.set_folder_path('CamaraFria')
+    try:
+        nev = A.spawn_actor_from_class(unreal.LocalFogVolume, V(1550, 300, 40)); nev.set_actor_scale3d(V(.75, 1.1, .5)); nev.set_folder_path('CamaraFria'); nc = nev.get_component_by_class(unreal.LocalFogVolumeComponent)
+        for k, v in (('radial_fog_extinction', .55), ('height_fog_extinction', .9), ('height_fog_falloff', 900.), ('fog_albedo', unreal.LinearColor(.62, .8, 1, 1))): nc.set_editor_property(k, v)
+    except Exception as e: unreal.log_warning('NEVOA %s' % e)
     # luz
     def ponto(x, y, z, cor, i, r=900, som=True):
         a = A.spawn_actor_from_class(unreal.PointLight, V(x, y, z)); c = a.point_light_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_light_color(unreal.LinearColor(*cor)); c.set_intensity(i); c.set_attenuation_radius(r); c.set_editor_property('source_radius', 12.); c.set_cast_shadows(som); a.set_folder_path('Luzes'); return a
@@ -110,6 +125,8 @@ def montar():
     for y in (350, 850): rede(ponto(1660, y, 130, (.45, .85, 1), 700, 450, False))
     for x in (650, 1150): rede(ponto(x, -1060, 130, (.45, .85, 1), 700, 450, False))
     rede(ponto(1640, -400, 150, (1, .55, .2), 1200, 600, False)); rede(ponto(0, -900, 330, (1, .62, .25), 1500))
+    for y in (100, 500): rede(ponto(1520, y, 236, (.36, .70, 1), 330, 620))
+    ponto(1640, 300, 200, (.3, .6, 1), 120, 520, False)
     # sobra no apagao: emergencia vermelha, os monitores e a rua pelo vidro
     for x, y, z, i in ((-900, -1000, 260, 1900), (-1640, 820, 330, 650), (1500, -950, 300, 900)): ponto(x, y, z, (1, .07, .035), i, 800)
     for x, y in ((-1300, 300), (600, 300), (1400, -200)): ponto(x, y, 330, (.25, .4, .75), 150, 1100, False)   # luar: da para achar a parede
@@ -121,6 +138,20 @@ def montar():
         i, j = g.randrange(17), g.randrange(11)
         if G[j][i] != '#' and (i, j) not in jaula: x, y = W(i, j); por(g.choice(itens), x+g.uniform(-85, 85), y+g.uniform(-85, 85), 3, g.uniform(0, 360), r=g.choice([90, 90, -90, 0]), k=g.uniform(.8, 1.1), pasta='Sujeira')
     # elenco: o MartStage (C++) mostra guaxinins, Fiscal, itens e som durante o jogo
+    def translucido(nome, liga):
+        p = '/Game/Materiais/' + nome
+        if E.does_asset_exist(p): return E.load_asset(p)
+        m = T.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); liga(m, lambda c, x, y: ML.create_material_expression(m, c, x, y)); ML.recompile_material(m); E.save_loaded_asset(m); return m
+    def bafo(m, no):   # bola de vapor: cheia no meio, some na borda
+        m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+        c = no(unreal.MaterialExpressionConstant3Vector, -400, 0); c.set_editor_property('constant', unreal.LinearColor(9., 10., 11.)); ML.connect_material_property(c, '', P.MP_EMISSIVE_COLOR)
+        s = no(unreal.MaterialExpressionScalarParameter, -700, 300); s.set_editor_property('parameter_name', 'Forca'); s.set_editor_property('default_value', .4)
+        x = no(unreal.MaterialExpressionCustom, -400, 300); e = unreal.CustomInput(); e.set_editor_property('input_name', 'F'); x.set_editor_property('inputs', [e]); x.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT1); x.set_editor_property('code', 'float d = abs(dot(Parameters.WorldNormal, Parameters.CameraVector)); return saturate(d*d*sqrt(F)*1.1);')
+        unreal.log('BAFO %s %s' % (ML.connect_material_expressions(s, '', x, 'F'), ML.connect_material_property(x, '', P.MP_OPACITY)))
+    def plastico(m, no):   # leitoso, deixa passar vulto e luz
+        m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); m.set_editor_property('used_with_instanced_static_meshes', True)
+        c = no(unreal.MaterialExpressionConstant3Vector, -400, 0); c.set_editor_property('constant', unreal.LinearColor(.16, .22, .25)); ML.connect_material_property(c, '', P.MP_BASE_COLOR)
+        for v, pr, y in ((.18, P.MP_ROUGHNESS, 200), (.62, P.MP_OPACITY, 300)): k = no(unreal.MaterialExpressionConstant, -400, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', pr)
     cena = unreal.load_class(None, '/Script/DeuBicho.MartStage'); modo = unreal.load_class(None, '/Script/DeuBicho.MartGameMode')
     if not cena or not modo: raise RuntimeError('Modulo C++ DeuBicho nao carregado: abra DeuBicho.uproject e compile')
     som = {n: importar(n, 'wav')[0] for n in ('Ambiente', 'Perseguicao', 'Respiro', 'Grito', 'Passo', 'Pega', 'Baque', 'Lata', 'Chamada', 'Assobio', 'Arrasto')}
@@ -132,7 +163,7 @@ def montar():
     fotos_ = [next(a for a in importar('Cracha%d' % i, 'png') if isinstance(a, unreal.Texture2D)) for i in range(1, 6)]
     cl = clipes(gua, '', ('Parado', 'FurtivoParado', 'Andar', 'Correr', 'Furtivo', 'Ar', 'Caido', 'Rastejar', 'Cair', 'Levantar', 'Pegar', 'PegarPrateleira', 'Apanhar', 'Mancar', 'Cocar', 'Tremer', 'Ofegar', 'Segurar', 'Puxado')) + clipes(fis, 'F_', ('Andar', 'Correr', 'Procurar', 'Perceber', 'Bote', 'Quadrupede', 'Espiar', 'Tropecar', 'Arrastar', 'Debrucar', 'Agarrar')) + clipes(aco, 'A_', ('Andar', 'Trabalhar', 'Escutar', 'Tatear', 'Golpe')) + clipes(promo, 'P_', ('Parada', 'Andar', 'Oferecer', 'Gritar', 'Sorrir')) + clipes(pend, 'T_', ('Parado', 'Andar', 'Descer', 'Agarrar')) + clipes(importar('Dom'), 'D_', ('Sentado', 'Falar1', 'Falar2', 'Cheirar', 'Risada')) + clipes(man, 'M_', ('Pose0', 'Pose1', 'Pose2', 'Pose3', 'Pose4', 'Pose5', 'Assomar', 'Golpe', 'Andar'))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage')
-    for k, v in dict(noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
+    for k, v in dict(noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)
     f = A.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); f.component.set_fog_density(.03); f.component.set_volumetric_fog(True)
     pp = A.spawn_actor_from_class(unreal.PostProcessVolume, V(0, 0, 0)); pp.set_editor_property('unbound', True); s = pp.get_editor_property('settings')
@@ -157,7 +188,7 @@ def montar():
         k = c['camera']; a = pas(A.spawn_actor_from_class(unreal.CameraActor, em(k['pos'])), 'Cam_' + nome); a.set_actor_rotation(R(k['yaw'], k['pitch']), False); a.camera_component.set_field_of_view(k['fov_horizontal_16x9']); a.set_editor_property('tags', [nome]); vista.append((nome, a))
     chao_ = caixa(3000, 6060, -6, 520, 420, 10, viga, 'ChaoDoDom'); chao_.set_folder_path('Historia/Dom')
     cams = vista; tit = A.spawn_actor_from_class(unreal.CameraActor, V(-1400, 1030, 105)); tit.set_actor_rotation(R(-90, 4), False); tit.set_actor_label('Cam_Titulo'); tit.set_editor_property('tags', ['Titulo']); tit.camera_component.set_field_of_view(74); tit.set_folder_path('Cameras'); cams.append(('Titulo', tit))
-    for n, p, r in (('Entrada', (-150, 1540, 175), R(-74, -2)), ('Acougue', (-560, -560, 150), R(-118, 2)), ('Corredor', (-1470, 1050, 120), R(-83, 2)), ('Planta', (0, 2050, 1500), R(-90, -47))): a = A.spawn_actor_from_class(unreal.CameraActor, V(*p)); a.set_actor_rotation(r, False); a.set_actor_label('Cam_' + n); a.camera_component.set_field_of_view(78); a.set_folder_path('Cameras'); cams.append((n, a))
+    for n, p, r in (('Entrada', (-150, 1540, 175), R(-74, -2)), ('Acougue', (-560, -560, 150), R(-118, 2)), ('Corredor', (-1470, 1050, 120), R(-83, 2)), ('CamaraFria', (1120, 640, 95), R(-28, 2)), ('Dentro', (1350, 640, 85), R(-62, 2)), ('Planta', (0, 2050, 1500), R(-90, -47))): a = A.spawn_actor_from_class(unreal.CameraActor, V(*p)); a.set_actor_rotation(r, False); a.set_actor_label('Cam_' + n); a.camera_component.set_field_of_view(78); a.set_folder_path('Cameras'); cams.append((n, a))
     # versoes leves dos personagens para longe da camera (so refaz quando o modelo muda)
     SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
     for l in (gua, fis, aco, man, promo, dom, pend):

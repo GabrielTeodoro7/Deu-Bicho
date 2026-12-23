@@ -23,6 +23,8 @@ class DEUBICHO_API UMartSave : public USaveGame {
 public:
     UPROPERTY() int32 Night = 1; // before the campaign: only read to convert old files
     UPROPERTY() TArray<int32> Book; // deubicho::Campaign, field by field
+    UPROPERTY() TArray<int32> Scars; // deubicho::Memory, five numbers each
+    static deubicho::Memory Recall(const TArray<int32>& Marks) { return deubicho::Memory::Read(Marks.GetData(),Marks.Num()); }
     static deubicho::Campaign Open(const TArray<int32>& Pages);
     static TArray<int32> Close(const deubicho::Campaign& C);
     static deubicho::Campaign Skip(int32 Nights); // the campaign as it would be on that night
@@ -46,6 +48,7 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) float SecondsLeft = 0;
     UPROPERTY(BlueprintReadOnly) float AidSeconds = 0;
     UPROPERTY(BlueprintReadOnly) float Stamina = 0;
+    UPROPERTY(BlueprintReadOnly) float Warmth = 100; // below 50 the teeth chatter
     UPROPERTY(BlueprintReadOnly) bool bConnected = false;
     UPROPERTY(BlueprintReadOnly) bool bKit = false;
     UPROPERTY(BlueprintReadOnly) bool bPick = false;
@@ -98,6 +101,7 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) int32 CallCell = -1;
     UPROPERTY(BlueprintReadOnly) int32 Night = 1;
     UPROPERTY() TArray<int32> Book; // the campaign, see UMartSave
+    UPROPERTY() TArray<int32> Scars; // from earlier nights, see UMartSave
     UPROPERTY(BlueprintReadOnly) int32 Supper = 0; // ESupper
     UPROPERTY(BlueprintReadOnly) int32 Clue = 0; // found tonight
     UPROPERTY(BlueprintReadOnly) float Wriggle = 0; // how close the captive is to breaking free
@@ -246,4 +250,7 @@ private:
     void Settle();
     void Write(const deubicho::Campaign& C);
     UPROPERTY() TObjectPtr<UMartSave> Save;
+    deubicho::Memory Tonight;
+    void Mark(int32 Index, deubicho::EScar What);
+    void Remember();
 };

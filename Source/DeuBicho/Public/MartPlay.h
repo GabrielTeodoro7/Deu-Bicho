@@ -97,6 +97,13 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Clang;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chime;
 
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Stain;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Sign; // wet floor
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Slat; // one strip of the cold room's curtain
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Plastic;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cloud; // breath
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Mist;
+
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Badges; // one per night, who he used to be
 
     float Fear = 0, Hurt = 0;
@@ -147,6 +154,7 @@ private:
     void Economise(float Dt);
     int32 Aged = -1;
     void Age(int32 Night);
+    void Etch(const TArray<int32>& Scars);
     void ShowDoll(const AHappyMartState& State, float Dt);
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Lady;
     uint8 LastLady = 0;
@@ -157,6 +165,12 @@ private:
     uint8 LastHang = 0;
     double NextGrip = 0;
     void ShowHang(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Curtain;
+    struct FSlat { FVector Top; float Yaw = 0, Bend = 0, Speed = 0; };
+    TArray<FSlat> Slats;
+    double Flapped = 0;
+    void HangCurtain();
+    void ShowCurtain(float Dt);
     void Haunt();
     FVector ButcherPos = FVector::ZeroVector;
     float ButcherYaw = 0;

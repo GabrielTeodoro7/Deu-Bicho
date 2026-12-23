@@ -15,6 +15,12 @@ Cada um tem **uma regra só**. O jogador aprende na pele e conta para os amigos.
 ## Quando cada um aparece
 Noite 1: o Fiscal. Noite 2: o Manequim. Noite 3: o Açougueiro. Noite 4: a Promotora. Noite 5: o Pendurado, sem o Manequim. Da noite 6 em diante, todos juntos, com menos lâmpadas acesas e mais neblina a cada noite.
 
+## A câmara fria
+Atrás da cortina de plástico o Fiscal e as câmeras não enxergam quem está dentro. Em troca, sozinho, depois de uns 12 segundos os dentes começam a bater e isso faz barulho; aos 25 o frio machuca. Encostado num amigo, dura quatro vezes mais. O chão é gelo. A carne boa está sempre lá, e os fornos da padaria ao lado esquentam rápido.
+
+## O HappyMart nunca esquece
+Onde alguém sangrou, caiu ou foi levado fica marcado nas noites seguintes, com a data. Os carrinhos amanhecem onde vocês largaram. E o esconderijo que vocês mais usaram já começa a noite meio conhecido: "eu sei daqui".
+
 ## O mercado também joga
 De tempos em tempos algo cai de uma prateleira atrás de você, um carrinho anda sozinho, um armário vazio se abre ou as lâmpadas em cima de você falham. A partir da noite 2, um parceiro pode chamar de um lugar onde ele não está.
 

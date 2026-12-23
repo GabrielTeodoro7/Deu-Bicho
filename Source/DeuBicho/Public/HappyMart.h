@@ -7,6 +7,8 @@
 #include "Rules/Mannequin.h"
 #include "Rules/Promoter.h"
 #include "Rules/Dangler.h"
+#include "Rules/Frost.h"
+#include "Rules/Memory.h"
 
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
 enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag, Tidy };
@@ -81,6 +83,9 @@ public:
   const Butcher& Blind() const { return butcher; }
   const Mannequin& Doll() const { return doll; }
   const Promoter& Promo() const { return promo; }
+  int Habit(int c) const { return c>=0 && c<Dock::Count ? habit[c] : 0; }
+  void Learn(int c) { if (c>=0 && c<Dock::Count) habit[c]=std::max(habit[c],1); } // from another night
+  double Warmth(int m) const { return frost[m].warmth; }
   const Dangler& Above() const { return dangler; }
   void Lure(int m) { if (game.Valid(m)) { dangler.Arrive(0); dangler.body=at[m]; dangler.Begin(EDanglerAct::Lower,Dangler::Drop); } } // testing
   void Shine(bool on) { shone=on; } // whether anybody lights him up, only the engine can tell
@@ -112,7 +117,7 @@ public:
     Begin(EFiscalAct::Recover,40);
     return true;
   }
-  bool Winded(int m) const { return game.Crew[m].stamina.exhausted() || game.Crew[m].stamina.energy()<10; }
+  bool Winded(int m) const { return game.Crew[m].stamina.exhausted() || game.Crew[m].stamina.energy()<10 || frost[m].warmth<Frost::Numb; }
   Point Stands(int m) const { return at[m]; }
   // He remembers. The third time somebody uses the same spot, it is on his round.
   static constexpr int Known=3;
@@ -135,7 +140,7 @@ public:
     std::vector<Spawn> sites;
     // Nine shelves (more on later nights) out of the possible ones, so no two nights ask for the same walk. The heavy one waits on its pallet.
     std::vector<int> stock;
-    for (int p=1; p<Dock::Count; ++p) if (floor.Tile(p)=='L' && p!=Pallet && paths.Distance[p]>5) stock.push_back(p);
+    for (int p=1; p<Dock::Count; ++p) if (floor.Tile(p)=='L' && p!=Pallet && p!=Frost::Shelf && paths.Distance[p]>5) stock.push_back(p);
     for (int i=0; i<8+std::min(night,7) && i<int(stock.size()); ++i) {
       std::swap(stock[i],stock[i+Next()%(stock.size()-i)]);
       game.Loot.Add(stock[i],2+int(Next()%2),false,stock[i]);
@@ -145,6 +150,7 @@ public:
     if (night>=5) dangler.Arrive(seed);
     if (night==2 || night>=6) { doll.Arrive(seed); doll.Begin(EMannequinAct::Gone,0); } // walks in unseen. One new face a night, then all of them
     game.Loot.Add(Pallet,3,true,Pallet);
+    game.Loot.Add(Frost::Shelf,5,false,Frost::Shelf); // the good meat is always in the cold
     for (unsigned p=1; p<Dock::Count; ++p) {
       if (paths.Valid(p) && paths.Distance[p]<=3)
         sites.push_back({p,false,floor.Sees(guard,facing,p,false),true});
@@ -282,6 +288,7 @@ private:
   Mannequin doll;
   Promoter promo;
   Dangler dangler;
+  Frost frost[4];
   bool shone=false;
   int gas=-1,gasEnds=0;
   bool watched=false;
@@ -451,8 +458,8 @@ private:
       game.SetInZone(i,a.cell==Exit);
       const bool loaded=game.Passenger(i)>=0;
       const bool dark=!game.Power.powered(C::Lights) && Dock::Manhattan(guard,a.cell)>(lamp[i]?6:loaded?4:2); // a torch gives you away
-      const bool camera=game.Power.powered(C::Cameras) && floor.Sees(Switch,Dock::Down,a.cell,hidden[i]);
-      if (locker[i]<0 && (camera || (!dark && floor.Sees(guard,facing,a.cell,hidden[i] && !loaded)))) {
+      const bool camera=game.Power.powered(C::Cameras) && !Frost::Cold(a.cell) && floor.Sees(Switch,Dock::Down,a.cell,hidden[i]);
+      if (locker[i]<0 && (camera || (!dark && !Frost::Veiled(guard,a.cell) && floor.Sees(guard,facing,a.cell,hidden[i] && !loaded)))) {
         if (seen<0 || Gap(at[i],body)<Gap(quarry,body)) { seen=a.cell; quarry=at[i]; }
         close|=Gap(at[i],body)<350;
       }
@@ -486,6 +493,16 @@ private:
         immunity[near]=Stagger;
       }
     }
+    for (int i=0;i<game.Humans;++i) {
+      const auto& a=game.Crew[i];
+      if (!a.Standing() && !a.Fallen()) continue;
+      bool pal=false;
+      for (int j=0;j<game.Humans;++j) pal|=j!=i && (game.Crew[j].Standing() || game.Crew[j].Fallen()) && Gap(at[i],at[j])<Frost::Close;
+      const auto bite=frost[i].Tick(a.cell,pal);
+      if (bite==Frost::Chatter) Sound(a.cell,EStealthMove::Walk,false);
+      if (bite==Frost::Loud) Sound(a.cell,EStealthMove::Run,false);
+      if (bite==Frost::Wound && a.Standing()) game.Damage(i);
+    }
     if (ticks>Calm) {
       bool prey[4]={};
       for (int i=0;i<game.Humans;++i) prey[i]=game.Crew[i].Standing() && locker[i]<0 && !hidden[i] && immunity[i]<=0;
@@ -502,7 +519,7 @@ private:
         game.Damage(caught);
         immunity[caught]=Stagger;
       }
-      for (int i=0;i<game.Humans;++i) prey[i]=prey[i] && immunity[i]<=0;
+      for (int i=0;i<game.Humans;++i) prey[i]=prey[i] && immunity[i]<=0 && !Frost::Cold(game.Crew[i].cell); // the cold room has a ceiling of its own
       int above=-1;
       if (dangler.Tick(at,prey,shone,game.Humans,above) && above>=0) { // he shakes the food out of whoever he lifts, and food is loud
         game.Drop(above);

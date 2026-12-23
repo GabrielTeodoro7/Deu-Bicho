@@ -75,6 +75,9 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     View.Night=UMartSave::Count(UMartSave::Open(Save->Book));
     const int32 Total=Players.Num()+FMath::Clamp(Buddies,0,4-Players.Num());
     Mission.Start(static_cast<unsigned>(Seed),Total,{},View.Night);
+    View.Scars=Save->Scars;
+    Tonight={};
+    for (const auto& S:UMartSave::Recall(Save->Scars).scars) if (S.kind==int(deubicho::EScar::Hideout)) Mission.Learn(deubicho::Walker::CellAt({double(S.x),double(S.y)}));
     // Different people every night, never two of the same.
     const int32 First=FMath::RandRange(0,5);
     for (int32 i=Players.Num();i<Total;++i) {
@@ -184,9 +187,30 @@ void AHappyMartState::Settle() {
     for (int32 i=0;i<G.Humans;++i) bLeft|=G.Crew[i].state==ECrewStatus::Dead;
     if (bWon && G.Evidence) for (int32 Bit=1;Bit<=int32(deubicho::EClue::Door);Bit<<=1) // every tape shows one more thing
         if (C.Find(static_cast<deubicho::EClue>(Bit))) { View.Clue=Bit; break; }
+    Remember();
     C.Night(G.TotalDelivered(),G.Round.LootTarget,bWon,bLeft);
     if (C.debt==0) View.Supper=int32(C.Split(0)); // nobody to share with
     Write(C);
+}
+void AHappyMartState::Mark(int32 Index,deubicho::EScar What) {
+    const auto P=Mission.Stands(Index);
+    Tonight.Add({View.Night,int(What),Bots[Index].IsValid() ? int(Minds[Index].Kind()) : 10+Index,int(P.x),int(P.y)});
+}
+void AHappyMartState::Remember() {
+    auto All=UMartSave::Recall(Save->Scars);
+    All.Forget(deubicho::EScar::Cart); // they are wherever they were left last
+    for (const auto& S:Tonight.scars) All.Add(S);
+    const FVector Zero=AMartStage::World(0,0);
+    for (TActorIterator<AMartProp> It(GetWorld());It;++It) if (It->Kind==AMartProp::Cart) {
+        const FVector P=It->GetActorLocation()-Zero;
+        All.Add({View.Night,int(deubicho::EScar::Cart),0,int(P.X),int(P.Y)});
+    }
+    for (int32 c=0;c<Dock::Count;++c) if (Mission.Habit(c)>=2) {
+        const auto P=deubicho::Walker::Centre(c);
+        All.Add({View.Night,int(deubicho::EScar::Hideout),0,int(P.x),int(P.y)});
+    }
+    const auto Pages=All.Write();
+    Save->Scars=TArray<int32>(Pages.data(),int32(Pages.size()));
 }
 void AHappyMartState::Write(const deubicho::Campaign& C) {
     Save->Book=View.Book=UMartSave::Close(C); // View.Night stays on the night just played
@@ -318,6 +342,7 @@ void AHappyMartState::Finish(int32 Food) {
     Publish();
     auto C=UMartSave::Open(Save->Book);
     for (int32 Bit=1;Bit<=int32(deubicho::EClue::Door);Bit<<=1) if (C.Find(static_cast<deubicho::EClue>(Bit))) { View.Clue=Bit; break; }
+    Remember();
     C.Night(Food,Need,true,false);
     if (C.debt==0) View.Supper=int32(C.Split(0));
     View.Delivered=Food;
@@ -409,12 +434,15 @@ void AHappyMartState::Drive(int32 Index) {
     const auto P=Mission.Stands(Index);
     const FVector Home=AMartStage::World(P.x,P.y)+FVector(0,0,R->GetDefaultHalfHeight()+2);
     const bool bCarried=M.state==ECrewStatus::Carried;
+    if (Mission.Cargo()==Index && R->bDriven) Mark(Index,deubicho::EScar::Taken);
     if (Mission.Cargo()==Index) { // the Fiscal's body moves this one, see AMartRaccoon::Tick
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
         return;
     }
     Mission.Lamp(Index,R->bLamp);
     if (int32(M.state)!=R->Felt) {
+        const bool bHurt=M.state==ECrewStatus::Wounded, bDown=M.state==ECrewStatus::Downed || M.state==ECrewStatus::Bleeding;
+        if (bHurt || (bDown && R->Felt!=int32(ECrewStatus::Downed) && R->Felt!=int32(ECrewStatus::Bleeding))) Mark(Index,bHurt ? deubicho::EScar::Blood : deubicho::EScar::Fell);
         R->Felt=int32(M.state);
         if (M.state==ECrewStatus::Wounded || M.state==ECrewStatus::Downed) {
             deubicho::Point By=Mission.Body(); // whoever is closest did it
@@ -472,6 +500,7 @@ void AHappyMartState::Publish() {
         V.SecondsLeft=float(FMath::Max(0.,M.expiry));
         V.AidSeconds=float(M.progress);
         V.Stamina=float(M.stamina.energy());
+        V.Warmth=float(Mission.Warmth(i));
         V.bConnected=M.online;
         V.bKit=M.kit;
         V.bPick=M.pick;

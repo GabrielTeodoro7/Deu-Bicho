@@ -66,7 +66,7 @@ int main() {
       m.Start(seed,4);
       int value=0;
       for (int i=0;i<m.State().Loot.Count;++i) { value+=m.State().Loot.Items[i].Value; if (seed<2) nights[seed]=nights[seed]*31+m.State().Loot.Items[i].Cell; }
-      assert(m.State().Loot.Count==10 && value>=m.State().Round.LootTarget);
+      assert(m.State().Loot.Count==11 && value>=m.State().Round.LootTarget);
     }
     assert(nights[0]!=nights[1]);
     m.Start(3,1);
