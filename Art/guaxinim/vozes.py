@@ -50,7 +50,7 @@ def veste(x, quem, clima='n', rabo=False):
     y = ff(y, 'highpass=f=110,'+g['eq']+',acompressor=threshold=-20dB:ratio=2:attack=10:release=140:makeup=1.5'); y *= .8/np.abs(y).max()
     vivo = np.flatnonzero(V.rms(y, 25) > .02); y = np.r_[y[max(0, vivo[0]-int(.02*SR)):vivo[-1]], np.zeros(int(.03*SR))]
     if rabo: V.S.r = np.random.default_rng(3); q = V.M.bicho({**V.GENTE[quem]['p'], 'f0': g['f0']}, g['rabo']); y = np.r_[y, q/np.abs(q).max()*.2]
-    e = np.sqrt((y[np.abs(y) > .02]**2).mean()); return np.tanh(y*.15*c.get('forca', 1)/e)*.95
+    e = np.sqrt((y[np.abs(y) > .02]**2).mean()); y = y*.13*c.get('forca', 1)/e; pico = np.abs(y); teto = .75; ganho = np.minimum(1, teto/np.maximum(np.maximum.reduce([np.roll(pico, d) for d in range(-220, 221, 20)]), 1e-6)); j = np.hanning(441); return np.clip(y*np.convolve(ganho, j/j.sum(), 'same'), -.9, .9)   # abaixa o pico em vez de esmagar: grito nao estoura
 def falas(x, quem): e = equaliza(x); return [veste(e[max(0, int((a-.08)*SR)):int((b+.14)*SR)], quem, c, i % 5 == 3) for i, ((a, b), c) in enumerate(zip(CORTES[quem], CENA[quem].split()))]
 assert all(len(CORTES[q]) == len(CENA[q].split()) for q in GENTE)
 if __name__ == '__main__':
