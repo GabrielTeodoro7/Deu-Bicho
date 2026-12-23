@@ -4,6 +4,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -546,7 +547,8 @@ void AMartRaccoon::Animate(float Dt) {
         Still = Speed < 12 && A->Playing(Clip(TEXT("Parado"))) ? Still + Dt : 0;
         if (Still > 6) { A->Once(Clip(TEXT("Cocar")), 1, .3f); Still = FMath::FRandRange(-5.f, 0.f); }
     }
-    if (A->Footfall()) Stage->Sound(Stage->Step, GetActorLocation(), bIsCrouched ? .08f : Speed > 235 ? .75f : .3f, FMath::FRandRange(.88f, 1.12f));
+    const bool bGrate = Me && Dock::FFloor{}.Tile(Me->Cell) == 'M';
+    if (A->Footfall()) Stage->Hear(bGrate ? TEXT("PassoGrade") : TEXT("PassoPiso"), bGrate ? 3 : 4, GetActorLocation(), bIsCrouched ? .08f : Speed > 235 ? .75f : .3f, FMath::FRandRange(.88f, 1.12f));
     const auto& V = GetWorld()->GetGameState<AHappyMartState>()->View;
     const bool bArmful = !bFlat && V.Loot.ContainsByPredicate([this](const FMartLootView& L) { return L.bHeavy && L.Owner == Slot && !L.bDelivered; });
     A->Arms = Clip(TEXT("Segurar"));
@@ -632,6 +634,13 @@ void AMartProp::OnRep_Kind() {
 void AMartProp::Tick(float Dt) {
     Super::Tick(Dt);
     if (Kind != Cart) { SetActorTickEnabled(false); return; }
+    if (!Rattle) if (const auto* Stage = AMartStage::Find(GetWorld())) if (USoundBase* S = Stage->Noise(TEXT("RodaCarrinho")))
+        Rattle = UGameplayStatics::SpawnSoundAttached(S, Box, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, .01f, 1, 0, Stage->GetNear());
+    if (Rattle) {
+        const float Fast = FMath::Clamp(float(GetVelocity().Size2D()) / 320, 0.f, 1.f);
+        Rattle->SetVolumeMultiplier(FMath::Max(.01f, Fast * .9f));
+        Rattle->SetPitchMultiplier(.8f + .45f * Fast);
+    }
     if (!HasAuthority() || !Box->IsSimulatingPhysics() || GetActorUpVector().Z < .7f) return;
     const FVector V = Box->GetPhysicsLinearVelocity(), N = Nose().GetSafeNormal2D(), S(-N.Y, N.X, 0);
     const float Along = V | N, Across = V | S;
@@ -659,5 +668,10 @@ void AMartProp::OnBump(UPrimitiveComponent*, AActor*, UPrimitiveComponent* Their
 }
 
 void AMartProp::Bang_Implementation(FVector_NetQuantize Where, float Loud) {
-    if (auto* Stage = AMartStage::Find(GetWorld())) Stage->Sound(Kind == Carton ? Stage->Thud : Stage->Clang, Where, Loud, Kind == Cart ? .8f : FMath::FRandRange(1.1f, 1.5f));
+    const auto* Stage = AMartStage::Find(GetWorld());
+    if (!Stage) return;
+    static const char Made[] = "SLLCCLCSVCSCLVSC"; // same order as the products: sack, can, carton, glass
+    const char M = Kind == Cart ? 'K' : Kind == Carton ? 'C' : Made[FMath::Abs(Kind) % 16];
+    const TCHAR* Name = M == 'K' ? TEXT("ImpCarrinho") : M == 'C' ? TEXT("ImpCaixa") : M == 'S' ? TEXT("ImpSaco") : M == 'V' ? TEXT("ImpVidro") : TEXT("ImpLata");
+    Stage->Hear(Name, M == 'C' || M == 'L' ? 3 : 2, Where, Loud, FMath::FRandRange(.92f, 1.08f));
 }

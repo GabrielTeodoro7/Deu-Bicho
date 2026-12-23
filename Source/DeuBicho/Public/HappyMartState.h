@@ -6,6 +6,7 @@
 #include "GameFramework/SaveGame.h"
 #include "HappyMart.h"
 #include "HappyMartState.generated.h"
+namespace deubicho { struct FLine; }
 
 UENUM(BlueprintType)
 enum class EMartAction : uint8 {
@@ -19,6 +20,7 @@ class DEUBICHO_API UMartSave : public USaveGame {
     GENERATED_BODY()
 public:
     UPROPERTY() int32 Night = 1;
+    UPROPERTY() int32 Story = 0; // 0 new, 1 opening seen, 2 met Dom Guaxin
     UPROPERTY() int32 Pantry = 4;
     UPROPERTY() int32 Best = 1;
 };
@@ -105,6 +107,7 @@ public:
     virtual void PlayerTick(float DeltaTime) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     int32 GetSlot() const { return Slot; }
+    const deubicho::FLine* Speaking() const;
     UFUNCTION(Exec) void Noite(int32 Night);
     UFUNCTION(Exec) void Ir(int32 X, int32 Y);
     UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
@@ -115,6 +118,15 @@ private:
     double NextInputTime = 0;
     void Watch(const struct FMartMemberView& Self, const struct FMartView& View);
     int32 Seen = 0, Shut = -1;
+    struct FScene { FName Where; const deubicho::FLine* Lines; int32 Count; };
+    TArray<FScene> Scenes;
+    int32 Line = 0;
+    double LineAt = 0;
+    bool bLeave = false;
+    UPROPERTY() TObjectPtr<class UAudioComponent> Music;
+    void Begin(FName Where, const deubicho::FLine* Lines, int32 Count);
+    void Open();
+    bool PlayScene();
     double ScareEnds = 0, NextWord = 0, NextShout = 0;
     TSharedPtr<class IVoiceCapture> Mic;
     float Loud = 0;

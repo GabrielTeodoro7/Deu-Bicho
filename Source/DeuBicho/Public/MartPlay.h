@@ -6,6 +6,7 @@
 #include "GameFramework/HUD.h"
 #include "MartPlay.generated.h"
 
+namespace deubicho { struct FAnnouncement; struct FLine; }
 class AHappyMartState;
 class UAnimSequence;
 class UAudioComponent;
@@ -43,6 +44,15 @@ public:
         return bPlaced ? FMath::Clamp(1.1f - float(Near2D) / 900, 0.f, 1.f) : 0;
     }
     USoundAttenuation* GetNear() const { return Near; }
+    // Synthesised by som_loja.py. A name ending in a number picks a variant.
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USoundBase>> Noises;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> NoiseNames;
+    USoundBase* Noise(const TCHAR* Name, int32 Variants = 0) const;
+    void Hear(const TCHAR* Name, int32 Variants, const FVector& Where, float Volume, float Pitch = 1) const { Sound(Noise(Name, Variants), Where, Volume, Pitch); }
+    void Hear2D(const TCHAR* Name, int32 Variants, float Volume) const;
+    const deubicho::FAnnouncement* Ad = nullptr; // what the loudspeaker is saying between orders
+    const deubicho::FLine* Radio = nullptr;
+    float AdAge = 0;
     void Scare(); // points the stage camera at his face
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
@@ -87,6 +97,12 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Hinges[5];
     float Swing[5] = {}, Ajar[5] = {};
     int32 Inside[5] = {-1, -1, -1, -1, -1};
+    UPROPERTY() TObjectPtr<UAudioComponent> Hum;
+    UPROPERTY() TObjectPtr<UAudioComponent> Beds[3];
+    float NextFar = 24;
+    int32 Slot = -1;
+    bool bLit = true;
+    void Mix(const AHappyMartState& State, float Dt);
     TArray<int32> Mood; // last status seen of each member
     bool bStruck = false;
     UPROPERTY() TObjectPtr<UBoxComponent> DoorWall;

@@ -132,6 +132,7 @@ private:
     UPROPERTY() TObjectPtr<UBoxComponent> Box;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Look;
     double Quiet = 0;
+    UPROPERTY() TObjectPtr<class UAudioComponent> Rattle;
     UFUNCTION() void OnRep_Kind();
     UFUNCTION() void OnBump(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, FVector Push, const FHitResult& Hit);
     UFUNCTION(NetMulticast, Unreliable) void Bang(FVector_NetQuantize Where, float Loud);
