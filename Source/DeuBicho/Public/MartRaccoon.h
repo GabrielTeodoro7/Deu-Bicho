@@ -93,7 +93,7 @@ public:
     AMartProp();
     virtual void BeginPlay() override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
-    static AMartProp* Spawn(UWorld* World, int32 Kind, const FTransform& At, const FVector& Velocity = FVector::ZeroVector);
+    static AMartProp* Spawn(UWorld* World, int32 What, const FTransform& At, const FVector& Velocity = FVector::ZeroVector);
     static constexpr int32 Cart = -1, Carton = -2; // 0 and up are store products
     UPROPERTY(ReplicatedUsing=OnRep_Kind) int32 Kind = -100;
 private:

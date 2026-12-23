@@ -32,8 +32,8 @@ static AMartRaccoon* Body(const UWorld* World, int32 Slot) {
     return nullptr;
 }
 
-AMartStage* AMartStage::Find(const UWorld* World) {
-    for (TActorIterator<AMartStage> It(World); It; ++It) return *It;
+AMartStage* AMartStage::Find(const UWorld* In) {
+    for (TActorIterator<AMartStage> It(In); It; ++It) return *It;
     return nullptr;
 }
 
@@ -146,7 +146,10 @@ void AMartStage::BeginPlay() {
         ChaseVoice = UGameplayStatics::SpawnSound2D(this, Chase, .8f, 1, 0, nullptr, false, false);
         if (ChaseVoice) ChaseVoice->Stop();
     }
-    for (TActorIterator<AActor> It(GetWorld()); It; ++It) if (It->ActorHasTag(TEXT("Rede"))) Mains.Add(*It);
+    for (TActorIterator<AActor> It(GetWorld()); It; ++It) {
+        if (It->ActorHasTag(TEXT("Rede"))) Mains.Add(*It);
+        if (It->ActorHasTag(TEXT("Doca"))) Shutter = *It;
+    }
 }
 
 void AMartStage::Tick(float Dt) {
@@ -243,14 +246,37 @@ void AMartStage::ShowItems(const AHappyMartState& State, float Dt) {
             const auto* Taker = Body(GetWorld(), L.Owner);
             float& T = Flying.FindOrAdd(i);
             T += Dt / .55f;
-            if (!Taker || T >= 1) { Shown.Remove(i); Flying.Remove(i); continue; }
+            if (!Taker || T >= 1) { Shown.Remove(i); Flying.Remove(i); }
+            else {
             const float K = FMath::Clamp((T - .3f) / .7f, 0.f, 1.f);
             const FVector Hand = Taker->GetActorLocation() + Taker->GetActorRotation().RotateVector(FVector(-16, 0, 22));
             Items[i]->SetVisibility(true);
             Items[i]->SetWorldLocation(FMath::Lerp(Shown[i], Hand, K * K * (3 - 2 * K)) + FVector(0, 0, 26 * FMath::Sin(K * PI)));
-            Items[i]->SetWorldScale3D(FVector(2.1f * (1 - .7f * K)));
+            Items[i]->SetWorldScale3D(FVector(2.1f * (1 - .55f * K)));
+            }
+        }
+        if (!Holder && !Shown.Contains(i) && L.Owner >= 0 && !L.bDelivered) { // what is stolen sticks out of the pack, so friends see who is worth saving
+            int32 Rank = 0;
+            for (int32 j = 0; j < i; ++j) Rank += V.Loot[j].Owner == L.Owner && !V.Loot[j].bHeavy && !V.Loot[j].bDelivered;
+            const auto* Thief = Body(GetWorld(), L.Owner);
+            if (Thief && Rank < 5 && !Thief->IsHidden()) {
+                const FTransform Back = Thief->GetMesh()->GetSocketTransform(TEXT("peito"));
+                const FQuat Turn = Thief->GetMesh()->GetComponentQuat(); // the model looks along +Y
+                Items[i]->SetVisibility(true);
+                Items[i]->SetWorldScale3D(FVector(.95f));
+                Items[i]->SetWorldLocationAndRotation(Back.GetLocation() + Turn.RotateVector(FVector((Rank % 3 - 1) * 7, -19 - Rank / 3 * 5, 13)), Turn * FRotator(0, Rank * 50, (Rank % 3 - 1) * 14).Quaternion());
+            }
+        }
+        if (L.bDelivered) { // the haul piles up by the door
+            int32 Rank = 0;
+            for (int32 j = 0; j < i; ++j) Rank += V.Loot[j].bDelivered;
+            Items[i]->SetVisibility(true);
+            Items[i]->SetWorldLocationAndRotation(FVector(-1655 + Rank % 3 * 26, 668 + Rank / 3 % 2 * 24, Rank / 6 * 34), FRotator(0, Rank * 37, 0));
         }
     }
+    // The way out opens as the crew holds the dock.
+    Lift = FMath::FInterpTo(Lift, V.Outcome > 0 && V.Outcome < 4 ? 1.f : FMath::Clamp(V.Hold, 0.f, 1.f), Dt, 1.6f);
+    if (Shutter) Shutter->SetActorLocation(FVector(Shutter->GetActorLocation().X, Shutter->GetActorLocation().Y, Lift * 255));
     const auto Show = [&](UStaticMeshComponent* C, int32 Cell) {
         C->SetVisibility(Cell >= 0);
         if (Cell >= 0) C->SetWorldLocationAndRotation(At(Cell) + FVector(30, 62, .5f), FRotator(0, 25, 0));
@@ -444,7 +470,7 @@ void AMartHUD::DrawHUD() {
     DrawRect(FLinearColor(1, 1, 1, .14f), 60 * K, 124 * K, 300 * K, 14 * K);
     DrawRect(Gold, 60 * K, 124 * K, 300 * K * FMath::Clamp(float(V.Delivered) / FMath::Max(1, V.Required), 0.f, 1.f), 14 * K);
     Text(FString::Printf(TEXT("%d/%d  +%d"), V.Delivered, V.Required, Me.PackValue), 374 * K, 114 * K, Gold, 18, false);
-    if (V.Hold > 0) Text(FString::Printf(TEXT("SEGURA!  %.1f"), V.Hold), W / 2, H * .26f, Mint, 52, true);
+    if (V.Hold > 0) Text(FString::Printf(TEXT("SEGURA!  %.0f%%"), V.Hold * 100), W / 2, H * .26f, Mint, 52, true);
     static const TCHAR* Moods[] = {TEXT(""), TEXT("ele ouviu alguma coisa"), TEXT("CORRE!"), TEXT("ele está te procurando")};
     if (V.Alert > 0 && V.Alert < 4) Text(Moods[V.Alert], W / 2, H * .09f, Red, V.Alert == 2 ? 58 + int32(4 * FMath::Sin(Now * 14)) : 26, true);
     static const TCHAR* Names[] = {TEXT("inteiro"), TEXT("ferido"), TEXT("caído"), TEXT("sangrando"), TEXT("carregado"), TEXT("preso"), TEXT("levantando"), TEXT("morto"), TEXT("tonto"), TEXT("fugiu")};

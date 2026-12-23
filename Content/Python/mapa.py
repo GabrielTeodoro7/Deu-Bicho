@@ -70,6 +70,7 @@ def montar():
             elif c == 'H': por('Esconderijo' if (i+j) % 2 else 'MesaPromo', x, y)   # um guaxinim agachado cabe embaixo
             elif (i, j) == (8, 3): por('Palete', x, y, k=.3)
     por('Gerador', 0, -285); por('Seguranca', -800, 545); por('Achados', 800, 570); por('Doca', -1793, 800, yaw=-90)
+    d = por('DocaPorta', -1789, 800, yaw=-90); d.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE); d.set_editor_property('tags', ['Doca'])
     for y in range(-800, 601, 200): por('Geladeira', -1755, y, yaw=-90)
     for x in (500, 700, 900, 1100, 1300): por('Geladeira', x, -1155)
     for y in range(200, 1001, 200): por('Geladeira', 1755, y, yaw=90)

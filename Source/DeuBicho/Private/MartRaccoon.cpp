@@ -37,7 +37,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         const int32 Index = Container.GetPoseBoneIndexForBoneName(Name);
         if (Index == INDEX_NONE) return;
         const FCompactPoseBoneIndex B = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
-        if (B == INDEX_NONE) return;
+        if (B.GetInt() == INDEX_NONE) return;
         const FQuat Q = World.GetComponentSpaceTransform(B).GetRotation();
         Out.Pose[B].SetRotation(Out.Pose[B].GetRotation() * (Q.Inverse() * FQuat(Axis, FMath::DegreesToRadians(Degrees)) * Q));
     }
@@ -274,7 +274,7 @@ void AMartRaccoon::ShowOnce_Implementation(uint8 Move) {
 }
 
 void AMartRaccoon::Throw() {
-    const FRotator Aim(FMath::ClampAngle(GetControlRotation().Pitch + 14, -20, 50), GetControlRotation().Yaw, 0);
+    const FRotator Aim(FMath::ClampAngle(GetControlRotation().Pitch + 14., -20., 50.), GetControlRotation().Yaw, 0);
     AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(Aim, GetActorLocation() + FVector(0, 0, 34) + Aim.Vector() * 38), Aim.Vector() * 950 + GetVelocity() * .5f);
     ShowOnce(1);
 }
@@ -370,11 +370,11 @@ void AMartProp::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
     DOREPLIFETIME_CONDITION(AMartProp, Kind, COND_InitialOnly);
 }
 
-AMartProp* AMartProp::Spawn(UWorld* World, int32 Kind, const FTransform& At, const FVector& Velocity) {
+AMartProp* AMartProp::Spawn(UWorld* World, int32 What, const FTransform& At, const FVector& Velocity) {
     auto* P = World->SpawnActorDeferred<AMartProp>(StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-    P->Kind = Kind;
+    P->Kind = What;
     P->FinishSpawning(At);
-    if (Kind >= 0) P->SetLifeSpan(75); // shortcut: loose groceries vanish, pool them if a shift ever needs hundreds
+    if (What >= 0) P->SetLifeSpan(75); // shortcut: loose groceries vanish, pool them if a shift ever needs hundreds
     if (!Velocity.IsZero()) {
         P->Box->SetPhysicsLinearVelocity(Velocity);
         P->Box->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * 260);

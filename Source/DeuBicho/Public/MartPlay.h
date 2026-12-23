@@ -28,7 +28,7 @@ public:
     AMartStage();
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-    static AMartStage* Find(const UWorld* World);
+    static AMartStage* Find(const UWorld* In);
     static FVector World(double X, double Y) { return FVector(X - 1600, Y - 1000, 0); } // rules cm to level cm
     static FVector At(int32 Cell) { return World(Cell % Dock::Width * Dock::CellCm, Cell / Dock::Width * Dock::CellCm); }
     const UAnimSequence* Clip(const FName& Name) const;
@@ -73,9 +73,10 @@ private:
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Guard;
     UPROPERTY() TObjectPtr<UCapsuleComponent> GuardBody;
     UPROPERTY() TObjectPtr<UAudioComponent> ChaseVoice;
+    UPROPERTY() TObjectPtr<AActor> Shutter; // the dock's roller door, tagged Doca by mapa.py
     UPROPERTY() TArray<TObjectPtr<AActor>> Mains; // lights on the store's power
     FVector GuardPos = FVector::ZeroVector;
-    float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100;
+    float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100, Lift = 0;
     int32 LastAlert = 0;
     uint8 LastAct = 0;
     FName Idle = TEXT("F_Procurar");
