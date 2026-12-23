@@ -294,6 +294,25 @@ void AHappyMartState::Omen_Implementation(uint8 What,FVector_NetQuantize Where,u
     if (auto* Stage=AMartStage::Find(GetWorld())) Stage->Omen(What,Where,Who);
 }
 
+void AHappyMartState::Finish(int32 Food) {
+    if (!HasAuthority() || !Save || !Mission.State().Running()) return;
+    const int32 Need=Mission.State().Round.LootTarget;
+    const_cast<FHeistSession&>(Mission.State()).ExpireMission();
+    Publish();
+    auto C=UMartSave::Open(Save->Book);
+    for (int32 Bit=1;Bit<=int32(deubicho::EClue::Door);Bit<<=1) if (C.Find(static_cast<deubicho::EClue>(Bit))) { View.Clue=Bit; break; }
+    C.Night(Food,Need,true,false);
+    if (C.debt==0) View.Supper=int32(C.Split(0));
+    View.Delivered=Food;
+    View.Outcome=Food>=Need ? 1 : 2;
+    Write(C);
+}
+
+void AMartController::Mesa(int32 Food) {
+#if !UE_BUILD_SHIPPING
+    if (auto* GS=GetWorld()->GetGameState<AHappyMartState>(); GS && HasAuthority()) GS->Finish(Food);
+#endif
+}
 void AMartController::Piloto() {
 #if !UE_BUILD_SHIPPING
     if (auto* GS=GetWorld()->GetGameState<AHappyMartState>(); GS && HasAuthority()) GS->Pilot();

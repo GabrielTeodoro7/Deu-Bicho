@@ -852,9 +852,9 @@ void AMartController::Table(const FMartView& V) {
         if (bGo) State->Deal(Cut);
         return;
     }
-    static const FKey Digits[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six};
+    static const FKey Digits[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
     const auto All = Options(C);
-    for (int32 i = 0; i < All.Num() && i < 6; ++i) if (WasInputKeyJustPressed(Digits[i])) { State->Decide(All[i]); return; }
+    for (int32 i = 0; i < All.Num() && i < 9; ++i) if (WasInputKeyJustPressed(Digits[i])) { State->Decide(All[i]); return; }
     if (WasInputKeyJustPressed(EKeys::L)) State->HandCan();
     if (!bGo || (C.Finale() && C.Ending() == deubicho::EEnding::None)) return; // the last question has no way around
     auto* Save = UMartSave::Load(this);
@@ -1027,30 +1027,31 @@ void AMartHUD::DrawHUD() {
         static const TCHAR* Ends[] = {TEXT(""), TEXT("FUGA PERFEITA"), TEXT("FUGA PARCIAL"), TEXT("FUGA DE EMERGÊNCIA"), TEXT("O DIA AMANHECEU"), TEXT("DEU BICHO!")};
         static const TCHAR* Notes[] = {TEXT(""), TEXT("Jantar para todo mundo. A caçula guardou um pedaço para você."), TEXT("Tem comida na mesa. E um lugar vazio."), TEXT("Saíram correndo. A comida ficou."), TEXT("Os clientes chegaram. Explique o guaxinim."), TEXT("O Fiscal agradece a preferência.")};
         const int32 E = FMath::Clamp(V.Outcome, 0, 5);
+        const float Mid = E < 4 && PC->Stage->Badges.Num() ? W * .39f : W / 2; // the badge needs its side of the screen
         DrawRect(FLinearColor(0, 0, 0, .82f), 0, 0, W, H);
-        DrawRect(E > 3 ? Red : Gold, W * .3f, H * .335f, W * .4f, 5 * K);
-        Text(Ends[E], W / 2, H * .355f, E > 3 ? Red : Gold, 92, true);
+        DrawRect(E > 3 ? Red : Gold, Mid - W * .2f, H * .335f, W * .4f, 5 * K);
+        Text(Ends[E], Mid, H * .355f, E > 3 ? Red : Gold, 92, true);
         const auto C = UMartSave::Open(V.Book);
-        Text(Notes[E], W / 2, H * .47f, White, 26, true, true);
-        Text(FString::Printf(TEXT("comida %d de %d     %d pontos"), V.Delivered, V.Required, V.Score), W / 2, H * .515f, White, 26, true);
-        Text(FString::Printf(TEXT("despensa %d"), C.pantry) + (C.chapter > 1 ? FString::Printf(TEXT("     dívida %d jantares     latas %d"), C.debt, C.cans) : FString()), W / 2, H * .56f, Gold, 22, true);
+        Text(Notes[E], Mid, H * .47f, White, 26, true, true);
+        Text(FString::Printf(TEXT("comida %d de %d     %d pontos"), V.Delivered, V.Required, V.Score), Mid, H * .515f, White, 26, true);
+        Text(FString::Printf(TEXT("despensa %d"), C.pantry) + (C.chapter > 1 ? FString::Printf(TEXT("     dívida %d jantares     latas %d"), C.debt, C.cans) : FString()), Mid, H * .56f, Gold, 22, true);
         static const TCHAR* Suppers[] = {TEXT(""), TEXT("Hoje todo mundo comeu."), TEXT("Faltou comida. A despensa cobriu."), TEXT("Faltou comida. A toca vizinha dividiu o que tinha."), TEXT("Faltou comida. Uma cesta apareceu na porta. A dívida subiu 6.")};
-        if (V.Supper) Text(Suppers[FMath::Clamp(V.Supper, 0, 4)], W / 2, H * .6f, V.Supper == 1 ? Mint : Red, 19, true, true);
+        if (V.Supper) Text(Suppers[FMath::Clamp(V.Supper, 0, 4)], Mid, H * .6f, V.Supper == 1 ? Mint : Red, 19, true, true);
         if (V.Clue) {
             static const TCHAR* Clues[] = {TEXT("um crachá: BETO, turno da noite, desde 1996"), TEXT("o caderno do Dom. 1996: \"Beto, uma porta\""), TEXT("a fita: dois guaxinins entram. Um sai"), TEXT("cartões de ponto com entrada e sem saída"),
                 TEXT("um cartaz da rede: \"Funcionários que não vão embora\""), TEXT("a receita da Conserva 96"), TEXT("um contrato assinado: Domingos"), TEXT("a gravação da porta")};
-            Text(FString(TEXT("NA FITA   ")) + Clues[FMath::Clamp(FMath::CountTrailingZeros(uint32(V.Clue)), 0u, 7u)], W / 2, H * .635f, FLinearColor(.6f, .8f, 1), 18, true, true);
+            Text(FString(TEXT("NA FITA   ")) + Clues[FMath::Clamp(FMath::CountTrailingZeros(uint32(V.Clue)), 0u, 7u)], Mid, H * .635f, FLinearColor(.6f, .8f, 1), 18, true, true);
         }
         float Y = H * .69f;
-        if (!PC->HasAuthority()) Text(TEXT("quem abriu a sala decide a mesa"), W / 2, Y, FLinearColor(1, 1, 1, .5f), 18, true, true);
+        if (!PC->HasAuthority()) Text(TEXT("quem abriu a sala decide a mesa"), Mid, Y, FLinearColor(1, 1, 1, .5f), 18, true, true);
         else if (C.Pending()) {
-            Text(FString::Printf(TEXT("<   família %d     Dom Guaxin %d   >"), C.haul - PC->Cut, PC->Cut), W / 2, Y, Gold, 34, true);
-            Text(C.haul - PC->Cut < C.table ? TEXT("A / D divide     ENTER fecha a mesa     assim falta comida em casa") : TEXT("A / D divide     ENTER fecha a mesa"), W / 2, Y + 54 * K, White, 17, true, true);
+            Text(FString::Printf(TEXT("<   família %d     Dom Guaxin %d   >"), C.haul - PC->Cut, PC->Cut), Mid, Y, Gold, 34, true);
+            Text(C.haul - PC->Cut < C.table ? TEXT("A / D divide     ENTER fecha a mesa     assim falta comida em casa") : TEXT("A / D divide     ENTER fecha a mesa"), Mid, Y + 54 * K, White, 17, true, true);
         } else {
             const auto All = AMartController::Options(C);
-            for (int32 i = 0; i < All.Num() && i < 6; ++i, Y += 30 * K) for (const auto& O : GOptions) if (O.What == All[i]) Text(FString::Printf(TEXT("%d   %s"), i + 1, O.Text), W / 2, Y, White, 18, true, true);
-            if (C.cans > 0 && C.chapter > 1) { Text(FString::Printf(TEXT("L   entregar uma lata ao Dom   (dívida -%d)"), C.CanPrice()), W / 2, Y, White, 18, true, true); Y += 30 * K; }
-            Text(C.Ending() != deubicho::EEnding::None ? TEXT("R   o fim") : C.Finale() ? TEXT("Às 6h, alguém precisa segurar a porta.") : E > 3 ? TEXT("R   tentar de novo") : TEXT("R   próxima noite"), W / 2, Y + 8 * K, Mint, 28, true);
+            for (int32 i = 0; i < All.Num() && i < 9; ++i, Y += 30 * K) for (const auto& O : GOptions) if (O.What == All[i]) Text(FString::Printf(TEXT("%d   %s"), i + 1, O.Text), Mid, Y, White, 18, true, true);
+            if (C.cans > 0 && C.chapter > 1) { Text(FString::Printf(TEXT("L   entregar uma lata ao Dom   (dívida -%d)"), C.CanPrice()), Mid, Y, White, 18, true, true); Y += 30 * K; }
+            Text(C.Ending() != deubicho::EEnding::None ? TEXT("R   o fim") : C.Finale() ? TEXT("Às 6h, alguém precisa segurar a porta.") : E > 3 ? TEXT("R   tentar de novo") : TEXT("R   próxima noite"), Mid, Y + 8 * K, Mint, 28, true);
         }
         const auto& Badges = PC->Stage->Badges;
         if (E < 4 && Badges.Num()) { // surviving the night earns a look at the next badge

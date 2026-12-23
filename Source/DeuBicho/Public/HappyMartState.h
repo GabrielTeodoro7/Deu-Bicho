@@ -132,6 +132,7 @@ public:
     UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
     UFUNCTION(Exec) void Filmar(); // testing: 15 pictures a second into Saved/Filme.mjpeg
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
+    UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food
     UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
     UFUNCTION(Exec) void Presagio(int32 What); // testing: one omen now
     UPROPERTY() TObjectPtr<class AMartStage> Stage;
@@ -187,6 +188,7 @@ public:
     bool BeginShift(const TArray<AMartController*>& Players, int32 Seed, int32 Buddies = 0);
     void Order(EBuddyOrder What);
     void Pilot();
+    void Finish(int32 Food);
     void Portend(int32 What);
     // Between nights, host only.
     void Deal(int32 ToDon);

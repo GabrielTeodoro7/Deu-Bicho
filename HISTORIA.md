@@ -1,8 +1,7 @@
 # História e campanha
 
-**Já existe no jogo:** o capítulo 1 (HappyMart), o Fiscal, o Açougueiro (noite 3), a despensa e os cinco crachás do Beto.
-**Pronto em código, ainda não ligado ao jogo:** as regras da campanha (`Rules/Campaign.h`) e 120 falas (`Rules/Script.h`).
-**Todo o resto deste documento é plano.**
+**Já existe no jogo:** o HappyMart, os quatro monstros de `MONSTROS.md`, a toca da família, o escritório do Dom Guaxin, a dívida, a mesa que divide a comida, as escolhas, as pistas na fita e os quatro finais.
+**Ainda é plano:** os lugares dos capítulos 2 a 7. Hoje as 16 noites acontecem todas no HappyMart, que fica mais escuro e mais cheio de monstros, e as escolhas desses capítulos são só texto. O Cliente das 23h, o Imitador, a Estoquista, a Embaladora e o Provador não existem.
 
 ## A ideia
 Em 1996, a Rede Feliz, dona do HappyMart, criou a **Conserva 96** para nunca mais jogar comida fora. Funcionou bem demais: a Conserva não distingue presunto de quem come o presunto. Quem prova não morre, não envelhece e nunca mais fica cheio. Continua para sempre fazendo **a última coisa que queria**.
