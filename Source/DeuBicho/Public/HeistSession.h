@@ -191,6 +191,12 @@ struct FHeistSession {
     return true;
   }
   // Achados e Perdidos costs the only spare fuse and blacks out the store.
+  // Dropped on the way to the cage: back on shaky feet.
+  bool Slip(int m) {
+    if (!Running() || !Valid(m) || Crew[m].state!=S::Captured || AtCage(Crew[m])) return false;
+    Recover(m);
+    return true;
+  }
   bool ReturnAtCounter(int m,int target,int counter) {
     if (!Free(m) || !Valid(target) || Crew[m].cell!=counter || !Crew[target].online ||
         !Fuse || Returned || Crew[target].state!=S::Dead || !Power.powered(Circuit::Lights)) return false;

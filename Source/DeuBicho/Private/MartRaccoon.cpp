@@ -17,6 +17,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
+#include "Net/VoiceConfig.h"
 #include "Sound/SoundBase.h"
 
 using FMart = deubicho::HappyMart;
@@ -28,12 +29,26 @@ static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32
 struct FMartAnimProxy : public FAnimInstanceProxy {
     explicit FMartAnimProxy(UAnimInstance* Owner) : FAnimInstanceProxy(Owner) {}
     TArray<UMartAnim::FLayer> Layers;
-    float Tail = 0;
+    float Tail = 0, Mouth = 0, ArmsWeight = 0;
+    const UAnimSequence* Arms = nullptr;
+    // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
+    static void Bend(FPoseContext& Out, FCSPose<FCompactPose>& World, FName Name, const FVector& Axis, float Degrees) {
+        const FBoneContainer& Container = Out.Pose.GetBoneContainer();
+        const int32 Index = Container.GetPoseBoneIndexForBoneName(Name);
+        if (Index == INDEX_NONE) return;
+        const FCompactPoseBoneIndex B = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+        if (B == INDEX_NONE) return;
+        const FQuat Q = World.GetComponentSpaceTransform(B).GetRotation();
+        Out.Pose[B].SetRotation(Out.Pose[B].GetRotation() * (Q.Inverse() * FQuat(Axis, FMath::DegreesToRadians(Degrees)) * Q));
+    }
     virtual void PreUpdate(UAnimInstance* Owner, float Dt) override {
         FAnimInstanceProxy::PreUpdate(Owner, Dt);
         const auto* A = CastChecked<UMartAnim>(Owner);
         Layers = A->Layers;
         Tail = A->Tail;
+        Mouth = A->Mouth;
+        Arms = A->Arms;
+        ArmsWeight = A->ArmsWeight;
     }
     virtual bool Evaluate(FPoseContext& Out) override {
         Out.ResetToRefPose();
@@ -46,19 +61,22 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             const float W = i ? FMath::SmoothStep(0.f, 1.f, L.Weight) : 1.f;
             for (const FCompactPoseBoneIndex B : Out.Pose.ForEachBoneIndex()) Out.Pose[B].BlendWith(Next.Pose[B], W);
         }
-        if (FMath::Abs(Tail) > .1f) {
-            static const FName Bones[] = {TEXT("rabo1"), TEXT("rabo2"), TEXT("rabo3"), TEXT("rabo4")};
+        if (Arms && ArmsWeight > .01f) {
+            FPoseContext Held(Out);
+            Held.ResetToRefPose();
+            FAnimationPoseData Data(Held);
+            Arms->GetAnimationPose(Data, FAnimExtractContext(0., false));
             const FBoneContainer& Container = Out.Pose.GetBoneContainer();
+            for (const FCompactPoseBoneIndex B : Out.Pose.ForEachBoneIndex()) {
+                const FString Name = Container.GetReferenceSkeleton().GetBoneName(Container.MakeMeshPoseIndex(B).GetInt()).ToString();
+                if (Name.StartsWith(TEXT("braco")) || Name.StartsWith(TEXT("antebraco")) || Name.StartsWith(TEXT("mao"))) Out.Pose[B].BlendWith(Held.Pose[B], ArmsWeight);
+            }
+        }
+        if (FMath::Abs(Tail) > .1f || Mouth > .01f) {
             FCSPose<FCompactPose> World;
             World.InitPose(Out.Pose);
-            for (const FName Name : Bones) {
-                const int32 Index = Container.GetPoseBoneIndexForBoneName(Name);
-                if (Index == INDEX_NONE) continue;
-                const FCompactPoseBoneIndex B = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
-                if (B == INDEX_NONE) continue;
-                const FQuat Q = World.GetComponentSpaceTransform(B).GetRotation(); // bend around the world's up, whatever the bone axes
-                Out.Pose[B].ConcatenateRotation(Q.Inverse() * FQuat(FVector::UpVector, FMath::DegreesToRadians(Tail)) * Q);
-            }
+            for (const TCHAR* Name : {TEXT("rabo1"), TEXT("rabo2"), TEXT("rabo3"), TEXT("rabo4")}) Bend(Out, World, Name, FVector::UpVector, Tail);
+            Bend(Out, World, TEXT("queixo"), FVector::ForwardVector, -26 * Mouth); // the model looks along +Y
         }
         return true;
     }
@@ -138,19 +156,19 @@ float UMartMovement::GetMaxSpeed() const {
 }
 bool UMartMovement::CanAttemptJump() const {
     const auto* R = Cast<AMartRaccoon>(CharacterOwner);
-    return R && R->Pace() > FMart::CrawlPace + 50 && Super::CanAttemptJump();
+    return R && R->Pace() > FMart::CrawlPace + 45 && Super::CanAttemptJump();
 }
 
 // ---------------------------------------------------------------- pawn
 AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefaultSubobjectClass<UMartMovement>(ACharacter::CharacterMovementComponentName)) {
     PrimaryActorTick.bCanEverTick = true;
     bUseControllerRotationYaw = false;
-    GetCapsuleComponent()->InitCapsuleSize(27, 62);
+    GetCapsuleComponent()->InitCapsuleSize(22, 46);
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); // friends never block a corridor
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
     GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, -62), FRotator(0, -90, 0)); // the model faces +Y
-    GetMesh()->SetRelativeScale3D(FVector(1.15));
+    GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, -46), FRotator(0, -90, 0)); // the model faces +Y
+    GetMesh()->SetRelativeScale3D(FVector(.85));
     GetMesh()->SetAnimInstanceClass(UMartAnim::StaticClass());
     auto* M = GetCharacterMovement();
     M->bOrientRotationToMovement = true;
@@ -160,21 +178,21 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     M->GroundFriction = 5;
     M->bUseSeparateBrakingFriction = true;
     M->BrakingFriction = 1.2f; // a short skid when he stops from a sprint
-    M->JumpZVelocity = 390;
+    M->JumpZVelocity = 350;
     M->AirControl = .35f;
-    M->MaxStepHeight = 22;
+    M->MaxStepHeight = 16;
     M->GetNavAgentPropertiesRef().bCanCrouch = true;
-    M->SetCrouchedHalfHeight(46);
+    M->SetCrouchedHalfHeight(33);
     M->bCanWalkOffLedgesWhenCrouching = true;
     M->InitialPushForceFactor = 90;
     M->PushForceFactor = 16000;
     Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
     Arm->SetupAttachment(GetCapsuleComponent());
     Arm->bUsePawnControlRotation = true;
-    Arm->TargetArmLength = 290;
-    Arm->SetRelativeLocation(FVector(0, 0, 40));
-    Arm->SocketOffset = FVector(0, 42, 22);
-    Arm->ProbeSize = 13;
+    Arm->TargetArmLength = 235;
+    Arm->SetRelativeLocation(FVector(0, 0, 32));
+    Arm->SocketOffset = FVector(0, 34, 16);
+    Arm->ProbeSize = 10;
     Arm->bEnableCameraLag = true;
     Arm->CameraLagSpeed = 11;
     Arm->CameraLagMaxDistance = 60;
@@ -193,6 +211,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
 void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const {
     Super::GetLifetimeReplicatedProps(Out);
     DOREPLIFETIME(AMartRaccoon, Slot);
+    DOREPLIFETIME_CONDITION(AMartRaccoon, Voice, COND_SkipOwner);
 }
 
 void AMartRaccoon::BeginPlay() {
@@ -222,6 +241,11 @@ float AMartRaccoon::Pace() const {
     return FMart::Pace(bRun ? EStealthMove::Run : EStealthMove::Walk);
 }
 
+bool AMartRaccoon::Dragged() const {
+    const auto* Me = Self();
+    return Me && Me->Status == int32(EStatus::Captured) && Me->Cell != GetWorld()->GetGameState<AHappyMartState>()->View.Cage;
+}
+
 bool AMartRaccoon::IsRunning() const {
     return !bIsCrouched && CastChecked<UMartMovement>(GetCharacterMovement())->bRun && GetVelocity().Size2D() > 220;
 }
@@ -237,21 +261,21 @@ void AMartRaccoon::Drive(const FVector& Stick, bool bRun, bool bCrouch, float Fo
     const float T = GetWorld()->GetTimeSeconds(), S = bCalm ? 0 : Trauma * Trauma;
     Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, FovBase + (bCalm ? 0 : Rush * 7), Dt, 4));
     Camera->SetRelativeRotation(FRotator(3 * S * FMath::PerlinNoise1D(T * 17), 3 * S * FMath::PerlinNoise1D(T * 19 + 40), 4 * S * FMath::PerlinNoise1D(T * 15 + 80)));
-    Arm->TargetArmLength = FMath::FInterpTo(Arm->TargetArmLength, bIsCrouched ? 215 : 290 + Rush * 35 - Fear * 30, Dt, 3.5f);
+    Arm->TargetArmLength = FMath::FInterpTo(Arm->TargetArmLength, bIsCrouched ? 165 : 235 + Rush * 30 - Fear * 25, Dt, 3.5f);
     Glow->SetVisibility(true);
     // Squeezed against a wall the camera would sit inside his head.
-    GetMesh()->SetOwnerNoSee(FVector::Dist(Camera->GetComponentLocation(), Arm->GetComponentLocation()) < 75);
+    GetMesh()->SetOwnerNoSee(FVector::Dist(Camera->GetComponentLocation(), Arm->GetComponentLocation()) < 58);
 }
 
 
 void AMartRaccoon::ShowOnce_Implementation(uint8 Move) {
     auto* A = Cast<UMartAnim>(GetMesh()->GetAnimInstance());
-    if (A && Stage) A->Once(Stage->Clip(TEXT("Pegar")), Move ? 2.2f : 1.4f);
+    if (A && Stage) A->Once(Stage->Clip(Move == 2 ? TEXT("PegarPrateleira") : TEXT("Pegar")), Move == 1 ? 2.2f : 1.4f);
 }
 
 void AMartRaccoon::Throw() {
     const FRotator Aim(FMath::ClampAngle(GetControlRotation().Pitch + 14, -20, 50), GetControlRotation().Yaw, 0);
-    AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(Aim, GetActorLocation() + FVector(0, 0, 45) + Aim.Vector() * 45), Aim.Vector() * 950 + GetVelocity() * .5f);
+    AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(Aim, GetActorLocation() + FVector(0, 0, 34) + Aim.Vector() * 38), Aim.Vector() * 950 + GetVelocity() * .5f);
     ShowOnce(1);
 }
 
@@ -271,7 +295,13 @@ void AMartRaccoon::MoveBlockedBy(const FHitResult& Impact) {
 
 void AMartRaccoon::Tick(float Dt) {
     Super::Tick(Dt);
-    if (Stage && !IsHidden()) Animate(Dt);
+    if (!Stage) return;
+    if (Dragged()) SetActorLocationAndRotation(Stage->Trail() + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2), FRotator(0, Stage->GuardFacing() + 180, 0));
+    if (!Talker && !IsLocallyControlled() && GetPlayerState() && GetNetMode() != NM_DedicatedServer && GetNetMode() != NM_Standalone) {
+        Talker = UVOIPTalker::CreateTalkerForPlayer(GetPlayerState()); // their voice comes from their mouth and fades with distance
+        if (Talker) { Talker->Settings.ComponentToAttachTo = GetMesh(); Talker->Settings.AttenuationSettings = Stage->GetNear(); }
+    }
+    if (!IsHidden()) Animate(Dt);
 }
 
 void AMartRaccoon::Animate(float Dt) {
@@ -281,25 +311,35 @@ void AMartRaccoon::Animate(float Dt) {
     const auto* Me = Self();
     const int32 Status = Me ? Me->Status : 0;
     const float Speed = GetVelocity().Size2D();
-    const bool bFlat = Down(Status) || Status == int32(EStatus::Carried);
-    if (Status != LastStatus) {
-        const bool bWasFlat = Down(LastStatus) || LastStatus == int32(EStatus::Carried);
-        if (bFlat && !bWasFlat) A->Once(Clip(TEXT("Cair")), 1.1f);
+    const bool bPulled = Dragged(), bFlat = Down(Status) || Status == int32(EStatus::Carried) || bPulled;
+    if (Status != LastStatus || bFlat != bWasFlat) {
+        if (bFlat && !bWasFlat) A->Once(Clip(TEXT("Cair")), bPulled ? 2.f : 1.1f);
         else if (!bFlat && bWasFlat) A->Once(Clip(TEXT("Levantar")), 1, .25f);
         else if (Status == int32(EStatus::Wounded)) A->Once(Clip(TEXT("Apanhar")), 1, .06f);
         LastStatus = Status;
+        bWasFlat = bFlat;
     }
-    const bool bHeld = A->Busy() && !(Speed > 60 && A->Playing(Clip(TEXT("Pegar"))));
+    const bool bHeld = A->Busy() && !(Speed > 60 && (A->Playing(Clip(TEXT("Pegar"))) || A->Playing(Clip(TEXT("PegarPrateleira"))) || A->Playing(Clip(TEXT("Cocar")))));
     if (!bHeld) {
-        if (bFlat) A->Loop(Clip(Speed > 10 ? TEXT("Rastejar") : TEXT("Caido")), Speed > 10 ? Speed / FMart::CrawlPace : 1, .25f);
+        const bool bHurt = Status == int32(EStatus::Wounded) || Status == int32(EStatus::Recovered);
+        if (bPulled) A->Loop(Clip(TEXT("Rastejar")), 2.3f, .2f); // clawing at the floor
+        else if (bFlat) A->Loop(Clip(Speed > 10 ? TEXT("Rastejar") : TEXT("Caido")), Speed > 10 ? Speed / FMart::CrawlPace : 1, .25f);
         else if (GetCharacterMovement()->IsFalling()) A->Loop(Clip(TEXT("Ar")), 1, .12f);
-        else if (bIsCrouched) Speed > 12 ? A->Loop(Clip(TEXT("Furtivo")), FMath::Max(.5f, Speed / 90), .22f, true) : A->Loop(Clip(TEXT("FurtivoParado")), 1, .25f);
-        else if (Speed > 265) A->Loop(Clip(TEXT("Correr")), Speed / 370, .18f, true);
-        else if (Speed > 12) A->Loop(Clip(TEXT("Andar")), FMath::Clamp(Speed / 170, .45f, 1.5f), .2f, true);
-        else if (Me && Me->bWinded) A->Loop(Clip(TEXT("FurtivoParado")), 2.4f, .35f); // bent over, panting
-        else A->Loop(Clip(TEXT("Parado")), 1 + FearNow * 1.4f, .22f);
+        else if (bIsCrouched) Speed > 12 ? A->Loop(Clip(TEXT("Furtivo")), FMath::Max(.5f, Speed / 80), .22f, true) : A->Loop(Clip(TEXT("FurtivoParado")), 1, .25f);
+        else if (Speed > 235) A->Loop(Clip(TEXT("Correr")), Speed / 340, .18f, true);
+        else if (Speed > 12) A->Loop(Clip(bHurt ? TEXT("Mancar") : TEXT("Andar")), FMath::Clamp(Speed / (bHurt ? 125 : 150), .45f, 1.5f), .2f, true);
+        else if (Me && Me->bWinded) A->Loop(Clip(TEXT("Ofegar")), 1, .35f);
+        else if (Stage->Dread(GetActorLocation()) > .45f) A->Loop(Clip(TEXT("Tremer")), 1, .4f);
+        else A->Loop(Clip(TEXT("Parado")), 1, .25f);
+        Still = Speed < 12 && A->Playing(Clip(TEXT("Parado"))) ? Still + Dt : 0;
+        if (Still > 6) { A->Once(Clip(TEXT("Cocar")), 1, .3f); Still = FMath::FRandRange(-5.f, 0.f); }
     }
-    if (A->Footfall()) Stage->Sound(Stage->Step, GetActorLocation(), bIsCrouched ? .08f : Speed > 265 ? .75f : .3f, FMath::FRandRange(.88f, 1.12f));
+    if (A->Footfall()) Stage->Sound(Stage->Step, GetActorLocation(), bIsCrouched ? .08f : Speed > 235 ? .75f : .3f, FMath::FRandRange(.88f, 1.12f));
+    const auto& V = GetWorld()->GetGameState<AHappyMartState>()->View;
+    const bool bArmful = !bFlat && V.Loot.ContainsByPredicate([this](const FMartLootView& L) { return L.bHeavy && L.Owner == Slot && !L.bDelivered; });
+    A->Arms = Clip(TEXT("Segurar"));
+    A->ArmsWeight = FMath::FInterpTo(A->ArmsWeight, bArmful ? 1.f : 0.f, Dt, 9);
+    A->Mouth = FMath::FInterpTo(A->Mouth, FMath::Max(Voice / 255.f, bPulled ? .6f + .4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 11) : 0.f), Dt, 22);
     // Weight: he leans into turns, the tail lags behind them.
     const float Yaw = GetActorRotation().Yaw, Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / FMath::Max(Dt, .001f);
     LastYaw = Yaw;

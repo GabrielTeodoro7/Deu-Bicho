@@ -33,6 +33,10 @@ public:
     static FVector At(int32 Cell) { return World(Cell % Dock::Width * Dock::CellCm, Cell / Dock::Width * Dock::CellCm); }
     const UAnimSequence* Clip(const FName& Name) const;
     void Sound(USoundBase* What, const FVector& Where, float Volume, float Pitch = 1) const;
+    FVector Trail() const { return GuardPos - FRotator(0, GuardYaw, 0).Vector() * 95; } // where a captive is dragged
+    float GuardFacing() const { return GuardYaw; }
+    float Dread(const FVector& Where) const { return bPlaced ? FMath::Clamp(1.1f - float(FVector::Dist2D(GuardPos, Where)) / 900, 0.f, 1.f) : 0; }
+    USoundAttenuation* GetNear() const { return Near; }
     void Scare(); // points the stage camera at his face
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
@@ -74,6 +78,9 @@ private:
     float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100;
     int32 LastAlert = 0;
     uint8 LastAct = 0;
+    FName Idle = TEXT("F_Procurar");
+    TMap<int32, FVector> Shown; // where each item was last drawn, so a grab can be seen
+    TMap<int32, float> Flying;
     bool bPlaced = false;
 
     UStaticMeshComponent* Prop(UStaticMesh* Mesh);

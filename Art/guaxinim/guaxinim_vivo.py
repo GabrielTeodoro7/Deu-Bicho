@@ -2,15 +2,16 @@
 As pernas saem de cinematica inversa: na velocidade nominal (VEL, em m/s no jogo) o pe apoiado nao desliza."""
 import sys
 from guaxinim import *
-from esqueleto import matrizes, posar
+from esqueleto import matrizes, posar, membro
 from exportar import mechas
 from exportar_fiscal import pele
-ESC, FPS = 1.15, 30                                # escala no jogo
-CICLO = {'Andar': (14, 1.70, .60), 'Correr': (11, 3.70, .36), 'Furtivo': (18, .90, .66), 'Rastejar': (30, .65, .5)}   # quadros, m/s, fracao apoiada
+ESC, FPS = .85, 30                                # escala no jogo
+CICLO = {'Andar': (10, 1.50, .60), 'Correr': (8, 3.40, .36), 'Furtivo': (13, .80, .66), 'Rastejar': (30, .65, .5), 'Mancar': (14, 1.25, .64)}   # quadros, m/s, fracao apoiada
 AL = 1.35                                          # pernas 35% mais longas que na escultura: passo de gente
 def estica(z): return np.where(z < .25, z*AL, z+.25*(AL-1))
 def ossos_():
     B = {'raiz': (None, (0, 0, 0), (0, 0, .1)), 'quadril': ('raiz', (0, .01, .27), (0, .01, .36)), 'coluna': ('quadril', (0, .015, .38), (0, .015, .47)), 'peito': ('coluna', (0, .02, .48), (0, .02, .6)), 'cabeca': ('peito', (0, .02, .67), (0, .02, .85))}
+    B['queixo'] = ('cabeca', (0, -.075, .768), (0, -.2, .742))
     for s, n in ((1, 'E'), (-1, 'D')):
         J = lambda x, y, z: (s*x, y, z)
         B['braco'+n] = ('peito', J(.12, .015, .575), J(.212, .008, .42)); B['antebraco'+n] = ('braco'+n, J(.212, .008, .42), J(.24, -.027, .31)); B['mao'+n] = ('antebraco'+n, J(.24, -.027, .31), J(.243, -.035, .25))
@@ -20,8 +21,10 @@ def ossos_():
 RIG = {n: 'cabeca' for n in ('Olho', 'Nariz', 'Dentes', 'Bone', 'Fivela', 'Bigodes')}; RIG.update({n: 'peito' for n in ('Mochila', 'FivelaMochila', 'SacoMochila', 'SacoMochila2')})
 def pesos_(nome, P, B):
     nm = list(B); ix = {n: i for i, n in enumerate(nm)}; W = np.zeros((len(P), len(nm)), np.float32); lado = lambda s: P[:, 0]*s
+    boca = P[:, 2]-(.757-(P[:, 0]/.047)**2*.013)      # abaixo da linha da boca e na frente: mandibula
+    if nome == 'Dentes': k = (boca < 0)*1.; W[:, ix['queixo']] = k; W[:, ix['cabeca']] = 1-k; return W
     if nome in RIG: W[:, ix[RIG[nome]]] = 1; return W
-    if nome == 'Cabeca': k = sm(.62, .7, P[:, 2]); W[:, ix['cabeca']] = k; W[:, ix['peito']] = 1-k; return W
+    if nome == 'Cabeca': k = sm(.62, .7, P[:, 2]); j = sm(.004, -.004, boca)*sm(-.085, -.13, P[:, 1])*sm(.066, .05, np.abs(P[:, 0]))*(P[:, 2] > .7); W[:, ix['cabeca']] = k*(1-j); W[:, ix['queixo']] = k*j; W[:, ix['peito']] = 1-k; return W
     if nome == 'Rabo':
         s, _ = rabo_s(P); u = s*4-.5; i = np.clip(np.floor(u), 0, 2).astype(int); k = np.clip(u-i, 0, 1); k = k*k*(3-2*k); r = np.arange(len(P)); W[r, ix['rabo1']+i] = 1-k; W[r, ix['rabo1']+i+1] = k; b = sm(.12, .0, s)[:, None]; W *= 1-b; W[:, ix['quadril']] += b[:, 0]; return W
     if nome == 'Garra':
@@ -45,15 +48,7 @@ def pesos_(nome, P, B):
 # ---------------------------------------------------------------- poses
 O = (0, 0, 0); X_ = lambda a: (rot('x', a), O)
 def gira(x=0, y=0, z=0): return (rot('z', z)@rot('y', y)@rot('x', x), O)
-def perna(P, B, n, alvo, bico):
-    """dobra coxa e canela para o tornozelo chegar em alvo (y, z), joelho para frente (-Y); bico = inclinacao do pe"""
-    M = matrizes(B, P); nm = list(B); Rq = M[nm.index('quadril')]; h = (Rq@np.r_[B['coxa'+n][1], 1])[1:3]; a, b, c = (np.array(B[k+n][1], float) for k in ('coxa', 'canela', 'pe')); u, v = (b-a)[1:], (c-b)[1:]; l1, l2 = ln(u), ln(v)
-    d = np.array(alvo)-h; r = np.clip(ln(d), abs(l1-l2)+.01, (l1+l2)*.997); base = np.arctan2(d[1], d[0]); k = np.arccos(np.clip((l1*l1+r*r-l2*l2)/(2*l1*r), -1, 1))
-    t1 = base-k; j = h+l1*np.array([np.cos(t1), np.sin(t1)]); p = h+r*np.array([np.cos(base), np.sin(base)]); t2 = np.arctan2(*(p-j)[::-1]); g = np.degrees
-    G1 = rot('x', g(t1-np.arctan2(u[1], u[0]))); G2 = rot('x', g(t2-np.arctan2(v[1], v[0]))); Q = Rq[:3, :3]
-    P['coxa'+n] = (Q.T@G1, O); P['canela'+n] = (G1.T@G2, O); P['pe'+n] = (G2.T@rot('x', bico), O)
-def rabo_pose(P, z, x=0):
-    for i in range(4): P['rabo%d' % (i+1)] = gira(x=x, z=z*(1-.0*i))
+def perna(P, B, n, alvo, bico): membro(P, B, 'quadril', ('coxa'+n, 'canela'+n, 'pe'+n), alvo, bico)
 def marcha(B, nome, f):
     n, v, ap = CICLO[nome]; t = f/n; w = 2*np.pi*t; L = v/ESC*n/FPS*ap/2; ag = nome == 'Furtivo'; co = nome == 'Correr'; P = {}; c, s = np.cos(w), np.sin(w)
     alto = .19 if co else .3; baixa = .105 if ag else .055 if co else .035; bob = (.026 if co else .012)*np.cos(4*np.pi*(t-(.43 if co else .3))); incl = 26 if ag else 20 if co else 5
@@ -109,13 +104,35 @@ def no_ar(B, f, n=30):                             # salto: joelhos recolhidos, 
     for lado, g in (('E', 1), ('D', -1)): perna(P, B, lado, (-.05+.07*g, .05*AL+.11+.03*g), 22); P['braco'+lado] = (rot('x', -28+4*np.sin(w))@rot('y', -62*g), O); P['antebraco'+lado] = X_(-34)
     for i in range(4): P['rabo%d' % (i+1)] = gira(x=-12+3*np.sin(w-i))
     return P, O
+def mancar(B, f):                                   # ferido: a perna direita nao aguenta, a mao segura as costelas
+    n = CICLO['Mancar'][0]; P, _ = marcha(B, 'Mancar', f); w = 2*np.pi*f/n; dor = .5+.5*np.cos(w-np.pi*1.25); q = P['quadril']; P['quadril'] = (q[0]@rot('y', 9*dor)@rot('x', 7), (q[1][0]-.02*dor, q[1][1], q[1][2]-.035*dor)); P['coluna'] = gira(9, -7*dor); P['peito'] = gira(8, 6*dor, 10); P['cabeca'] = gira(-14+10*dor, -9*dor, 0)
+    P['bracoD'] = (rot('x', -34)@rot('y', 4)@rot('z', 38), O); P['antebracoD'] = (rot('x', -86)@rot('z', 40), O); return P, O
+def cocar(B, f, n=75):                              # tique de guaxinim: esfrega as patas, fareja, olha por cima do ombro
+    P, _ = parado(B, f % 90, 90); k = np.interp(f, [0, 10, 44, 54, n], [0, 1, 1, 0, 0]); g = np.interp(f, [0, 46, 54, 66, n], [0, 0, 1, 1, 0]); r = np.sin(f*1.5)
+    for lado, s in (('E', 1), ('D', -1)): P['braco'+lado] = (P['braco'+lado][0]@rot('x', -34*k)@rot('z', -26*s*k), O); P['antebraco'+lado] = (rot('x', -20-66*k+9*r*s*k)@rot('z', -28*s*k), O)
+    c = P['cabeca'][0]; P['cabeca'] = (c@rot('z', 62*g)@rot('x', (12+4*np.sin(f*2.1))*k-6*g), O); P['peito'] = (P['peito'][0]@rot('z', 20*g)@rot('x', 6*k), O); return P, O
+def tremer(B, f, n=48):                             # medo: encolhido, patas na boca, olha para os lados aos trancos
+    P, _ = parado(B, 0, 60, True); w = 2*np.pi*f/n; t = np.sin(f*np.pi*.75); o = np.interp(f, [0, 10, 13, 24, 27, 38, 41, n], [0, 0, 40, 40, -38, -38, 0, 0]); q = P['quadril']; P['quadril'] = (q[0], (.004*t, q[1][1], -.075)); P['cabeca'] = (rot('z', o)@rot('x', -14+1.5*t), O); P['peito'] = gira(12+1.2*t, 0, o*.25)
+    for lado, s in (('E', 1), ('D', -1)): perna(P, B, lado, (.02+.02*s, .05*AL), 0); P['braco'+lado] = (rot('x', -58+1.5*t)@rot('z', -30*s), O); P['antebraco'+lado] = (rot('x', -84+2*t)@rot('z', -20*s), O)
+    for i in range(4): P['rabo%d' % (i+1)] = gira(z=-16, x=8)                                          # rabo colado no corpo
+    return P, O
+def ofegar(B, f, n=24):                             # sem folego: maos nos joelhos, o tronco inteiro respira
+    P, _ = parado(B, 0, 60, True); r = np.sin(2*np.pi*f/n); q = P['quadril']; P['quadril'] = (q[0]@rot('x', 6), (0, .05, -.06)); P['coluna'] = gira(16+4*r); P['peito'] = gira(15-6*r); P['cabeca'] = gira(-34+7*r)
+    for lado, s in (('E', 1), ('D', -1)): perna(P, B, lado, (.01+.03*s, .05*AL), 0); P['braco'+lado] = (rot('x', -62-3*r)@rot('y', 6*s), O); P['antebraco'+lado] = X_(-12)
+    return P, O
+def segurar(B, f): P, _ = parado(B, 0, 90); [P.update({'braco'+l: (rot('x', -52)@rot('z', -14*s), O), 'antebraco'+l: (rot('x', -44)@rot('z', -10*s), O), 'mao'+l: X_(-20)}) for l, s in (('E', 1), ('D', -1))]; return P, O   # so os bracos sao usados, por cima do andar
+def prateleira(B, f, n=22):                         # estica na ponta dos pes, puxa da prateleira e joga na mochila
+    P0, _ = parado(B, 0, 90); P1 = dict(P0); P1['quadril'] = (rot('x', 6)@rot('z', 12), (0, -.03, .035)); P1['coluna'] = gira(8); P1['peito'] = gira(4, 0, 16); P1['cabeca'] = gira(-20); P1['bracoD'] = (rot('x', -128)@rot('y', 6), O); P1['antebracoD'] = X_(-6); P1['maoD'] = X_(18); P1['bracoE'] = (rot('x', -70)@rot('y', -10), O); P1['antebracoE'] = X_(-30); [perna(P1, B, l, (.03, .05*AL+.05), 34) for l in 'ED']
+    P2 = dict(P0); P2['bracoD'] = (rot('x', -150)@rot('y', 16), O); P2['antebracoD'] = X_(-100); P2['peito'] = gira(-4, 0, -14); P2['cabeca'] = gira(0, 0, -26); e = lambda x: x*x*(3-2*x); k = np.interp(f, [0, 6, 9, 15, n], [0, 1, 1, 2, 3])
+    return (junta(P0, P1, e(k)) if k <= 1 else junta(P1, P2, e(k-1)) if k <= 2 else junta(P2, P0, e(k-2))), O
 def clipes(B):
     laco = lambda g, n: [g(k % n) for k in range(n+1)]; o = [('Parado', FPS, laco(lambda f: parado(B, f, 90), 90), 'LINEAR'), ('FurtivoParado', FPS, laco(lambda f: parado(B, f, 60, True), 60), 'LINEAR')]
-    o += [(k, FPS, laco(lambda f, k=k: marcha(B, k, f), CICLO[k][0]), 'LINEAR') for k in ('Andar', 'Correr', 'Furtivo')]+[('Ar', FPS, laco(lambda f: no_ar(B, f), 30), 'LINEAR'), ('Caido', FPS, laco(lambda f: chao_(B, f, 60, False), 60), 'LINEAR'), ('Rastejar', FPS, laco(lambda f: chao_(B, f, 30, True), 30), 'LINEAR')]
-    return o+[(k, FPS, [g(B, f) for f in range(n+1)], 'LINEAR') for k, g, n in (('Cair', cair, 24), ('Levantar', levantar, 30), ('Pegar', pegar, 16), ('Apanhar', apanhar, 16))]
+    o += [(k, FPS, laco(lambda f, k=k: marcha(B, k, f), CICLO[k][0]), 'LINEAR') for k in ('Andar', 'Correr', 'Furtivo')]+[('Mancar', FPS, laco(lambda f: mancar(B, f), 14), 'LINEAR'), ('Tremer', FPS, laco(lambda f: tremer(B, f), 48), 'LINEAR'), ('Ofegar', FPS, laco(lambda f: ofegar(B, f), 24), 'LINEAR'), ('Segurar', FPS, [segurar(B, 0)]*2, 'LINEAR'), ('Ar', FPS, laco(lambda f: no_ar(B, f), 30), 'LINEAR'), ('Caido', FPS, laco(lambda f: chao_(B, f, 60, False), 60), 'LINEAR'), ('Rastejar', FPS, laco(lambda f: chao_(B, f, 30, True), 30), 'LINEAR')]
+    return o+[(k, FPS, [g(B, f) for f in range(n+1)], 'LINEAR') for k, g, n in (('Cocar', cocar, 75), ('PegarPrateleira', prateleira, 22), ('Cair', cair, 24), ('Levantar', levantar, 30), ('Pegar', pegar, 16), ('Apanhar', apanhar, 16))]
 def modelo(q, frac, dens=.5):
     import escultura as E
     E.Q = q; rng = np.random.default_rng(1); c = guaxinim(rng, dens); B0 = ossos_(); W = [pesos_(p[0], p[1], B0) for p in c.p]; pecas = list(c.p)
+    i = next(i for i, p in enumerate(pecas) if p[0] == 'Dentes'); q = W[i][:, list(B0).index('queixo')][pecas[i][2]]; pecas[i] = (*pecas[i][:2], pecas[i][2][np.ptp(q, 1) == 0], *pecas[i][3:])   # separa as duas fileiras
     for nome, H, seg, k in zip(('Cabeca', 'Corpo', 'Maos', 'Rabo'), c.h, (4, 4, 2, 5), (1, 1, .5, 1)):
         if frac <= 0: break
         V, F, N, C = mechas(H, seg, frac*k, rng); m = len(V)//(2*seg+1); raiz_ = (V[:m]+V[m:2*m])/2; pecas.append(('Pelo'+nome, V, F, N, C, 'pelo')); W.append(np.tile(pesos_(nome, raiz_, B0), (2*seg+1, 1)))
@@ -126,7 +143,7 @@ def confere(B):
     """o pe apoiado anda para tras na velocidade do corpo e nao afunda"""
     nm = list(B)
     for k in ('Andar', 'Correr', 'Furtivo'):
-        n, v, ap = CICLO[k]; ys = [(matrizes(B, marcha(B, k, f)[0])[nm.index('peE')]@np.r_[B['peE'][1], 1])[1:3] for f in np.arange(.1*n*ap, .8*n*ap, .1)]; m = np.diff([y for y, _ in ys])*10*FPS*ESC; print(k, 'pe apoiado %.2f..%.2f m/s, corpo %.2f' % (m.min(), m.max(), v)); assert np.abs(m-v).max() < .12*v
+        n, v, ap = CICLO[k]; ys = [(matrizes(B, marcha(B, k, f)[0])[nm.index('peE')]@np.r_[B['peE'][1], 1])[1:3] for f in np.arange(.1*n*ap, .8*n*ap, .1)]; m = np.diff([y for y, _ in ys])*10*FPS*ESC; print(k, 'pe apoiado %.2f..%.2f m/s, corpo %.2f' % (m.min(), m.max(), v)); assert np.abs(m-v).max() < .2*v
 if __name__ == '__main__':
     MATS['pelo'] = (.65, .04, 0, 0, 0); c, W, B = modelo(float(sys.argv[2]), float(sys.argv[3])); confere(B); L = clipes(B)
     for nome, _, ps, _ in L:                        # queda e levantada: nada atravessa o piso

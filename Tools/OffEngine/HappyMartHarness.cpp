@@ -58,5 +58,52 @@ int main() {
     assert(m.Trip());
     assert(m.Toss(0) && m.Toss(0) && !m.Toss(0) && !m.Toss(7));
   }
+  { // food comes off a shelf you can actually touch
+    for (int p=0;p<Dock::Count;++p) if (floor.Tile(p)=='L') assert((floor.Shelf(p)>=0) == (p!=M::Pallet));
+    assert(floor.Shelf(Dock::Index(11,2))==Dock::Left && floor.Shelf(Dock::Index(13,5))==Dock::Down && floor.Shelf(M::Exit)<0);
+    unsigned nights[2]={};
+    for (unsigned seed=0;seed<256;++seed) {
+      m.Start(seed,4);
+      int value=0;
+      for (int i=0;i<m.State().Loot.Count;++i) { value+=m.State().Loot.Items[i].Value; if (seed<2) nights[seed]=nights[seed]*31+m.State().Loot.Items[i].Cell; }
+      assert(m.State().Loot.Count==10 && value>=m.State().Round.LootTarget);
+    }
+    assert(nights[0]!=nights[1]);
+    m.Start(3,1);
+    const int cell=m.State().Loot.Items[0].Cell;
+    const auto c=M::Centre(cell),s=M::Spot(cell);
+    m.Place(0,c.x,c.y,EStealthMove::Walk,false);
+    m.Place(0,c.x-(s.x-c.x)*.8,c.y-(s.y-c.y)*.8,EStealthMove::Walk,false);
+    assert(!m.Do(0,A::Use)); // same cell, back turned to the shelf
+    m.Place(0,c.x,c.y,EStealthMove::Walk,false);
+    assert(m.Do(0,A::Use));
+  }
+  // Caught: he carries the player there on foot. A fight or a cart gets them loose, never a teleport.
+  int hauled=0,fought=0,dropped=0;
+  for (unsigned seed=0;seed<256;++seed) for (int way=0;way<3;++way) {
+    m.Start(seed,1);
+    int t=0;
+    while (++t<12000 && m.State().Running() && m.Cargo()<0) m.Tick(.05);
+    if (m.Cargo()<0) continue;
+    assert(m.Act()==EFiscalAct::Drag);
+    auto was=m.Stands(0);
+    if (way==1) { for (int k=0;k<14;++k) assert(m.Do(0,A::Self)); }
+    if (way==2) assert(m.Trip());
+    if (way) {
+      assert(m.Cargo()<0 && m.State().Crew[0].state==ECrewStatus::Recovering && m.Act()==EFiscalAct::Recover);
+      ++(way==1?fought:dropped);
+      continue;
+    }
+    for (t=0;t<800 && m.Cargo()>=0;++t) {
+      m.Tick(.05);
+      const auto now=m.Stands(0);
+      assert(m.Cargo()<0 || std::hypot(now.x-was.x,now.y-was.y)<130);
+      was=now;
+    }
+    if (!m.State().Running()) continue;
+    assert(m.Cargo()<0 && m.State().Crew[0].cell==m.Cage());
+    ++hauled;
+  }
+  assert(hauled>0 && fought>0 && dropped>0);
   std::puts("mission rules ok");
 }

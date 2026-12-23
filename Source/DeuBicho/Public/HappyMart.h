@@ -5,7 +5,7 @@
 #include "Rules/RespawnSelection.h"
 
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
-enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover };
+enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag };
 
 namespace deubicho {
 struct Point { double x=0,y=0; }; // cm, origin at the centre of cell 0
@@ -14,7 +14,7 @@ public:
   using S=ECrewStatus;
   using C=PowerGrid::Circuit;
   static constexpr int Exit=Dock::Index(1,9), Security=Dock::Index(4,8),
-      Switch=Dock::Index(8,4), Door=Dock::Index(8,5), Counter=Dock::Index(12,8);
+      Switch=Dock::Index(8,4), Door=Dock::Index(8,5), Counter=Dock::Index(12,8), Pallet=Dock::Index(8,3);
   enum class Command : uint8 {
     Right, Down, Left, Up, Use, Aid, Carry, Release, Self, Return, Help, Emergency, Cancel, Throw
   };
@@ -31,9 +31,17 @@ public:
     const int x=int(std::floor(p.x/Dock::CellCm+.5)),y=int(std::floor(p.y/Dock::CellCm+.5));
     return Dock::Index(x,y);
   }
+  // An item still where it was stocked sits on the shelf, not on the floor.
+  static bool Shelved(const FLootItem& i) { return i.Id==i.Cell && Dock::FFloor{}.Shelf(i.Cell)>=0; }
+  static Point Spot(int cell) { // front edge of the shelf
+    const int d=Dock::FFloor{}.Shelf(cell);
+    const Point c=Centre(cell);
+    return d<0 ? c : Point{c.x+Dock::DX[d]*106,c.y+Dock::DY[d]*106};
+  }
+  static constexpr double Reach=125,Hauling=240;
   // cm per second. The pawn and the rehearsal share these.
-  static constexpr double Pace(EStealthMove s) { return s==EStealthMove::Run ? 370 : s==EStealthMove::Walk ? 170 : 90; }
-  static constexpr double CrawlPace=65,CarryPace=110;
+  static constexpr double Pace(EStealthMove s) { return s==EStealthMove::Run ? 340 : s==EStealthMove::Walk ? 150 : 80; }
+  static constexpr double CrawlPace=60,CarryPace=100;
   // Real movement. The server owns the pawn and reports where it stands.
   bool Place(int m,double x,double y,EStealthMove stance,bool moving) {
     if (!game.Running() || !game.Valid(m) || !std::isfinite(x) || !std::isfinite(y) || stance>EStealthMove::Run) return false;
@@ -57,14 +65,17 @@ public:
     --distractions[m];
     return true;
   }
+  int Cargo() const { return cargo; }
+  double Wriggle() const { return double(wriggle)/Fight; }
   int Tosses(int m) const { return distractions[m]; }
-  void Clatter(double x,double y) {
+  void Clatter(double x,double y) { // also a player's own voice
     const int c=CellAt({x,y});
     if (c>=0 && ticks>Calm && floor.Hears(guard,c,EStealthMove::Run,true)) noise=c;
   }
   bool Trip() { // a cart to the shins: 2 s on the floor, then 15 s of balance
     if (ticks<=Calm || ticks<steady) return false;
     steady=ticks+300;
+    if (cargo>=0) Lose();
     Begin(EFiscalAct::Recover,40);
     return true;
   }
@@ -84,8 +95,15 @@ public:
     floor.ClosedDoor=Next()%2 ? Door : -1;
     auto paths=floor.Route(Exit);
     std::vector<Spawn> sites;
+    // Nine shelves out of the possible ones, so no two nights ask for the same walk. The heavy one waits on its pallet.
+    std::vector<int> stock;
+    for (int p=1; p<Dock::Count; ++p) if (floor.Tile(p)=='L' && p!=Pallet && paths.Distance[p]>5) stock.push_back(p);
+    for (int i=0; i<9 && i<int(stock.size()); ++i) {
+      std::swap(stock[i],stock[i+Next()%(stock.size()-i)]);
+      game.Loot.Add(stock[i],2+int(Next()%2),false,stock[i]);
+    }
+    game.Loot.Add(Pallet,3,true,Pallet);
     for (unsigned p=1; p<Dock::Count; ++p) {
-      if (floor.Tile(p)=='L' && paths.Distance[p]>5) game.Loot.Add(p,2+int(Next()%2),p==Dock::Index(8,3),p);
       if (paths.Valid(p) && paths.Distance[p]<=3)
         sites.push_back({p,false,floor.Sees(guard,facing,p,false),true});
     }
@@ -109,6 +127,12 @@ public:
     switch (action) {
       case Command::Help: return game.Ping(m,EPingKind::Help);
       case Command::Self:
+        if (m==cargo) { // kicking all the way, but it only works once a night
+          if (slipped[m] || ++wriggle<Fight) return !slipped[m];
+          slipped[m]=true;
+          Lose();
+          return true;
+        }
         if (!game.SelfHelp(m)) return false;
         immunity[m]=50;
         if (floor.Hears(guard,a.cell,EStealthMove::Run,true)) noise=a.cell;
@@ -130,7 +154,8 @@ public:
       if (p==medical && !a.kit) { a.kit=true; medical=-1; return true; }
       if (p==spare && !game.Fuse) { game.Fuse=true; spare=-1; return true; }
       for (int j=0; j<game.Loot.Count; ++j)
-        if (game.PickUp(m,game.Loot.Items[j].Id,0)) return true;
+        if (game.Loot.Items[j].Cell==p && (!Shelved(game.Loot.Items[j]) || Gap(at[m],Spot(p))<Reach) &&
+            game.PickUp(m,game.Loot.Items[j].Id,0)) return true;
       if (p==Switch && lock<=0) {
         if (floor.ClosedDoor<0) {
           if (guard==Door) return false;
@@ -172,14 +197,15 @@ public:
 private:
   static constexpr double Step=.05,Limit=900;
   // Ticks of 50 ms: 20 s asleep, 1 s of warning, .55 s of wind-up, 3 s to run after a blow.
-  static constexpr int Calm=400,Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12;
+  static constexpr int Calm=400,Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14;
   FHeistSession game;
   Dock::FFloor floor;
   FFiscalAlert alert;
   unsigned rng=0;
   int guard=0,victim=0,cage=0,facing=Dock::Down,clue=-1,noise=-1,medical=-1,spare=-1;
   int outage=0, immunity[4]={};
-  int distractions[4]={2,2,2,2},ticks=0,timer=0,gaze=0,steady=0;
+  int distractions[4]={2,2,2,2},ticks=0,timer=0,gaze=0,steady=0,cargo=-1,wriggle=0;
+  bool slipped[4]={};
   Point at[4],body,quarry;
   double heading=1.5707963267948966; // radians, 0 = +x, facing the shop floor
   EFiscalAct act=EFiscalAct::Roam;
@@ -237,9 +263,46 @@ private:
     const auto& a=game.Crew[i];
     return (a.Standing() || a.Fallen()) && Gap(at[i],body)<reach && floor.Clear(guard,a.cell);
   }
+  // Turns a far goal into the farthest point he can walk to in a straight line.
+  bool Toward(const Dock::FFloor& f,int cell,Point& to) const {
+    if (guard==cell || Wide(f,body,to)) return true;
+    const auto path=f.Route(cell);
+    if (!path.Valid(guard)) return false;
+    int n=path.Step(guard);
+    to=Wide(f,body,Centre(n)) ? Centre(n) : Centre(guard);
+    if (Gap(body,to)<1) to=Centre(n);
+    while (n!=cell && Wide(f,body,Centre(path.Step(n)))) to=Centre(n=path.Step(n));
+    return true;
+  }
+  // He takes his catch to the cage himself. Until he gets there, the crew can still make him drop it.
+  void Haul() {
+    auto& a=game.Crew[cargo];
+    if (a.state!=S::Captured) { cargo=-1; Begin(EFiscalAct::Recover,Miss); return; }
+    act=EFiscalAct::Drag;
+    timer=0;
+    const int gate=Dock::Neighbor(cage,Dock::Down);
+    Point to=Centre(gate);
+    if (!Toward(floor,gate,to)) to=Centre(gate);
+    Advance(to,Hauling);
+    a.cell=guard;
+    at[cargo]={body.x-std::cos(heading)*95,body.y-std::sin(heading)*95};
+    if (!floor.Open(CellAt(at[cargo]))) at[cargo]=body;
+    if (Gap(body,Centre(gate))>12) return;
+    a.cell=cage;
+    at[cargo]=Centre(cage);
+    cargo=-1;
+    Begin(EFiscalAct::Recover,Stagger);
+  }
+  void Lose() {
+    const int m=cargo;
+    cargo=-1;
+    if (!game.Slip(m)) return;
+    immunity[m]=Stagger;
+    Begin(EFiscalAct::Recover,Stagger);
+  }
   void Walk(bool sees) {
     for (int i=0;i<game.Humans;++i)
-      if (immunity[i]<=0 && (!hidden[i] || Danger()) && Prey(i,120)) {
+      if (immunity[i]<=0 && (!hidden[i] || Danger()) && Prey(i,150)) {
         victim=i;
         quarry=at[i];
         Begin(EFiscalAct::Strike,Windup);
@@ -252,22 +315,17 @@ private:
     if (!mine.Route(clue).Valid(guard)) mine.bTables=false;
     const Point goal=sees ? quarry : Centre(clue);
     Point to=goal;
-    if (guard!=clue && !Wide(mine,body,goal)) {
-      const auto path=mine.Route(clue);
-      if (!path.Valid(guard)) { clue=-1; return; }
-      int n=path.Step(guard);
-      to=Wide(mine,body,Centre(n)) ? Centre(n) : Centre(guard);
-      if (Gap(body,to)<1) to=Centre(n);
-      while (n!=clue && Wide(mine,body,Centre(path.Step(n)))) to=Centre(n=path.Step(n));
-    }
-    const double left=Gap(body,to);
-    if (left<8 && Gap(body,goal)<8) {
+    if (!Toward(mine,clue,to)) { clue=-1; return; }
+    if (Gap(body,goal)<8) {
       Begin(EFiscalAct::Look,Glance);
       if (alert.State==EFiscalState::Patrol) clue=route[Next()%6];
       return;
     }
+    Advance(to,Danger() ? 300 : alert.State==EFiscalState::Patrol ? 135 : 190);
+  }
+  void Advance(Point to,double pace) {
+    const double left=Gap(body,to);
     Turn(to);
-    const double pace=Danger() ? 330 : alert.State==EFiscalState::Patrol ? 135 : 190;
     const double ahead=std::cos(std::atan2(to.y-body.y,to.x-body.x)-heading);
     const double go=std::min(left,pace*Step*std::max(.2,ahead));
     if (left>0) { body.x+=(to.x-body.x)*go/left; body.y+=(to.y-body.y)*go/left; }
@@ -275,10 +333,12 @@ private:
   }
   // The wind-up is readable, so stepping away makes him miss.
   void Land() {
-    if (!Prey(victim,150)) { Begin(EFiscalAct::Recover,Miss); return; }
+    if (!Prey(victim,180)) { Begin(EFiscalAct::Recover,Miss); return; }
     const auto& a=game.Crew[victim];
-    if (a.Fallen() || a.state==S::Recovered) game.OnCaught(victim,cage);
-    else game.Damage(victim);
+    if (a.Fallen() || a.state==S::Recovered) {
+      game.OnCaught(victim,cage);
+      if (a.state==S::Captured) { cargo=victim; wriggle=0; Haul(); return; }
+    } else game.Damage(victim);
     immunity[victim]=Stagger;
     Begin(EFiscalAct::Recover,Stagger);
   }
@@ -295,10 +355,6 @@ private:
       delay[i]-=Step;
       effort[i]-=Step;
       if (immunity[i]>0) --immunity[i];
-      if (a.state==S::Captured && a.cell!=cage && immunity[i]<=0) { // 3 s dragged in the dark
-        a.cell=cage;
-        at[i]=Centre(a.cell);
-      }
       if (!a.Standing() && !a.Fallen()) continue;
       game.SetInZone(i,a.cell==Exit);
       const bool loaded=game.Passenger(i)>=0;
@@ -318,7 +374,8 @@ private:
     const bool calm=!Danger();
     alert.Tick(float(Step),noise>=0,seen>=0);
     noise=-1;
-    if (calm && Danger()) Begin(EFiscalAct::Notice,Warning);
+    if (cargo>=0) Haul();
+    else if (calm && Danger()) Begin(EFiscalAct::Notice,Warning);
     if (timer>0 && --timer==0) {
       if (act==EFiscalAct::Strike) Land();
       else act=EFiscalAct::Roam;

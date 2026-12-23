@@ -55,6 +55,24 @@ def bote(f):                                       # .55 s armando o golpe por c
     P['cabeca'] = (girocab(rx=-16*arma-26*bate+t[0], ry=12*arma+t[1], rz=0), (0, -.1*bate-.03, .02)); P['mandibula'] = (girocab(rx=2+14*bate), (0, 0, 0)); P['pescoco2'] = (np.eye(3), (0, -.12*bate, 0))
     P['coxaE'] = (rot('x', -26-14*bate), (0, 0, 0)); P['canelaE'] = (rot('x', 24+14*bate), (0, 0, 0)); P['peE'] = (rot('x', 2), (0, 0, 0)); P['coxaD'] = (rot('x', 18+10*bate), (0, 0, 0)); P['canelaD'] = (rot('x', 22), (0, 0, 0)); P['peD'] = (rot('x', -40), (0, 0, 0))
     return P, (0, .10*arma-.22*bate, -.05-.10*bate)
+def quadrupede(f, n=12):                            # busca: desce para quatro apoios e vem de lado, a cabeca nao balanca
+    from esqueleto import membro
+    B = ossos(); t = f/n; w = 2*np.pi*t; s, c = np.sin(w), np.cos(w); ap = .6; L = 1.9*n/24*ap/2; P = dict(quadril=(rot('x', 24+3*np.sin(2*w))@rot('z', 11*c)@rot('y', 9*s), (0, .30, -.40+.02*np.sin(2*w))), coluna=(rot('x', 26)@rot('z', -9*c), (0, 0, 0)), peito=(rot('x', 24)@rot('z', -14*c)@rot('y', -8*s), (0, 0, 0)))
+    for pai, ms, fase, y0, z0, gz, lado in (('quadril', ('coxaE', 'canelaE', 'peE'), 0, .16, .07, 0, -1), ('quadril', ('coxaD', 'canelaD', 'peD'), .5, .16, .07, 0, -1), ('peito', ('bracoE', 'antebracoE', 'maoE'), .55, -.62, .13, -62, 1), ('peito', ('bracoD', 'antebracoD', 'maoD'), .05, -.62, .13, 20, 1)):
+        q = (t+fase) % 1
+        if q < ap: y, z = L*(2*q/ap-1), 0
+        else: k = (q-ap)/(1-ap); e = k*k*(3-2*k); y, z = L*(1-2*e), .13*np.sin(np.pi*k)
+        membro(P, B, pai, ms, (y0+y, z0+z), gz-(18 if z else 0), lado)
+    est = 22*np.exp(-((t-.35)*16)**2); P['pescoco1'] = (rot('x', -30), (0, 0, 0)); P['pescoco2'] = (rot('x', -14), (0, -.05, .02)); P['cabeca'] = (girocab(rx=-24, ry=26+est, rz=8*c), (0, -.03, 0)); P['mandibula'] = (girocab(rx=-8+10*np.abs(s)), (0, 0, 0)); return P, (0, 0, 0)
+def espiar(f, n):                                  # parado: entorta o tronco para o lado ate onde nao devia e volta aos trancos
+    a = 2*np.pi*f/n; P, r = procurar(0, 60); k = .5-.5*np.cos(a); tr = np.round(k*7)/7*.7+k*.3; P['quadril'] = (rot('y', -5*tr), (0, 0, 0)); P['coluna'] = (rot('x', 10)@rot('y', 27*tr), (0, 0, 0)); P['peito'] = (rot('y', 25*tr)@rot('z', 10*tr), (0, 0, 0)); P['pescoco1'] = (rot('y', 16*tr), (0, 0, 0)); P['pescoco2'] = (np.eye(3), (0, -.10*tr, .05*tr)); P['cabeca'] = (girocab(rx=-4, ry=20-86*tr, rz=8*np.sin(3*a)), P['cabeca'][1]); P['mandibula'] = (girocab(rx=-30+26*tr), (0, 0, 0)); P['bracoD'] = (rot('x', 60)@rot('z', -14)@rot('y', -10*tr), (0, 0, 0)); return P, r
+def arrastar():                                     # so os bracos: a mao direita puxa a vitima por tras
+    P, _ = passo(0, 26, False); P['bracoD'] = (rot('x', 104)@rot('z', -10), (0, 0, 0)); P['antebracoD'] = (rot('x', 34), (0, 0, 0)); P['maoD'] = (rot('x', 20), (0, 0, 0)); return P, (0, 0, 0)
+def tropecar(f):                                   # 2 s: o carrinho pega a canela, ele cai de quatro, sacode e se ergue aos estalos
+    P0, _ = passo(3, 13, True); P1 = dict(P0); P1['quadril'] = (rot('x', 30)@rot('z', 14), (0, -.12, -.2)); P1['coluna'] = (rot('x', 34), (0, 0, 0)); P1['bracoD'] = (rot('x', -50)@rot('z', -30), (0, 0, 0)); P1['bracoE'] = (rot('x', -88)@rot('z', 24), (0, 0, 0)); P1['cabeca'] = (girocab(rx=-34, ry=-30, rz=20), P0['cabeca'][1]); P2, _ = quadrupede(2); t = TR_[min(f, N)]; k = chave(f, [(0, 0), (6, 1), (12, 2), (30, 2), (46, 2.55), (47, 2.75), (54, 2.8), (60, 3)]); e = lambda x: x*x*(3-2*x)
+    P = junta(P0, P1, e(k)) if k <= 1 else junta(P1, P2, e(k-1)) if k <= 2 else junta(P2, procurar(0, 60)[0], e(k-2))
+    if 14 < f < 34: P['cabeca'] = (girocab(rx=-24, ry=26+38*np.sin(f*1.7), rz=t[2]*6), P['cabeca'][1])
+    return P, (0, 0, 0)
 def luz(f):                                        # lampada falhando; f 68-71 escuro total: ele muda de lugar
     p = {5: .15, 6: .7, 11: .08, 12: .05, 13: .02, 14: 1., 15: .5, 16: 1, 33: .3, 34: 1, 44: .2, 45: .9, 46: .15, 53: .25, 61: .3, 66: .5, 67: .1, 68: 0, 69: 0, 70: 0, 71: 0, 72: .05, 73: 1.2, 76: .4, 82: .3, 88: .2, 89: 0}.get(f, 1.); return p*(1+.06*TR_[f][31])
 def baixo(f): return .35 if f < 14 else luz(f)

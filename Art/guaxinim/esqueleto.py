@@ -41,6 +41,12 @@ def matrizes(B, pose, raiz=(0, 0, 0)):               # pose[nome] = (R 3x3, desl
     M0 = np.eye(4); M0[:3, 3] = raiz; return np.stack([M0@M[n] for n in B])
 def posar(V, N, w, M):
     T = np.einsum('vb,bij->vij', w, M.astype(np.float32), optimize=True); return np.einsum('vij,vj->vi', T[:, :3, :3], V)+T[:, :3, 3], un(np.einsum('vij,vj->vi', T[:, :3, :3], N))
+def membro(P, B, pai, nomes, alvo, giro, dobra=-1):
+    """cinematica inversa no plano YZ: dobra dois ossos para o terceiro chegar em alvo (y, z); dobra -1 joga a junta para -Y; giro = inclinacao final"""
+    M = matrizes(B, P); Rq = M[list(B).index(pai)]; h = (Rq@np.r_[B[nomes[0]][1], 1])[1:3]; a, b, c = (np.array(B[k][1], float) for k in nomes); u, v = (b-a)[1:], (c-b)[1:]; l1, l2 = ln(u), ln(v); g = np.degrees; O = (0, 0, 0)
+    d = np.array(alvo)-h; r = np.clip(ln(d), abs(l1-l2)+.01, (l1+l2)*.997); base = np.arctan2(d[1], d[0]); t1 = base+dobra*np.arccos(np.clip((l1*l1+r*r-l2*l2)/(2*l1*r), -1, 1))
+    j = h+l1*np.array([np.cos(t1), np.sin(t1)]); p = h+r*np.array([np.cos(base), np.sin(base)]); t2 = np.arctan2(*(p-j)[::-1]); G1 = rot('x', g(t1-np.arctan2(u[1], u[0]))); G2 = rot('x', g(t2-np.arctan2(v[1], v[0])))
+    P[nomes[0]] = (Rq[:3, :3].T@G1, O); P[nomes[1]] = (G1.T@G2, O); P[nomes[2]] = (G2.T@rot('x', giro), O)
 def girocab(rx=0, ry=0, rz=0): return RH@(rot('y', ry)@rot('z', rz)@rot('x', rx))@RH.T
 def cabelo(H_, M, B):                               # raiz segue o osso; o resto do fio pende pela gravidade
     ix = {n: i for i, n in enumerate(B)}; o = []; nb = 5*10; ns = 3*8; nh = len(H_)-nb-ns

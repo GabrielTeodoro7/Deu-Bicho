@@ -67,7 +67,8 @@ def montar():
                 else: por('RackDuplo%d' % g.randrange(2), x, y, yaw=0 if lado else 90)
             elif c == 'M': por('Grade', x, y)
             elif c == 'H' and (i, j) in jaula: por('Jaula', x, y)
-            elif c == 'H': por('Esconderijo', x, y).set_actor_scale3d(V(1, 1.15, 1.26))   # um guaxinim agachado cabe embaixo
+            elif c == 'H': por('Esconderijo' if (i+j) % 2 else 'MesaPromo', x, y)   # um guaxinim agachado cabe embaixo
+            elif (i, j) == (8, 3): por('Palete', x, y, k=.3)
     por('Gerador', 0, -285); por('Seguranca', -800, 545); por('Achados', 800, 570); por('Doca', -1793, 800, yaw=-90)
     for y in range(-800, 601, 200): por('Geladeira', -1755, y, yaw=-90)
     for x in (500, 700, 900, 1100, 1300): por('Geladeira', x, -1155)
@@ -104,7 +105,7 @@ def montar():
     som = {n: importar(n, 'wav')[0] for n in ('Ambiente', 'Perseguicao', 'Respiro', 'Grito', 'Passo', 'Pega', 'Baque', 'Lata')}
     for n in ('Ambiente', 'Perseguicao', 'Respiro'): som[n].set_editor_property('looping', True); E.save_loaded_asset(som[n])
     def clipes(l, pre, nomes): s = [a for a in l if isinstance(a, unreal.AnimSequence)]; return [(pre + n, min((a for a in s if a.get_name().endswith(n)), key=lambda a: len(a.get_name()))) for n in nomes]
-    cl = clipes(gua, '', ('Parado', 'FurtivoParado', 'Andar', 'Correr', 'Furtivo', 'Ar', 'Caido', 'Rastejar', 'Cair', 'Levantar', 'Pegar', 'Apanhar')) + clipes(fis, 'F_', ('Andar', 'Correr', 'Procurar', 'Perceber', 'Bote'))
+    cl = clipes(gua, '', ('Parado', 'FurtivoParado', 'Andar', 'Correr', 'Furtivo', 'Ar', 'Caido', 'Rastejar', 'Cair', 'Levantar', 'Pegar', 'PegarPrateleira', 'Apanhar', 'Mancar', 'Cocar', 'Tremer', 'Ofegar', 'Segurar')) + clipes(fis, 'F_', ('Andar', 'Correr', 'Procurar', 'Perceber', 'Bote', 'Quadrupede', 'Espiar', 'Tropecar', 'Arrastar'))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage')
     for k, v in dict(raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)

@@ -33,24 +33,36 @@ struct FRoute {
 };
 
 struct FFloor {
-    // # shelves, H hide under counter, L food spawn, E dock, M metal grate.
+    // # shelves, H hide under counter, L food within reach of a shelf, E dock, M metal grate.
     static constexpr char Rows[Height][Width + 1] = {
-        "H...L...M...L...H",
-        ".L....#.M.#....L.",
-        "..###.#...#.###..",
-        "..###.#.L.#.###..",
-        "....H...M...H....",
-        ".L..MM..M..MM..L.",
-        "..###..###..###..",
-        "..###..###..###..",
-        "....L...H...L....",
-        ".E....##.##....L.",
-        "...L....M.......H"
+        "H.L.L...M...L.L.H",
+        "L.....#.M.#......",
+        "..###.#...#L###.L",
+        "H.###.#LL.#.###.H",
+        "...LH...M...HL..L",
+        "L.L.MM..M..MML...",
+        "..###..###.H###..",
+        "..###H.###..###..",
+        "........H.....L..",
+        ".E....##.##.....L",
+        "....H..LM.L.H...H"
     };
     int ClosedDoor = -1;
     bool bTables = false; // O Fiscal walks around the counters, the crew crawls under them
     char Tile(int p) const { return p >= 0 && p < Count ? Rows[p / Width][p % Width] : '#'; }
     bool Open(int p) const { return Tile(p) != '#' && p != ClosedDoor && !(bTables && Tile(p) == 'H'); }
+
+    // Which side of a cell has goods facing it: a rack's open face or the cabinets along the wall. -1 means floor.
+    int Shelf(int p) const {
+        for (int d = 0; d < 4; ++d) {
+            const int n = Neighbor(p, d);
+            if (Tile(p) == '#' || n < 0 || Tile(n) != '#') continue;
+            const bool row = (n % Width > 0 && Tile(n - 1) == '#') || (n % Width < Width - 1 && Tile(n + 1) == '#');
+            if (row == (d == Up || d == Down)) return d;
+        }
+        const int x = p % Width, y = p / Width;
+        return y == 0 ? int(Up) : x == 0 ? int(Left) : x == Width - 1 ? int(Right) : -1;
+    }
 
     FRoute Route(int goal) const {
         FRoute r;

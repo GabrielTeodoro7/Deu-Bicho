@@ -77,12 +77,19 @@ void AHappyMartState::Apply(AMartController* Sender,EMartAction Action,int32 Tar
     using Cmd=deubicho::HappyMart::Command;
     static_assert(uint8(EMartAction::Throw)==uint8(Cmd::Throw));
     for (int32 i=0;i<Slots.Num();++i) if (Slots[i].Get()==Sender) {
+        const auto& Me=Mission.State().Crew[i];
+        const int32 Before=Mission.State().Bags[i].Carried;
         if (Action==EMartAction::Throw) {
             if (auto* R=Sender->GetPawn<AMartRaccoon>(); R && Mission.Toss(i)) R->Throw();
             return;
         }
         if (Mission.Do(i,static_cast<Cmd>(Action),Target,static_cast<EStealthMove>(Stance))) {
-            if (auto* R=Sender->GetPawn<AMartRaccoon>(); R && Action==EMartAction::Use) R->ShowOnce(0);
+            if (auto* R=Sender->GetPawn<AMartRaccoon>(); R && Action==EMartAction::Use) {
+                const int32 Side=Dock::FFloor{}.Shelf(Me.cell);
+                const bool bShelf=Mission.State().Bags[i].Carried>Before && Side>=0;
+                if (bShelf) R->SetActorRotation(FVector(Dock::DX[Side],Dock::DY[Side],0).Rotation());
+                R->ShowOnce(bShelf ? 2 : 0);
+            }
             Publish();
         }
         return;
@@ -110,9 +117,13 @@ void AHappyMartState::Drive(int32 Index) {
     const auto P=Mission.Stands(Index);
     const FVector Home=AMartStage::World(P.x,P.y)+FVector(0,0,R->GetDefaultHalfHeight()+2);
     const bool bCarried=M.state==ECrewStatus::Carried;
+    if (Mission.Cargo()==Index) { // the Fiscal's body moves this one, see AMartRaccoon::Tick
+        if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
+        return;
+    }
     if (!M.Standing() && !M.Fallen()) {
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
-        if (bCarried) R->SetActorLocation(Home+FVector(0,0,75));
+        if (bCarried) R->SetActorLocation(Home+FVector(0,0,52));
         else if (FVector::DistSquared2D(R->GetActorLocation(),Home)>FMath::Square(120)) R->TeleportTo(Home,R->GetActorRotation(),false,true);
         return;
     }
@@ -169,6 +180,7 @@ void AHappyMartState::Publish() {
     View.GuardAt=FVector2D(Mission.Body().x,Mission.Body().y);
     View.GuardYaw=float(FMath::RadiansToDegrees(Mission.Heading()));
     View.GuardAct=uint8(Mission.Act());
+    View.Wriggle=float(Mission.Wriggle());
     View.Alert=int32(Mission.Alert());
     View.Delivered=G.TotalDelivered();
     View.Required=G.Round.LootTarget;

@@ -12,6 +12,7 @@ class UBoxComponent;
 class UCameraComponent;
 class UPointLightComponent;
 class USpringArmComponent;
+class UVOIPTalker;
 class UStaticMeshComponent;
 
 // Crossfading clip player. Each new clip fades in over whatever was showing, so nothing ever snaps.
@@ -27,6 +28,9 @@ public:
     bool Footfall(); // true once per planted foot
     TArray<FLayer> Layers;
     float Tail = 0; // degrees of lag, applied down the tail bones
+    float Mouth = 0; // 0..1
+    const UAnimSequence* Arms = nullptr; // replaces the arms of whatever is playing
+    float ArmsWeight = 0;
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
@@ -61,19 +65,23 @@ public:
     float Pace() const; // cm/s the rules allow right now
     void Throw();
     void Drive(const FVector& Stick, bool bRun, bool bCrouch, float FovBase, bool bCalm, float Fear);
-    UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 pick, 1 throw
+    UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 floor, 1 throw, 2 shelf
     void Shake(float Amount) { Trauma = FMath::Min(1.f, Trauma + Amount); }
 
     UPROPERTY(Replicated) int32 Slot = -1;
+    UPROPERTY(Replicated) uint8 Voice = 0; // how loud this player is speaking
+    bool Dragged() const;
     bool bDriven = false;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 private:
     UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
     UPROPERTY() TObjectPtr<AMartStage> Stage;
+    UPROPERTY() TObjectPtr<UVOIPTalker> Talker;
     const struct FMartMemberView* Self() const;
     int32 LastStatus = 0;
-    float LastYaw = 0, Lean = 0, TailSpeed = 0, Trauma = 0, ShelfReady = 0, FearNow = 0;
+    bool bWasFlat = false;
+    float LastYaw = 0, Lean = 0, TailSpeed = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0;
     void Animate(float Dt);
 };
 

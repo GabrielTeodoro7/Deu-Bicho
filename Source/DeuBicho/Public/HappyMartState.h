@@ -52,6 +52,7 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) FVector2D GuardAt = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float GuardYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 GuardAct = 0;
+    UPROPERTY(BlueprintReadOnly) float Wriggle = 0; // how close the captive is to breaking free
     UPROPERTY(BlueprintReadOnly) int32 Alert = 0;
     UPROPERTY(BlueprintReadOnly) int32 Delivered = 0;
     UPROPERTY(BlueprintReadOnly) int32 Required = 0;
@@ -87,12 +88,17 @@ private:
     double NextInputTime = 0;
     void Watch(const struct FMartMemberView& Self, const struct FMartView& View);
     int32 Seen = 0;
-    double ScareEnds = 0;
+    double ScareEnds = 0, NextWord = 0, NextShout = 0;
+    TSharedPtr<class IVoiceCapture> Mic;
+    float Loud = 0;
+    void Listen(float Dt);
+    UFUNCTION(Server, Unreliable) void ServerSpeak(uint8 Level);
 public:
     // Comfort settings, saved per machine.
     UPROPERTY(Config) float Sensitivity = 1;
     UPROPERTY(Config) float Fov = 82;
     UPROPERTY(Config) bool bCalmCamera = false;
+    UPROPERTY(Config) bool bMicOpen = true;
 };
 
 UCLASS()
