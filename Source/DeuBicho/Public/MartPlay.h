@@ -57,6 +57,9 @@ public:
     FVector GhostAt = FVector::ZeroVector; // a voice with nobody under it
     int32 GhostWho = 0, GhostLine = 0;
     double GhostEnd = 0;
+    bool Menace(const FVector& From, FVector& At) const; // the closest monster face within 11 m
+    const FVector* Prey(const FVector& From, float Reach);
+    FVector PreyAt = FVector::ZeroVector;
     void Perform(int32 Who); // story scenes: who is speaking, -1 for nobody
     void Scare(); // points the stage camera at his face
 

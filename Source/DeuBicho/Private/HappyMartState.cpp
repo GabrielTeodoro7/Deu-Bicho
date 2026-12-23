@@ -157,6 +157,9 @@ void AHappyMartState::Tick(float DeltaSeconds) {
         Drive(i);
     }
     Mission.Tick(DeltaSeconds);
+#if !UE_BUILD_SHIPPING
+    if ((NextNote-=DeltaSeconds)<0) { NextNote=3; Note(); }
+#endif
     if (!Mission.State().Running()) Settle();
     Publish();
 }
@@ -202,7 +205,10 @@ AMartRaccoon* AHappyMartState::Hero(int32 Index) const {
 void AHappyMartState::Lead(int32 Index) {
     auto* R=Hero(Index);
     if (!R) return;
-    const FBuddyMove Next=Minds[Index].Think(Mission);
+    FBuddyMove Next=Minds[Index].Think(Mission);
+    // A table is only passed on all fours. The two cages share its tile but have room to stand.
+    const auto Table=[](int32 Cell) { return Cell>=0 && Cell!=Dock::Index(0,0) && Cell!=Dock::Index(16,0) && Dock::FFloor{}.Tile(Cell)=='H'; };
+    if (Table(Mission.State().Crew[Index].cell) || Table(deubicho::HappyMart::CellAt({Next.x,Next.y}))) Next.stance=EStealthMove::Crouch;
     R->Follow(Next);
     R->bLamp=Next.lamp && !Mission.State().Power.powered(deubicho::PowerGrid::Circuit::Lights);
     if (Next.say!=EBuddySay::None) R->Say(uint8(Next.say));
@@ -236,6 +242,17 @@ void AHappyMartState::Haunt(float Dt) {
     if (Mission.Alert()==EFiscalState::Chase || (NextOmen-=Dt)>0) return;
     NextOmen=FMath::FRandRange(32.f,75.f)-FMath::Min(View.Night,10)*2;
     Portend(FMath::RandRange(0,View.Night>1 ? 4 : 3));
+}
+
+void AHappyMartState::Note() {
+    static const TCHAR* Tasks[]={TEXT("Segue"),TEXT("Espera"),TEXT("Esconde"),TEXT("Procura"),TEXT("Entrega"),TEXT("Resgata"),TEXT("Luz"),TEXT("Fita"),TEXT("Sai"),TEXT("Fusivel"),TEXT("Devolve"),TEXT("Desvia"),TEXT("Foge"),TEXT("Congela"),TEXT("Caido")};
+    FString Line=FString::Printf(TEXT("DIARIO %.1fh entregue %d fiscal act%d alerta%d em%d"),Mission.Hour(),Mission.State().TotalDelivered(),int32(Mission.Act()),int32(Mission.Alert()),Mission.Guard());
+    for (int32 i=0;i<Mission.State().Humans;++i) if (Bots[i].IsValid() || (bPilot && i==0)) {
+        const auto& M=Mission.State().Crew[i];
+        const auto* R=Hero(i);
+        Line+=FString::Printf(TEXT(" | %d %s st%d cel%d->%d mochila%d vel%.0f"),i,Tasks[FMath::Clamp(int32(Minds[i].Task()),0,14)],int32(M.state),M.cell,Minds[i].Goal(),Mission.State().Bags[i].Carried,R ? R->GetVelocity().Size2D() : 0.);
+    }
+    UE_LOG(LogTemp,Display,TEXT("%s"),*Line);
 }
 
 void AHappyMartState::Portend(int32 What) {

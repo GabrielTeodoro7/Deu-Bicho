@@ -170,6 +170,7 @@ public:
     void Table(const struct FMartView& View);
     double OrderAt = -99, FilmAt = 0;
     bool bFilm = false;
+    int64 Reel = 0;
     void Film();
     UFUNCTION(Server, Reliable) void ServerOrder(uint8 What);
 };
@@ -213,7 +214,8 @@ private:
     void Lead(int32 Index);
     void Glance();
     void Haunt(float Dt);
-    float NextOmen = 45;
+    float NextOmen = 45, NextNote = 0;
+    void Note(); // a diary of the computer raccoons, in the log
     UFUNCTION(NetMulticast, Reliable) void Omen(uint8 What, FVector_NetQuantize Where, uint8 Who);
     deubicho::Buddy Minds[4];
     bool bPilot = false;

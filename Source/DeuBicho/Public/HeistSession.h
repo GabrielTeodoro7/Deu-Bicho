@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "DockFloor.h"
 #include "FiscalAlert.h"
 #include "HeistRound.h"
 #include "LootInteraction.h"
@@ -175,8 +176,9 @@ struct FHeistSession {
     return true;
   }
   bool Rescue(int m,int target) {
-    if (!Free(m) || !Near(m,target) || Bags[m].bCarryingHeavy) return false;
+    if (!Free(m) || !Valid(target) || Bags[m].bCarryingHeavy) return false;
     auto& t=Crew[target];
+    if (!Reaches(m,target)) return false;
     if (t.helper>=0 || !Rescuable(t)) return false;
     t.helper=m;
     t.progress=0;
@@ -253,7 +255,7 @@ struct FHeistSession {
       auto& t=Crew[i];
       const int h=t.helper;
       if (h<0) continue;
-      if (danger || !Active(h) || !Near(h,i) || !Rescuable(t)) { Interrupt(i); continue; }
+      if (danger || !Active(h) || !Reaches(h,i) || !Rescuable(t)) { Interrupt(i); continue; }
       if ((t.progress+=dt)+1e-9 >= Rules.revive) Recover(i);
     }
     Resolve();
@@ -280,6 +282,10 @@ private:
   deubicho::ExtractionHold Hold;
   bool Near(int a,int b) const {
     return Valid(a) && Valid(b) && a!=b && Crew[b].online && Crew[a].cell==Crew[b].cell;
+  }
+  // The cage lock can be worked from outside, through the bars.
+  bool Reaches(int m,int target) const {
+    return Near(m,target) || (m!=target && Crew[target].online && AtCage(Crew[target]) && Dock::Manhattan(Crew[m].cell,Crew[target].cell)==1);
   }
   static bool AtCage(const deubicho::Member& t) { return t.state==S::Captured && t.cell==t.prison; }
   static bool Rescuable(const deubicho::Member& t) { return t.Fallen() || AtCage(t); }

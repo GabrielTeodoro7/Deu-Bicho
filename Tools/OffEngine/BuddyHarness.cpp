@@ -195,7 +195,7 @@ static Night play(unsigned seed,const Setup& s) {
       for (int k=0;k<g.Humans;++k) busy|=g.Crew[k].helper==i;
       // Nobody can be freed while the chase is on, so it waits beside them. Counted apart.
       bool vigil=false;
-      for (int k=0;k<g.Humans;++k) vigil|=k!=i && m.Alert()==EFiscalState::Chase && a.cell==g.Crew[k].cell && (g.Crew[k].Fallen() || g.Crew[k].state==S::Captured);
+      for (int k=0;k<g.Humans;++k) vigil|=k!=i && m.Alert()==EFiscalState::Chase && ((a.cell==g.Crew[k].cell && g.Crew[k].Fallen()) || (g.Crew[k].state==S::Captured && Dock::Manhattan(a.cell,g.Crew[k].cell)<=1));
       if (!vigil) watch[i]=t;
       n.vigil=std::max(n.vigil,(t-watch[i])*.05);
       busy|=vigil;

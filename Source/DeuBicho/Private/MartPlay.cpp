@@ -331,6 +331,7 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
     auto* A = Cast<UMartAnim>(Guard->GetAnimInstance());
     const auto Act = EFiscalAct(V.GuardAct);
     if (A) {
+        A->Look(V.Alert > 0 && Act != EFiscalAct::Drag && !A->Busy() ? Prey(GuardPos, 1400) : nullptr, 68, Dt);
         if (V.GuardAct != LastAct) {
             if (Act == EFiscalAct::Notice) A->Once(Clip(TEXT("F_Perceber")), 1, .06f);
             if (Act == EFiscalAct::Strike) A->Once(Clip(TEXT("F_Bote")), 1, .08f);
@@ -448,6 +449,7 @@ void AMartStage::ShowLady(const AHappyMartState& State, float Dt) {
         A->Once(Clip(TEXT("P_Gritar")), 1, .05f);
         if (auto* PC = GetWorld()->GetFirstPlayerController()) if (auto* R = PC->GetPawn<AMartRaccoon>()) R->Shake(FMath::Clamp(1.3f - float(FVector::Dist(R->GetActorLocation(), Now)) / 900, 0.f, 1.f));
     }
+    A->Look(Act == EPromoterAct::Scream ? nullptr : Prey(Now, 900), 75, Dt); // smiling at you the whole way
     if (A->Busy()) return;
     if (Speed > 25) {
         A->Loop(Clip(TEXT("P_Andar")), FMath::Clamp(Speed / 95, .6f, 2.1f), .2f, true);
@@ -455,12 +457,42 @@ void AMartStage::ShowLady(const AHappyMartState& State, float Dt) {
     } else A->Loop(Clip(Act == EPromoterAct::Offer ? TEXT("P_Oferecer") : Act == EPromoterAct::Sated ? TEXT("P_Sorrir") : TEXT("P_Parada")), 1, .3f);
 }
 
+bool AMartStage::Menace(const FVector& From, FVector& At) const {
+    double Near2D = 1100;
+    bool bAny = false;
+    const auto Try = [&](const USkeletalMeshComponent* M) {
+        if (!M || !M->IsVisible() || FVector::Dist2D(M->GetComponentLocation(), From) >= Near2D) return;
+        Near2D = FVector::Dist2D(M->GetComponentLocation(), From);
+        At = M->GetSocketLocation(TEXT("cabeca"));
+        bAny = true;
+    };
+    Try(Guard); Try(Blind); Try(Lady); Try(Doll);
+    return bAny;
+}
+
+const FVector* AMartStage::Prey(const FVector& From, float Reach) {
+    double Near2D = Reach;
+    bool bAny = false;
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) {
+        const double Far = FVector::Dist2D(It->GetActorLocation(), From);
+        if (It->IsHidden() || Far >= Near2D) continue;
+        Near2D = Far;
+        PreyAt = It->GetActorLocation() + FVector(0, 0, 25);
+        bAny = true;
+    }
+    return bAny ? &PreyAt : nullptr;
+}
+
 void AMartStage::Perform(int32 Who) {
     const double T = GetWorld()->GetTimeSeconds();
+    const float Step2 = GetWorld()->GetDeltaSeconds();
+    FVector Voice = FVector::ZeroVector;
+    for (ASkeletalMeshActor* Actor : Troupe) if (Actor && Actor->WasRecentlyRendered() && FCString::Atoi(*Actor->Tags.Last().ToString()) == Who) Voice = Actor->GetSkeletalMeshComponent()->GetSocketLocation(TEXT("cabeca"));
     for (ASkeletalMeshActor* Actor : Troupe) {
         auto* A = Actor ? Cast<UMartAnim>(Actor->GetSkeletalMeshComponent()->GetAnimInstance()) : nullptr;
         if (!A) continue;
         const bool bMe = FCString::Atoi(*Actor->Tags.Last().ToString()) == Who;
+        A->Look(!bMe && !Voice.IsZero() ? &Voice : nullptr, 48, Step2);
         A->Mouth = bMe ? .25f + .6f * FMath::Abs(FMath::Sin(T * 9) * FMath::Sin(T * 3.7)) : 0;
         if (Actor->ActorHasTag(TEXT("DomGuaxin"))) A->Loop(Clip(!bMe ? TEXT("D_Sentado") : int32(T / 5) % 2 ? TEXT("D_Falar1") : TEXT("D_Falar2")), 1, .35f);
     }
@@ -708,7 +740,8 @@ void AMartController::Cena(int32 What) {
 void AMartController::Filmar() {
 #if !UE_BUILD_SHIPPING
     bFilm = !bFilm;
-    if (bFilm) IFileManager::Get().Delete(*(FPaths::ProjectSavedDir() / TEXT("Filme.mjpeg")));
+    if (bFilm) for (int32 i = 0; i < 9; ++i) IFileManager::Get().Delete(*(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Filme%d.mjpeg"), i)));
+    Reel = 0;
 #endif
 }
 void AMartController::Film() {
@@ -722,8 +755,9 @@ void AMartController::Film() {
     if (!GetViewportScreenShot(View->Viewport, Pixels) || Pixels.Num() != Size.X * Size.Y) return;
     for (FColor& P : Pixels) P.A = 255;
     TArray64<uint8> Jpeg;
-    FImageUtils::CompressImage(Jpeg, TEXT("jpg"), FImageView(Pixels.GetData(), Size.X, Size.Y), 82);
-    if (TUniquePtr<FArchive> File(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir() / TEXT("Filme.mjpeg")), FILEWRITE_Append)); File) File->Serialize(Jpeg.GetData(), Jpeg.Num());
+    FImageUtils::CompressImage(Jpeg, TEXT("jpg"), FImageView(Pixels.GetData(), Size.X, Size.Y), 60);
+    const FString Name = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Filme%d.mjpeg"), int32((Reel += Jpeg.Num()) / 300000000) % 9); // parts small enough to copy around
+    if (TUniquePtr<FArchive> File(IFileManager::Get().CreateFileWriter(*Name, FILEWRITE_Append)); File) File->Serialize(Jpeg.GetData(), Jpeg.Num());
 #endif
 }
 
@@ -927,7 +961,7 @@ void AMartController::PlayerTick(float Dt) {
     for (int32 i = 0; i < 7; ++i) if (WasInputKeyJustPressed(Orders[i])) { ServerOrder(uint8(i)); LastOrder = i; OrderAt = GetWorld()->GetTimeSeconds(); }
     if (WasInputKeyJustPressed(EKeys::E)) { Act(EMartAction::Use, -1); }
     else if (WasInputKeyJustPressed(EKeys::F)) {
-        const int32 Hurt = Mate([&](const FMartMemberView& M) { return M.Cell == Cell && (Fallen(M.Status) || M.Status == int32(ECrewStatus::Captured)); });
+        const int32 Hurt = Mate([&](const FMartMemberView& M) { return (M.Cell == Cell && Fallen(M.Status)) || (M.Status == int32(ECrewStatus::Captured) && M.Cell == V.Cage && Dock::Manhattan(M.Cell, Cell) <= 1); });
         if (Hurt >= 0) Act(EMartAction::Aid, Hurt);
         else if (R) { R->Look(R->Eyes(), !R->bLamp); Stage->Hear2D(TEXT("LanternaClique"), 0, .7f); }
     }
@@ -1016,7 +1050,7 @@ void AMartHUD::DrawHUD() {
             const auto All = AMartController::Options(C);
             for (int32 i = 0; i < All.Num() && i < 6; ++i, Y += 30 * K) for (const auto& O : GOptions) if (O.What == All[i]) Text(FString::Printf(TEXT("%d   %s"), i + 1, O.Text), W / 2, Y, White, 18, true, true);
             if (C.cans > 0 && C.chapter > 1) { Text(FString::Printf(TEXT("L   entregar uma lata ao Dom   (dívida -%d)"), C.CanPrice()), W / 2, Y, White, 18, true, true); Y += 30 * K; }
-            Text(C.Ending() != deubicho::EEnding::None ? TEXT("R   o fim") : C.Finale() ? TEXT("Às 6h, alguém precisa segurar a porta.") : TEXT("R   próxima noite"), W / 2, Y + 8 * K, Mint, 28, true);
+            Text(C.Ending() != deubicho::EEnding::None ? TEXT("R   o fim") : C.Finale() ? TEXT("Às 6h, alguém precisa segurar a porta.") : E > 3 ? TEXT("R   tentar de novo") : TEXT("R   próxima noite"), W / 2, Y + 8 * K, Mint, 28, true);
         }
         const auto& Badges = PC->Stage->Badges;
         if (E < 4 && Badges.Num()) { // surviving the night earns a look at the next badge
@@ -1144,7 +1178,10 @@ void AMartHUD::DrawHUD() {
         const float D = FVector::Dist(To, PC->GetPawn()->GetActorLocation()), S = (3 + 2 * FMath::Abs(FMath::Sin(Now * 2.2f + L.Id))) * K;
         if (P.Z > 0 && D < 620) DrawRect(FLinearColor(1, .8f, .25f, FMath::Clamp(1.2f - D / 620, 0.f, .85f)), P.X - S, P.Y - S, 2 * S, 2 * S);
     }
-    for (int32 i = 0; i < V.Crew.Num(); ++i) if (i != PC->GetSlot() && V.Crew[i].Cell == Me.Cell && Fallen(V.Crew[i].Status)) Hint = TEXT("F   levantar      G   carregar");
+    for (int32 i = 0; i < V.Crew.Num(); ++i) if (i != PC->GetSlot()) {
+        if (V.Crew[i].Cell == Me.Cell && Fallen(V.Crew[i].Status)) Hint = TEXT("F   levantar      G   carregar");
+        if (V.Crew[i].Status == int32(ECrewStatus::Captured) && V.Crew[i].Cell == V.Cage && Dock::Manhattan(V.Cage, Me.Cell) <= 1 && Me.Status < 2) Hint = TEXT("F   abrir a jaula");
+    }
     if (bDragged) {
         Text(TEXT("X  X  X   DEBATA-SE!"), W / 2 + 6 * K * FMath::Sin(Now * 31), H * .7f, Red, 46, true);
         DrawRect(Ink, W / 2 - 220 * K, H * .79f, 440 * K, 18 * K);

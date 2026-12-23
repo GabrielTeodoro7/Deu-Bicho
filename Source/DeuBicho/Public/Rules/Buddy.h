@@ -413,7 +413,8 @@ private:
     if (goal<0 || (task==EBuddyTask::Freeze && cell==goal)) return;
     if (now<pause && task!=EBuddyTask::Flee) return;
     if (task==EBuddyTask::Flee && bag.bCarryingHeavy) Ask(out,Cmd::Release);
-    if (cell!=goal) { Walk(floor,out); return; }
+    const bool bars=task==EBuddyTask::Rescue && g.Valid(patient) && g.Crew[patient].state==S::Captured && Dock::Manhattan(cell,goal)==1;
+    if (cell!=goal && !bars) { Walk(floor,out); return; }
     Settle(out);
     switch (task) {
       case EBuddyTask::Loot: if (seen[cell]>1) Ask(out,Cmd::Use); else plan=0; break;

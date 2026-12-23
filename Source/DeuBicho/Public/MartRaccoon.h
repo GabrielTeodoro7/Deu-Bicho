@@ -31,6 +31,8 @@ public:
     TArray<FLayer> Layers;
     float Tail = 0; // degrees of lag, applied down the tail bones
     float Mouth = 0; // 0..1
+    float Gaze = 0, GazeUp = 0; // degrees the head turns on top of the clip
+    void Look(const FVector* At, float Most, float Dt); // null looks ahead again
     const UAnimSequence* Arms = nullptr; // replaces the arms of whatever is playing
     float ArmsWeight = 0;
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands

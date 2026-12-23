@@ -37,7 +37,7 @@ static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32
 struct FMartAnimProxy : public FAnimInstanceProxy {
     explicit FMartAnimProxy(UAnimInstance* Owner) : FAnimInstanceProxy(Owner) {}
     TArray<UMartAnim::FLayer> Layers;
-    float Tail = 0, Mouth = 0, ArmsWeight = 0;
+    float Tail = 0, Mouth = 0, ArmsWeight = 0, Gaze = 0, GazeUp = 0;
     const UAnimSequence* Arms = nullptr;
     // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
     static void Bend(FPoseContext& Out, FCSPose<FCompactPose>& World, FName Name, const FVector& Axis, float Degrees) {
@@ -55,6 +55,8 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         Layers = A->Layers;
         Tail = A->Tail;
         Mouth = A->Mouth;
+        Gaze = A->Gaze;
+        GazeUp = A->GazeUp;
         Arms = A->Arms;
         ArmsWeight = A->ArmsWeight;
     }
@@ -80,9 +82,11 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
                 if (Name.StartsWith(TEXT("braco")) || Name.StartsWith(TEXT("antebraco")) || Name.StartsWith(TEXT("mao"))) Out.Pose[B].BlendWith(Held.Pose[B], ArmsWeight);
             }
         }
-        if (FMath::Abs(Tail) > .1f || Mouth > .01f) {
+        if (FMath::Abs(Tail) > .1f || Mouth > .01f || FMath::Abs(Gaze) + FMath::Abs(GazeUp) > .5f) {
             FCSPose<FCompactPose> World;
             World.InitPose(Out.Pose);
+            Bend(Out, World, TEXT("cabeca"), FVector::ForwardVector, GazeUp);
+            Bend(Out, World, TEXT("cabeca"), FVector::UpVector, Gaze);
             for (const TCHAR* Name : {TEXT("rabo1"), TEXT("rabo2"), TEXT("rabo3"), TEXT("rabo4")}) Bend(Out, World, Name, FVector::UpVector, Tail);
             Bend(Out, World, TEXT("queixo"), FVector::ForwardVector, -26 * Mouth); // the model looks along +Y
         }
@@ -92,6 +96,20 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
 
 FAnimInstanceProxy* UMartAnim::CreateAnimInstanceProxy() { return new FMartAnimProxy(this); }
 float UMartAnim::End(const FLayer& L) { return L.Clip ? float(L.Clip->GetPlayLength()) : 0; }
+
+void UMartAnim::Look(const FVector* At, float Most, float Dt) {
+    float Turn = 0, Rise = 0;
+    const auto* M = GetSkelMeshComponent();
+    if (At && M) {
+        const FVector To = M->GetComponentTransform().InverseTransformVectorNoScale(*At - M->GetSocketLocation(TEXT("cabeca")));
+        Turn = FMath::RadiansToDegrees(FMath::Atan2(-To.X, To.Y)); // the models look along +Y
+        Rise = FMath::Clamp(float(FMath::RadiansToDegrees(FMath::Atan2(To.Z, To.Size2D()))), -28.f, 32.f);
+        if (FMath::Abs(Turn) > Most * 1.7f) Turn = Rise = 0; // behind him
+        Turn = FMath::Clamp(Turn, -Most, Most);
+    }
+    Gaze = FMath::FInterpTo(Gaze, Turn, Dt, 5);
+    GazeUp = FMath::FInterpTo(GazeUp, Rise, Dt, 5);
+}
 
 void UMartAnim::Loop(const UAnimSequence* Clip, float Rate, float Blend, bool bGait) {
     if (!Clip) return;
@@ -565,7 +583,9 @@ void AMartRaccoon::Shine(float Dt) {
     Torch->SetWorldLocationAndRotation(GetActorLocation() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? -24 : bIsCrouched ? 8 : 28)), Aim);
     // It fails when he is close, the same way the ceiling lights do.
     const float Fear = Stage->Dread(GetActorLocation()), N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11);
-    Torch->SetIntensity(Beam * (Fear > .35f && N > .55f - Fear * .4f ? .12f : 1));
+    FHitResult Wall; // the iris closes on what is under his nose
+    const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 300, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
+    Torch->SetIntensity(Beam * (bNear ? FMath::Max(.04f, FMath::Square(Wall.Distance / 300)) : 1) * (Fear > .35f && N > .55f - Fear * .4f ? .12f : 1));
 }
 
 void AMartRaccoon::Animate(float Dt) {
@@ -606,6 +626,8 @@ void AMartRaccoon::Animate(float Dt) {
     A->Arms = Clip(TEXT("Segurar"));
     A->ArmsWeight = FMath::FInterpTo(A->ArmsWeight, bArmful || (Cart && !bRiding) ? 1.f : 0.f, Dt, 9);
     A->Mouth = FMath::FInterpTo(A->Mouth, FMath::Max(Voice / 255.f, bTowed ? .6f + .4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 11) : 0.f), Dt, 22);
+    FVector Eye; // he cannot take his eyes off it
+    A->Look(!bFlat && !A->Busy() && Stage->Menace(GetActorLocation(), Eye) ? &Eye : nullptr, 62, Dt);
     // Weight: he leans into turns, the tail lags behind them.
     const float Yaw = GetActorRotation().Yaw, Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / FMath::Max(Dt, .001f);
     LastYaw = Yaw;
@@ -715,7 +737,8 @@ void AMartProp::OnBump(UPrimitiveComponent*, AActor*, UPrimitiveComponent* Their
     if (Kind == Cart && Theirs && Theirs->ComponentHasTag(TEXT("Fiscal")) && Box->GetPhysicsLinearVelocity().Size() > 190) State->Trip();
     if (Now < Quiet || Speed < 130 || GetGameTimeSinceCreation() < .1f || Now < 4) return;
     Quiet = Now + .5;
-    State->Clatter(GetActorLocation());
+    // A nudge is only a nudge. A throw, a fall or a runaway cart is heard, unless he did it himself.
+    if (Speed > (Kind >= 0 ? 330 : 240) && !(Theirs && Theirs->ComponentHasTag(TEXT("Fiscal")))) State->Clatter(GetActorLocation());
     Bang(Hit.ImpactPoint, FMath::Clamp(Speed / 600, .2f, 1.f));
 }
 
