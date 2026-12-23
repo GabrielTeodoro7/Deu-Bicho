@@ -106,6 +106,8 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     int32 GetSlot() const { return Slot; }
     UFUNCTION(Exec) void Noite(int32 Night);
+    UFUNCTION(Exec) void Ir(int32 X, int32 Y);
+    UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
     UPROPERTY() TObjectPtr<class AMartStage> Stage;
 private:
     friend class AHappyMartState;

@@ -414,6 +414,12 @@ void AMartController::BeginPlay() {
 }
 
 // Testing: jump to a night from the console.
+void AMartController::Olhar(float Pitch, float Yaw) { SetControlRotation(FRotator(Pitch, Yaw, 0)); }
+void AMartController::Ir(int32 X, int32 Y) {
+#if !UE_BUILD_SHIPPING
+    if (HasAuthority() && GetPawn()) GetPawn()->TeleportTo(AMartStage::At(Dock::Index(X, Y)) + FVector(0, 0, 50), GetPawn()->GetActorRotation(), false, true);
+#endif
+}
 void AMartController::Noite(int32 Night) {
 #if !UE_BUILD_SHIPPING
     if (!HasAuthority()) return;
@@ -543,6 +549,9 @@ void AMartController::PlayerTick(float Dt) {
         if (Lost >= 0) Act(EMartAction::ReturnAtCounter, Lost);
         else if (R) R->Look(!R->Eyes(), R->bLamp);
     }
+    else if (R && WasInputKeyJustPressed(EKeys::R)) R->ServerCart(false);
+    else if (R && WasInputKeyJustPressed(EKeys::T)) R->ServerCart(true);
+    else if (R && R->bRiding && WasInputKeyJustPressed(EKeys::W)) R->ServerKick();
     else if (WasInputKeyJustPressed(EKeys::Q)) Act(EMartAction::Release, -1);
     else if (WasInputKeyJustPressed(EKeys::X)) Act(EMartAction::SelfAid, -1);
     else if (WasInputKeyJustPressed(EKeys::H)) Act(EMartAction::Help, -1);
@@ -661,6 +670,8 @@ void AMartHUD::DrawHUD() {
     else if (Me.Cell == FMart::Security && !V.bEvidence) Hint = TEXT("E   copiar a fita");
     else if (Me.Locker >= 0) Hint = Me.bFound ? TEXT("ELE SABE.   E   sair") : TEXT("E   sair.   não fale: ele ouve pela fresta");
     else if (PC->GetPawn() && FMart::LockerNear({PC->GetPawn()->GetActorLocation().X + 1600, PC->GetPawn()->GetActorLocation().Y + 1000}) >= 0) Hint = TEXT("E   entrar no armário");
+    else if (const auto* P = PC->GetPawn<AMartRaccoon>(); P && P->Cart) Hint = P->bRiding ? TEXT("W   dar impulso      T   sair do carrinho") : TEXT("R   soltar o carrinho");
+    else if (P && P->CartNear() && !Me.bHidden) Hint = TEXT("R   empurrar      T   entrar no carrinho");
     else if (Me.bHidden) Hint = Me.bStale ? TEXT("ele já conhece este esconderijo") : TEXT("escondido. não respira.");
     else for (const auto& L : V.Loot) if (L.Cell == Me.Cell && !L.bDelivered && PC->GetPawn() && FVector::Dist2D(Rest(L), PC->GetPawn()->GetActorLocation()) < (L.Id == L.Cell ? FMart::Reach : 180)) Hint = L.bHeavy ? TEXT("E   pegar (pesado)") : TEXT("E   pegar");
     if (PC->GetPawn() && !Fallen(Me.Status)) for (const auto& L : V.Loot) { // a glint on what is worth stealing

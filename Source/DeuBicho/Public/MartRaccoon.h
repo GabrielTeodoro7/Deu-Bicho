@@ -80,6 +80,13 @@ public:
     bool FirstPerson() const; // seen from inside his head right now
     void Struck(const FVector& From); // server: thrown back by a blow
     void Jolt(const FVector& From); // owner: the head snaps with it
+    // Carts: hold the handle, or climb in and kick.
+    UPROPERTY(Replicated) TObjectPtr<class AMartProp> Cart;
+    UPROPERTY(Replicated) bool bRiding = false;
+    UFUNCTION(Server, Reliable) void ServerCart(bool bRide);
+    UFUNCTION(Server, Reliable) void ServerKick();
+    AMartProp* CartNear() const;
+    void LeaveCart();
     int32 Felt = 0; // last status the server reacted to
     bool bDriven = false;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
@@ -92,6 +99,8 @@ private:
     FQuat Sway = FQuat::Identity;
     UPROPERTY() TObjectPtr<USpotLightComponent> Torch;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;
+    double NextKick = 0;
+    void Wheel(float Dt);
     void Pull(float Dt);
     void Shine(float Dt);
     UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
@@ -116,6 +125,9 @@ public:
     static constexpr int32 Cart = -1;
     static constexpr int32 Carton = -2; // 0 and up are store products
     UPROPERTY(ReplicatedUsing=OnRep_Kind) int32 Kind = -100;
+    virtual void Tick(float Dt) override;
+    UBoxComponent* Hull() const { return Box; }
+    FVector Nose() const { return GetActorRightVector(); } // the model faces +Y
 private:
     UPROPERTY() TObjectPtr<UBoxComponent> Box;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Look;

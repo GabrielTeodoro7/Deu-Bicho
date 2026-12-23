@@ -91,17 +91,18 @@ def montar():
     for i, x in enumerate((-1300, -600, 0, 600, 1000, 1400)):
         for k, y in enumerate((-800, -200, 300, 700, 1300)):
             if (x, y) in mortas: por('LampadaOff', x, y, 380, r=g.choice([0, 9, 16])); continue
-            rede(por('LampadaOn', x, y, 380)); rede(ponto(x, y, 362, frio_, 2300, 1000, (i+k) % 2 == 0))
+            rede(por('LampadaOn', x, y, 380)); rede(ponto(x, y, 362, frio_, 1050, 1000, (i+k) % 2 == 0))
     for x in (-1300, -500, 500, 1300):
-        for y in (-650, 0, 700): rede(ponto(x, y, 330, (.5, .66, .6), 520, 1100, False))   # preenchimento
+        for y in (-650, 0, 700): rede(ponto(x, y, 330, (.5, .66, .6), 300, 1100, False))   # preenchimento
     for y in (-600, 0, 450): rede(ponto(-1660, y, 130, (.45, .85, 1), 700, 450, False))
     for y in (350, 850): rede(ponto(1660, y, 130, (.45, .85, 1), 700, 450, False))
     for x in (650, 1150): rede(ponto(x, -1060, 130, (.45, .85, 1), 700, 450, False))
     rede(ponto(1640, -400, 150, (1, .55, .2), 1200, 600, False)); rede(ponto(0, -900, 330, (1, .62, .25), 1500))
     # sobra no apagao: emergencia vermelha, os monitores e a rua pelo vidro
     for x, y, z, i in ((-900, -1000, 260, 1900), (-1640, 820, 330, 650), (1500, -950, 300, 900)): ponto(x, y, z, (1, .07, .035), i, 800)
+    for x, y in ((-1300, 300), (600, 300), (1400, -200)): ponto(x, y, 330, (.25, .4, .75), 150, 1100, False)   # luar: da para achar a parede
     ponto(-800, 610, 130, (.3, 1, .55), 380, 420, False); ponto(0, -330, 200, (1, .62, .25), 420, 420)
-    for x in (-1200, 0, 1200): ponto(x, 1520, 260, (.2, .4, 1), 1500, 900)
+    for x in (-1200, 0, 1200): ponto(x, 1520, 260, (.22, .42, 1), 3200, 1300)
     # sujeira: o mercado fechou no meio de alguma coisa
     itens = [n for n in sorted(S) if n.startswith('Item')]
     for _ in range(70):

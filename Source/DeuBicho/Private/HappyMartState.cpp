@@ -169,7 +169,8 @@ void AHappyMartState::Drive(int32 Index) {
         R->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     }
     const FVector At=R->GetActorLocation()-AMartStage::World(0,0);
-    const float Speed=R->GetVelocity().Size2D();
+    const bool bRide=R->Cart && R->bRiding;
+    const float Speed=bRide ? 0 : R->GetVelocity().Size2D(); // riding costs no breath, the cart makes its own noise
     Mission.Place(Index,At.X,At.Y,R->IsCrouched() ? EStealthMove::Crouch : R->IsRunning() ? EStealthMove::Run : EStealthMove::Walk,Speed>10);
 }
 

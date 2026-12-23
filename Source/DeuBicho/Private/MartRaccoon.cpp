@@ -19,10 +19,12 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Net/VoiceConfig.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Sound/SoundBase.h"
 
 using FMart = deubicho::HappyMart;
 using EStatus = ECrewStatus;
+static constexpr float Beam = 30000;
 static bool Down(int32 S) { return S == int32(EStatus::Downed) || S == int32(EStatus::Bleeding); }
 static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32(EStatus::Wounded) || S == int32(EStatus::Recovered); }
 
@@ -210,10 +212,10 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Glow->SetVisibility(false);
     Torch = CreateDefaultSubobject<USpotLightComponent>(TEXT("Torch"));
     Torch->SetupAttachment(GetCapsuleComponent());
-    Torch->SetIntensity(16000);
-    Torch->SetAttenuationRadius(2000);
-    Torch->SetInnerConeAngle(8);
-    Torch->SetOuterConeAngle(27);
+    Torch->SetIntensity(Beam);
+    Torch->SetAttenuationRadius(2400);
+    Torch->SetInnerConeAngle(11);
+    Torch->SetOuterConeAngle(33);
     Torch->SetLightColor(FLinearColor(1, .9f, .72f));
     Torch->SetSourceRadius(2);
     Torch->SetVolumetricScatteringIntensity(1.5f);
@@ -229,6 +231,8 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
 void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AMartRaccoon, Slot);
+    DOREPLIFETIME(AMartRaccoon, Cart);
+    DOREPLIFETIME(AMartRaccoon, bRiding);
     DOREPLIFETIME_CONDITION(AMartRaccoon, Voice, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AMartRaccoon, bLamp, COND_SkipOwner);
 }
@@ -258,6 +262,7 @@ float AMartRaccoon::Pace() const {
     for (const auto& M : V.Crew) if (M.Carrier == Slot) return FMart::CarryPace;
     if (bIsCrouched) return FMart::Pace(EStealthMove::Crouch);
     for (const auto& L : V.Loot) if (L.bHeavy && L.Owner == Slot && !L.bDelivered) return FMart::Pace(EStealthMove::Walk);
+    if (Cart && bRiding) return 0;
     const bool bRun = CastChecked<UMartMovement>(GetCharacterMovement())->bRun && !Me->bWinded;
     return FMart::Pace(bRun ? EStealthMove::Run : EStealthMove::Walk) * FMart::Burden(Me->PackValue);
 }
@@ -265,6 +270,72 @@ float AMartRaccoon::Pace() const {
 bool AMartRaccoon::Dragged() const {
     const auto* Me = Self();
     return Me && Me->Status == int32(EStatus::Captured) && Me->Cell != GetWorld()->GetGameState<AHappyMartState>()->View.Cage;
+}
+
+AMartProp* AMartRaccoon::CartNear() const {
+    AMartProp* Best = nullptr;
+    for (TActorIterator<AMartProp> It(GetWorld()); It; ++It)
+        if (It->Kind == AMartProp::Cart && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 125 && It->GetActorUpVector().Z > .8f &&
+            (!Best || FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < FVector::Dist2D(Best->GetActorLocation(), GetActorLocation()))) Best = *It;
+    return Best;
+}
+
+void AMartRaccoon::ServerCart_Implementation(bool bRide) {
+    if (Cart) { LeaveCart(); return; }
+    const auto* Me = Self();
+    if (!Me || !Upright(Me->Status) || Me->Locker >= 0 || bIsCrouched) return;
+    auto* C = CartNear();
+    if (!C) return;
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (*It != this && It->Cart == C && It->bRiding == bRide) return; // one inside, one pushing
+    Cart = C;
+    bRiding = bRide;
+    GetCapsuleComponent()->IgnoreActorWhenMoving(C, true);
+    C->Hull()->IgnoreActorWhenMoving(this, true);
+    C->Hull()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+    if (bRide) { GetCharacterMovement()->StopMovementImmediately(); GetCharacterMovement()->DisableMovement(); }
+}
+
+void AMartRaccoon::LeaveCart() {
+    if (!Cart) return;
+    GetCapsuleComponent()->IgnoreActorWhenMoving(Cart, false);
+    Cart->Hull()->IgnoreActorWhenMoving(this, false);
+    Cart->Hull()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    const auto* Me = Self();
+    if (bRiding && Me && (Upright(Me->Status) || Down(Me->Status))) {
+        TeleportTo(Cart->GetActorLocation() - Cart->Nose() * 85 + FVector(0, 0, 10), GetActorRotation(), false, true);
+        GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+        LaunchCharacter(Cart->GetVelocity() * .7f + FVector(0, 0, 90), true, true);
+    }
+    Cart = nullptr;
+    bRiding = false;
+}
+
+// Alone in the basket, he rows with one foot.
+void AMartRaccoon::ServerKick_Implementation() {
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!Cart || !bRiding || Now < NextKick) return;
+    NextKick = Now + .55;
+    const FVector Way = GetControlRotation().Vector().GetSafeNormal2D();
+    Cart->Hull()->SetPhysicsLinearVelocity((Cart->GetVelocity() + (Cart->Nose() * .7f + Way * .5f) * 135).GetClampedToMaxSize(520));
+    const float Turn = FMath::FindDeltaAngleDegrees(Cart->Nose().Rotation().Yaw, Way.Rotation().Yaw);
+    Cart->Hull()->SetPhysicsAngularVelocityInDegrees(FVector(0, 0, FMath::Clamp(Turn * 1.4f, -110.f, 110.f)));
+}
+
+void AMartRaccoon::Wheel(float Dt) {
+    if (!Cart) return;
+    const auto* Me = Self();
+    if (HasAuthority() && (!Me || !Upright(Me->Status) || Cart->GetActorUpVector().Z < .6f)) { LeaveCart(); return; }
+    auto* Hull = Cart->Hull();
+    if (bRiding) {
+        SetActorLocation(Cart->GetActorLocation() + FVector(0, 0, 34));
+        return;
+    }
+    if (!HasAuthority()) return;
+    const FVector Way = GetActorForwardVector(), Want = GetActorLocation() + Way * 80, Off = Want - Cart->GetActorLocation();
+    if (Off.Size2D() > 210) { LeaveCart(); return; } // it got away from him
+    const FVector V = (GetVelocity() + Off * 7).GetClampedToMaxSize2D(430);
+    Hull->SetPhysicsLinearVelocity(FVector(V.X, V.Y, Hull->GetPhysicsLinearVelocity().Z));
+    Hull->SetPhysicsAngularVelocityInDegrees(FVector(0, 0, FMath::Clamp(FMath::FindDeltaAngleDegrees(Cart->Nose().Rotation().Yaw, Way.Rotation().Yaw) * 7.f, -260.f, 260.f)));
 }
 
 bool AMartRaccoon::FirstPerson() const {
@@ -324,7 +395,8 @@ void AMartRaccoon::Drive(const FVector& Stick, bool bRun, bool bCrouch, float Fo
     Nod += NodSpeed * FMath::Min(Dt, .03f);
     Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob * E));
     Glow->SetVisibility(true);
-    Glow->SetIntensity(FMath::Lerp(260.f, 70.f, E));
+    Glow->SetIntensity(bTaken ? 900 : FMath::Lerp(260.f, 110.f, E));
+    Glow->SetAttenuationRadius(bTaken ? 800 : 520);
     // Seen from outside but squeezed against a wall, the camera would sit inside his head.
     GetMesh()->SetOwnerNoSee(E > .55f || FVector::Dist(Camera->GetComponentLocation(), Arm->GetComponentLocation()) < 58);
     const bool bPaw = E > .9f && !bFlat && Paw->GetStaticMesh();
@@ -333,7 +405,8 @@ void AMartRaccoon::Drive(const FVector& Stick, bool bRun, bool bCrouch, float Fo
         const FQuat Now = Camera->GetComponentQuat();
         Sway = FQuat::Slerp(Sway, Now, FMath::Min(1.f, Dt * 13));
         const FQuat Late = Now.Inverse() * Sway;
-        const FVector Rest(27, 13.5f, -13 + (bLamp ? 0 : -5));
+        const FVector Rest(29, 15, -14.5f + (bLamp ? 0 : -5));
+        Paw->SetRelativeScale3D(FVector(.72f));
         Paw->SetRelativeLocationAndRotation(Rest + FVector(0, FMath::Sin(Stride) * .9f, FMath::Abs(FMath::Cos(Stride)) * .8f) * Bob + FVector(0, 0, Breath * .3f), Late * FRotator(bLamp ? 0 : -24, -90 - 5, 0).Quaternion());
     }
 }
@@ -378,6 +451,7 @@ void AMartRaccoon::Tick(float Dt) {
         Talker = UVOIPTalker::CreateTalkerForPlayer(GetPlayerState()); // their voice comes from their mouth and fades with distance
         if (Talker) { Talker->Settings.ComponentToAttachTo = GetMesh(); Talker->Settings.AttenuationSettings = Stage->GetNear(); }
     }
+    Wheel(Dt);
     if (!IsHidden()) Animate(Dt);
     if (Dragged()) Pull(Dt);
     else if (bPulled) { bPulled = false; GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight())); }
@@ -435,10 +509,10 @@ void AMartRaccoon::Shine(float Dt) {
     const FRotator Want = GetViewRotation();
     Aim = FMath::RInterpTo(Aim, Want, Dt, 16);
     const bool bFlat = Down(Me->Status);
-    Torch->SetWorldLocationAndRotation(GetActorLocation() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(24, 13, bFlat ? -26 : bIsCrouched ? 2 : 20)), Aim);
+    Torch->SetWorldLocationAndRotation(GetActorLocation() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? -24 : bIsCrouched ? 8 : 28)), Aim);
     // It fails when he is close, the same way the ceiling lights do.
     const float Fear = Stage->Dread(GetActorLocation()), N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11);
-    Torch->SetIntensity(16000 * (Fear > .35f && N > .55f - Fear * .4f ? .12f : 1));
+    Torch->SetIntensity(Beam * (Fear > .35f && N > .55f - Fear * .4f ? .12f : 1));
 }
 
 void AMartRaccoon::Animate(float Dt) {
@@ -461,7 +535,8 @@ void AMartRaccoon::Animate(float Dt) {
         const bool bHurt = Status == int32(EStatus::Wounded) || Status == int32(EStatus::Recovered);
         if (bTowed) A->Loop(Clip(TEXT("Puxado")), 1.5f, .2f); // kicking with the free leg, clawing at the floor
         else if (bFlat) A->Loop(Clip(Speed > 10 ? TEXT("Rastejar") : TEXT("Caido")), Speed > 10 ? Speed / FMart::CrawlPace : 1, .25f);
-        else if (GetCharacterMovement()->IsFalling()) A->Loop(Clip(TEXT("Ar")), 1, .12f);
+        else if (!bRiding && GetCharacterMovement()->IsFalling()) A->Loop(Clip(TEXT("Ar")), 1, .12f);
+        else if (bRiding) A->Loop(Clip(Cart && Cart->GetVelocity().Size2D() > 240 ? TEXT("Ar") : TEXT("FurtivoParado")), 1, .2f); // paws up when it gets fast
         else if (bIsCrouched) Speed > 12 ? A->Loop(Clip(TEXT("Furtivo")), FMath::Max(.5f, Speed / 80), .22f, true) : A->Loop(Clip(TEXT("FurtivoParado")), 1, .25f);
         else if (Speed > 200) A->Loop(Clip(TEXT("Correr")), Speed / 340, .18f, true);
         else if (Speed > 12) A->Loop(Clip(bHurt ? TEXT("Mancar") : TEXT("Andar")), FMath::Clamp(Speed / (bHurt ? 125 : 150), .45f, 1.5f), .2f, true);
@@ -475,7 +550,7 @@ void AMartRaccoon::Animate(float Dt) {
     const auto& V = GetWorld()->GetGameState<AHappyMartState>()->View;
     const bool bArmful = !bFlat && V.Loot.ContainsByPredicate([this](const FMartLootView& L) { return L.bHeavy && L.Owner == Slot && !L.bDelivered; });
     A->Arms = Clip(TEXT("Segurar"));
-    A->ArmsWeight = FMath::FInterpTo(A->ArmsWeight, bArmful ? 1.f : 0.f, Dt, 9);
+    A->ArmsWeight = FMath::FInterpTo(A->ArmsWeight, bArmful || (Cart && !bRiding) ? 1.f : 0.f, Dt, 9);
     A->Mouth = FMath::FInterpTo(A->Mouth, FMath::Max(Voice / 255.f, bTowed ? .6f + .4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 11) : 0.f), Dt, 22);
     // Weight: he leans into turns, the tail lags behind them.
     const float Yaw = GetActorRotation().Yaw, Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / FMath::Max(Dt, .001f);
@@ -488,6 +563,7 @@ void AMartRaccoon::Animate(float Dt) {
 
 // ---------------------------------------------------------------- props
 AMartProp::AMartProp() {
+    PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
     bAlwaysRelevant = true;
     SetReplicateMovement(true);
@@ -540,7 +616,34 @@ void AMartProp::OnRep_Kind() {
     Box->SetMassOverrideInKg(NAME_None, Kind == Cart ? 24 : Kind == Carton ? 6 : .8f);
     Box->SetLinearDamping(Kind == Cart ? .5f : .15f);
     Box->SetAngularDamping(Kind == Cart ? 1.2f : .4f);
+    if (Kind == Cart) {
+        auto* Wheels = NewObject<UPhysicalMaterial>(this);
+        Wheels->Friction = .04f;
+        Wheels->bOverrideFrictionCombineMode = true;
+        Wheels->FrictionCombineMode = EFrictionCombineMode::Min;
+        Wheels->Restitution = .15f;
+        Box->SetPhysMaterialOverride(Wheels);
+        Box->SetLinearDamping(.05f);
+    }
     if (Kind == Cart) Box->SetCenterOfMass(FVector(0, 0, -B.BoxExtent.Z * .55f)); // rolls before it tips
+}
+
+// Wheels: it runs free along its nose and grips sideways. One of them is bent, so it drifts.
+void AMartProp::Tick(float Dt) {
+    Super::Tick(Dt);
+    if (Kind != Cart) { SetActorTickEnabled(false); return; }
+    if (!HasAuthority() || !Box->IsSimulatingPhysics() || GetActorUpVector().Z < .7f) return;
+    const FVector V = Box->GetPhysicsLinearVelocity(), N = Nose().GetSafeNormal2D(), S(-N.Y, N.X, 0);
+    const float Along = V | N, Across = V | S;
+    if (FMath::Abs(Along) + FMath::Abs(Across) < 6) return;
+    const FVector Next = N * Along * FMath::Exp(-.4f * Dt) + S * Across * FMath::Exp(-6 * Dt);
+    Box->SetPhysicsLinearVelocity(FVector(Next.X, Next.Y, V.Z));
+    if (FMath::Abs(Along) > 80) Box->AddAngularImpulseInDegrees(FVector(0, 0, .05f * Along * Dt), NAME_None, true);
+    if (FMath::Abs(Along) > 230 && GetWorld()->GetTimeSeconds() > Quiet) { // it rattles, and everything with ears knows
+        Quiet = GetWorld()->GetTimeSeconds() + .8;
+        if (auto* State = GetWorld()->GetGameState<AHappyMartState>()) State->Clatter(GetActorLocation());
+        Bang(GetActorLocation(), .3f);
+    }
 }
 
 void AMartProp::OnBump(UPrimitiveComponent*, AActor*, UPrimitiveComponent* Theirs, FVector Push, const FHitResult& Hit) {
