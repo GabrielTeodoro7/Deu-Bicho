@@ -49,6 +49,7 @@ int main() {
     for (const auto& s:e.says) assert(home>>s.who&1);
     if (home!=15) for (const auto& s:e.says) assert(!std::strstr(s.text,"perfeito"));
   }
+  { const auto three=TheEscape(7,false,7); bool perfect=false,empty=false; for (const auto& s:three.says) { assert(s.who!=Role::Sparky); perfect|=std::strstr(s.text,"perfeito")!=nullptr; empty|=std::strstr(s.text,"sobrando")!=nullptr; } assert(perfect && !empty); } // three went in and three came out
   Check("volta para casa",TheReturn(),15,30);
   Check("gancho do Dom",TheHook(),10,25);
   bool seen[4]{}; for (const auto& s:zero.says) if (s.who<4) seen[s.who]=true; for (bool b:seen) assert(b);

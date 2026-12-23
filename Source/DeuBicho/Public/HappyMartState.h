@@ -26,6 +26,7 @@ public:
     UPROPERTY() TArray<int32> Book; // deubicho::Campaign, field by field
     UPROPERTY() TArray<int32> Scars; // deubicho::Memory, five numbers each
     UPROPERTY() int32 Feats = 0; // every EFeat ever earned
+    UPROPERTY() int32 Films = 0; // one bit per AMartFilm::EReel seen to its end or skipped
     static deubicho::Memory Recall(const TArray<int32>& Marks) { return deubicho::Memory::Read(Marks.GetData(),Marks.Num()); }
     static deubicho::Campaign Open(const TArray<int32>& Pages);
     static TArray<int32> Close(const deubicho::Campaign& C);
@@ -175,10 +176,18 @@ private:
     UPROPERTY(Replicated) int32 Slot = -1; // which crew member this player drives
     double NextInputTime = 0;
     bool Home(float Dt);
+    bool Watching(float Dt);
+    void Roll(TArray<uint8> Which, TFunction<void()> Then = nullptr);
+    void NextReel();
+    void Depart();
+    TArray<uint8> Programme;
+    TFunction<void()> After;
+    bool bEscaped = false; // the van already left tonight
     void Arrive();
     void Touch();
     int32 Tale = 0;
     FVector Feet = FVector::ZeroVector;
+    FRotator View4 = FRotator::ZeroRotator; // where the eyes point at home
     UPROPERTY() TObjectPtr<class ACameraActor> Eyes;
     void Watch(const struct FMartMemberView& Self, const struct FMartView& View);
     int32 Seen = 0, Shut = -1;
@@ -214,7 +223,12 @@ public:
     UPROPERTY(Config) bool bCalmCamera = false;
     UPROPERTY(Config) bool bFewFlashes = false; // no strobing: lightning, lamps, torch
     UPROPERTY(Config) int32 Captions = 0; // 0 small, 2 large
-    static constexpr int32 MenuRows = 11;
+    static constexpr int32 MenuRows = 12;
+    int32 Extra = 0; // the film the menu offers
+    // Films: the ones waiting, the one on screen, and what happens after the last.
+    UPROPERTY() TObjectPtr<class AMartFilm> Movie;
+    UFUNCTION(Client, Reliable) void ClientRoll(const TArray<uint8>& Which);
+    UFUNCTION(Exec) void Cinema(int32 Which, float From = 0); // testing: 0 opening, 1 entrance, 2 escape, 3 home, 4 hook, 5 short entrance
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     UPROPERTY(Config) bool bMicOpen = true;
     UPROPERTY(Config) int32 Buddies = 2; // computer raccoons in a solo game, 0 to 3

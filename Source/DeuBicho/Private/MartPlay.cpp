@@ -1,6 +1,7 @@
 ﻿#include "MartPlay.h"
 #include "HappyMartState.h"
 #include "MartRaccoon.h"
+#include "MartFilm.h"
 #include "Rules/Script.h"
 #include "Rules/Mode.h"
 #include "Rules/Director.h"
@@ -334,6 +335,7 @@ void AMartStage::BeginPlay() {
         if (It->ActorHasTag(TEXT("TituloLanterna"))) { Beam = *It; BeamAt = It->GetActorRotation(); }
         if (It->ActorHasTag(TEXT("TituloFiscal"))) { Lurker = Cast<ASkeletalMeshActor>(*It); LurkAt = It->GetActorLocation(); }
         if (It->ActorHasTag(TEXT("Doca"))) Shutter = *It;
+        for (int32 i = 0; i < 2; ++i) if (It->ActorHasTag(FName(*FString::Printf(TEXT("PortaAut%d"), i)))) { Leaf[i] = *It; LeafAt[i] = It->GetActorLocation(); }
         if (It->ActorHasTag(TEXT("Vigia"))) { Eyes.Add(*It); It->GetRootComponent()->SetMobility(EComponentMobility::Movable); }
     }
 }
@@ -353,6 +355,10 @@ void AMartStage::Economise(float Dt) {
         if (bCast) --Left;
         if (bool(L->CastShadows) != bCast) L->SetCastShadows(bCast);
     }
+}
+
+void AMartStage::OpenFront(float How) {
+    for (int32 i = 0; i < 2; ++i) if (Leaf[i]) Leaf[i]->SetActorLocation(LeafAt[i] + Leaf[i]->GetActorForwardVector() * (i ? -92 : 92) * How); // each leaf slides along its own width
 }
 
 void AMartStage::Tick(float Dt) {
@@ -1367,8 +1373,15 @@ bool AMartController::Menu() {
         SaveConfig();
     }
     if (bGo && Row == 0) { bMenu = false; SetPause(false); }
-    if (bGo && Row == 9) { SetPause(false); GNotice.Empty(); GSkipTitle = false; UGameplayStatics::OpenLevel(this, FName(*GetWorld()->GetOutermost()->GetName())); }
-    if (bGo && Row == 10) ConsoleCommand(TEXT("quit"));
+    if (Turn && Row == 9) Extra = (Extra + Turn + 5) % 5;
+    if (bGo && !bClick && Row == 9 && UMartSave::Load(this)->Films >> Extra & 1 && (!bReady || bHome)) { // only what was already seen, and never in the middle of a shift
+        bMenu = false;
+        SetPause(false);
+        AActor* Was = GetViewTarget();
+        Roll({uint8(Extra)}, [this, Was] { if (IsValid(Was)) SetViewTarget(Was); });
+    }
+    if (bGo && Row == 10) { SetPause(false); GNotice.Empty(); GSkipTitle = false; UGameplayStatics::OpenLevel(this, FName(*GetWorld()->GetOutermost()->GetName())); }
+    if (bGo && Row == 11) ConsoleCommand(TEXT("quit"));
     return true;
 }
 int32 AMartController::Quality() {
@@ -1433,9 +1446,9 @@ void AMartController::Arrive() {
     bHome = true;
     Tale = UMartSave::Count(UMartSave::Open(UMartSave::Load(this)->Book)) * 5;
     Feet = GBurrow + FVector(30, 150, 0);
-    Look = FRotator(-6, -94, 0);
-    SetControlRotation(Look);
-    Eyes = GetWorld()->SpawnActor<ACameraActor>(Feet + FVector(0, 0, 70), Look);
+    View4 = FRotator(-6, -94, 0);
+    SetControlRotation(View4);
+    Eyes = GetWorld()->SpawnActor<ACameraActor>(Feet + FVector(0, 0, 70), View4);
     Eyes->GetCameraComponent()->SetFieldOfView(ViewAngle);
     Eyes->GetCameraComponent()->SetConstraintAspectRatio(false);
     SetViewTarget(Eyes);
@@ -1465,10 +1478,8 @@ void AMartController::Touch() {
     case 5: Buddies = (Buddies + 1) % 4; SaveConfig(); Tell4(Buddies ? FString::Printf(TEXT("%d parceiro(s) da máquina vão junto."), Buddies) : FString(TEXT("Vai sozinho. A vó não gostou."))); break;
     case 6:
         bHome = false;
-        bReady = true;
-        if (Music) { Music->FadeOut(1, 0); Music = nullptr; }
-        Look = FRotator::ZeroRotator;
-        if (GetPawn()) SetViewTarget(GetPawn());
+        View4 = FRotator::ZeroRotator;
+        Depart();
         break;
     default: break;
     }
@@ -1478,24 +1489,84 @@ bool AMartController::Home(float Dt) {
     if (!bHome) return false;
     float MX = 0, MY = 0;
     GetInputMouseDelta(MX, MY);
-    Look.Yaw += (MX * 2.2f + Slack(GetInputAnalogKeyState(EKeys::Gamepad_RightX)) * 130 * Dt) * Sensitivity;
-    Look.Pitch = FMath::Clamp(Look.Pitch + (MY * 2.2f + Slack(GetInputAnalogKeyState(EKeys::Gamepad_RightY)) * 90 * Dt) * Sensitivity, -60., 60.);
-    const FVector Stick = FRotator(0, Look.Yaw, 0).RotateVector(FVector(int32(IsInputKeyDown(EKeys::W)) - int32(IsInputKeyDown(EKeys::S)) + Slack(GetInputAnalogKeyState(EKeys::Gamepad_LeftY)), int32(IsInputKeyDown(EKeys::D)) - int32(IsInputKeyDown(EKeys::A)) + Slack(GetInputAnalogKeyState(EKeys::Gamepad_LeftX)), 0)).GetClampedToMaxSize(1);
+    View4.Yaw += (MX * 2.2f + Slack(GetInputAnalogKeyState(EKeys::Gamepad_RightX)) * 130 * Dt) * Sensitivity;
+    View4.Pitch = FMath::Clamp(View4.Pitch + (MY * 2.2f + Slack(GetInputAnalogKeyState(EKeys::Gamepad_RightY)) * 90 * Dt) * Sensitivity, -60., 60.);
+    const FVector Stick = FRotator(0, View4.Yaw, 0).RotateVector(FVector(int32(IsInputKeyDown(EKeys::W)) - int32(IsInputKeyDown(EKeys::S)) + Slack(GetInputAnalogKeyState(EKeys::Gamepad_LeftY)), int32(IsInputKeyDown(EKeys::D)) - int32(IsInputKeyDown(EKeys::A)) + Slack(GetInputAnalogKeyState(EKeys::Gamepad_LeftX)), 0)).GetClampedToMaxSize(1);
     FVector P = Feet - GBurrow + Stick * 105 * Dt;
     P.X = FMath::Clamp(P.X, -118., 118.);
     P.Y = FMath::Clamp(P.Y, 76., 215.); // the family has the rest of the room
     Feet = GBurrow + P;
     const float T = GetWorld()->GetTimeSeconds(), Bob = bCalmCamera ? 0 : FMath::Sin(T * 9) * 1.1f * Stick.Size();
-    if (Eyes) Eyes->SetActorLocationAndRotation(Feet + FVector(0, 0, 70 + Bob + .5f * FMath::Sin(T * 1.6f)), Look);
+    if (Eyes) Eyes->SetActorLocationAndRotation(Feet + FVector(0, 0, 70 + Bob + .5f * FMath::Sin(T * 1.6f)), View4);
     Stage->Perform(T - ToldAt < 3.5 && Look4 == 0 ? deubicho::Family[(Tale + UE_ARRAY_COUNT(deubicho::Family) - 1) % UE_ARRAY_COUNT(deubicho::Family)].who : -1);
     const int32 Before = Look4;
     double Best = .93;
     Look4 = -1;
     for (int32 i = 0; i < int32(UE_ARRAY_COUNT(GThings)); ++i)
-        if (const double Dot = FVector::DotProduct(Look.Vector(), (GBurrow + GThings[i].At - Feet - FVector(0, 0, 70)).GetSafeNormal()); Dot > Best) { Best = Dot; Look4 = i; }
+        if (const double Dot = FVector::DotProduct(View4.Vector(), (GBurrow + GThings[i].At - Feet - FVector(0, 0, 70)).GetSafeNormal()); Dot > Best) { Best = Dot; Look4 = i; }
     if (Before != Look4 && T - ToldAt > .5) ToldAt = FMath::Min(ToldAt, double(T) - 3); // looking away ends the talk soon
     if (Look4 >= 0 && (WasInputKeyJustPressed(EKeys::E) || WasInputKeyJustPressed(EKeys::LeftMouseButton) || WasInputKeyJustPressed(EKeys::SpaceBar))) Touch();
     return true;
+}
+
+// The films of Rules/Cinema.h, one after the other, and then whatever comes next.
+void AMartController::Roll(TArray<uint8> Which, TFunction<void()> Then) {
+    Programme = MoveTemp(Which);
+    After = MoveTemp(Then);
+    if (Music) { Music->FadeOut(.5f, 0); Music = nullptr; }
+    NextReel();
+}
+void AMartController::ClientRoll_Implementation(const TArray<uint8>& Which) { Roll(Which, [this] { if (GetPawn()) SetViewTarget(GetPawn()); }); }
+void AMartController::NextReel() {
+    if (Movie) { Movie->Destroy(); Movie = nullptr; }
+    if (Programme.IsEmpty()) {
+        auto Then = MoveTemp(After);
+        After = nullptr;
+        if (Then) Then();
+        return;
+    }
+    const uint8 Which = Programme[0];
+    Programme.RemoveAt(0);
+    int32 Crew = 0, Out = 0;
+    bool bSeen = false;
+    if (const auto* State = GetWorld()->GetGameState<AHappyMartState>()) {
+        for (const auto& M : State->View.Crew) { Crew |= 1 << FMath::Clamp(M.Hero, 0, 3); if (M.Status == int32(ECrewStatus::Extracted)) Out |= 1 << FMath::Clamp(M.Hero, 0, 3); }
+        bSeen = State->View.Alert != 0;
+    }
+    if (!Out) Crew = Out = 15; // from the menu: the good version
+    Movie = AMartFilm::Roll(GetWorld(), Stage, Which, Out, bSeen, Crew);
+    auto* Save = UMartSave::Load(this);
+    if (!(Save->Films >> Which & 1)) { Save->Films |= 1 << Which; Save->Keep(); }
+    if (!Movie) NextReel();
+}
+bool AMartController::Watching(float Dt) {
+    if (!Movie) return false;
+    const auto* State = GetWorld()->GetGameState<AHappyMartState>();
+    if (State && State->View.Crew.Num() && !State->View.Outcome) { Programme.Empty(); Movie->Skip(); } // the shift has begun without us
+    Stage->Mute = GetWorld()->GetTimeSeconds() + .5;
+    const bool bHeld = IsInputKeyDown(EKeys::Enter) || IsInputKeyDown(EKeys::Escape) || IsInputKeyDown(EKeys::SpaceBar) || IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
+    Movie->Holding = bHeld ? Movie->Holding + Dt : 0;
+    if (Movie->Holding > .9f) Movie->Skip();
+    if (Movie->Done()) NextReel();
+    return true;
+}
+// Out of the car park and into the store: the whole story the first time, the door alone after that.
+void AMartController::Depart() {
+    auto* Save = UMartSave::Load(this);
+    TArray<uint8> Reels;
+    if (!(Save->Films >> AMartFilm::Zero & 1)) Reels.Add(AMartFilm::Zero);
+    Reels.Add(Save->Films >> AMartFilm::Entrance & 1 ? AMartFilm::ShortEntrance : AMartFilm::Entrance);
+    if (Save->Story == 0) { Save->Story = 1; Save->Keep(); }
+    for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It) if (auto* PC = Cast<AMartController>(It->Get()); PC && PC != this) PC->ClientRoll(Reels);
+    Roll(MoveTemp(Reels), [this] { bReady = true; if (GetPawn()) SetViewTarget(GetPawn()); });
+}
+void AMartController::Cinema(int32 Which, float From) {
+#if !UE_BUILD_SHIPPING
+    if (Which < 0 || Which >= AMartFilm::Reels) return;
+    AActor* Was = GetViewTarget();
+    Roll({uint8(Which)}, [this, Was] { if (IsValid(Was)) SetViewTarget(Was); });
+    if (Movie && From > 0) Movie->Jump(From);
+#endif
 }
 
 // The title screen is the car park in front of the store.
@@ -1535,11 +1606,7 @@ bool AMartController::Choose() {
     if (bGo && Button == 5) { bMenu = true; Row = 0; if (GetNetMode() == NM_Standalone) SetPause(true); return true; }
     if (bGo && Button == 6) ConsoleCommand(TEXT("quit"));
     if (bGo && Button == 0 && GetNetMode() == NM_Standalone && UMartSave::Load(this)->Story > 0) { Arrive(); return true; }
-    if (bGo && Button == 0) {
-        bReady = true;
-        if (GetPawn()) SetViewTarget(GetPawn());
-        Tell();
-    }
+    if (bGo && Button == 0) Depart();
     return true;
 }
 
@@ -1709,9 +1776,7 @@ void AMartController::Table(const FMartView& V) {
     if (Save->Story < 2 && C.chapter > 1) { // the first robbery was only dinner. This is what came with it
         Save->Story = 2;
         Save->Keep();
-        Show(1);
-        Show(2);
-        bLeave = true;
+        Roll({AMartFilm::Home, AMartFilm::Hook}, [this] { Show(2); bLeave = true; });
     } else if (C.Ending() != deubicho::EEnding::None) {
         Save->Book = UMartSave::Close(deubicho::Campaign{});
         Save->Scars.Empty();
@@ -1789,6 +1854,7 @@ void AMartController::PlayerTick(float Dt) {
         bShowMouseCursor = bMouse;
         if (bMouse) { FInputModeGameAndUI Mode; Mode.SetHideCursorDuringCapture(false); SetInputMode(Mode); } else SetInputMode(FInputModeGameOnly());
     }
+    if (Watching(Dt)) return;
     if (Menu()) return;
     if (Home(Dt)) return;
     if (Scenes.Num() && !HasAuthority() && State->View.Crew.Num() && State->View.Outcome == 0) { Scenes.Empty(); Open(); } // the shift does not wait for slow readers
@@ -1824,6 +1890,10 @@ void AMartController::PlayerTick(float Dt) {
     if (!V.Crew.IsValidIndex(Slot)) return;
     Watch(V.Crew[Slot], V);
     if (V.Outcome != 0) {
+        if (!bEscaped) { // whoever got out drives away. Nobody out, no van
+            bEscaped = true;
+            if (V.Crew.ContainsByPredicate([](const FMartMemberView& M) { return M.Status == int32(ECrewStatus::Extracted); })) { AActor* Seat = GetViewTarget(); Roll({AMartFilm::Escape}, [this, Seat] { if (IsValid(Seat)) SetViewTarget(Seat); }); return; }
+        }
         if (!bRead && V.Report.Num()) bRead = WasInputKeyJustPressed(EKeys::R) || WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::LeftMouseButton);
         else if (HasAuthority()) Table(V);
         return;
@@ -1893,13 +1963,37 @@ void AMartHUD::DrawHUD() {
         Canvas->DrawItem(Item);
     };
     const FLinearColor White(1, .95f, .85f), Red(1, .1f, .06f), Gold(1, .72f, .12f), Mint(.35f, 1, .65f), Ink(.01f, .012f, .018f, .78f);
+    if (PC->Movie) { // black bars, the line, the cards
+        const auto* F = PC->Movie.Get();
+        if (F->Dark()) DrawRect(FLinearColor::Black, 0, 0, W, H);
+        DrawRect(FLinearColor::Black, 0, 0, W, H * .09f);
+        DrawRect(FLinearColor::Black, 0, H * .91f, W, H * .09f);
+        float Age = 0;
+        if (const auto* C = F->Card(Age)) {
+            const float A = FMath::Clamp(FMath::Min(Age, C->length - Age) * 2.5f, 0.f, 1.f), Y = F->Dark() ? H * .4f : H * .68f;
+            const FString Big = UTF8_TO_TCHAR(C->big);
+            if (Big == TEXT("DEU BICHO!") && PC->Stage->Logo) { const float Wide = H * .8f; auto* T = PC->Stage->Logo.Get(); DrawTexture(T, (W - Wide) / 2, H * .2f, Wide, Wide * T->GetSizeY() / T->GetSizeX(), 0, 0, 1, 1, FLinearColor(1, 1, 1, A), BLEND_Translucent); Text(UTF8_TO_TCHAR(C->small), W / 2, H * .8f, White.CopyWithNewOpacity(A), 26, true, true); }
+            else { Text(Big, W / 2, Y, White.CopyWithNewOpacity(A), F->Dark() ? 62 : 48, true); Text(UTF8_TO_TCHAR(C->small), W / 2, Y + 84 * K, Gold.CopyWithNewOpacity(A), 22, true, true); }
+        }
+        if (const auto* S = F->Line(); S && *S->text) {
+            static const TCHAR* Names[] = {TEXT("BANDIT"), TEXT("CHONKY"), TEXT("SNEAKY"), TEXT("SPARKY"), TEXT(""), TEXT("FILHOTE"), TEXT("LOCUTOR"), TEXT("DOM GUAXIN"), TEXT("TODOS")};
+            static const FLinearColor Ink4[] = {{1, .35f, .28f}, {.45f, .9f, .5f}, {1, .75f, .25f}, {.78f, .55f, 1}, White, {1, .8f, .5f}, {.6f, .85f, 1}, {1, .1f, .06f}, White};
+            const int32 Size = 24 + 5 * FMath::Clamp(PC->Captions, 0, 2), Who = FMath::Clamp(S->who, 0, 8);
+            Text(Names[Who], W / 2, H * .82f - 24 * K, Ink4[Who], 15, true);
+            Text(UTF8_TO_TCHAR(S->text), W / 2, H * .82f, White, Size, true, true);
+        }
+        Text(TEXT("Segure ENTER para pular"), W / 2, H * .95f, FLinearColor(1, 1, 1, F->Clock < 5 || F->Holding > 0 ? .5f : 0), 13, true, true);
+        if (F->Holding > 0) DrawRect(Gold, W / 2 - 80 * K, H * .98f, 160 * K * FMath::Min(1.f, F->Holding / .9f), 3 * K);
+        return;
+    }
     if (PC->bMenu) {
         static const TCHAR* Levels[] = {TEXT("baixo"), TEXT("médio"), TEXT("alto"), TEXT("máximo")};
+        static const TCHAR* Shown[] = {TEXT("episódio zero"), TEXT("a entrada"), TEXT("a fuga"), TEXT("de volta para casa"), TEXT("alguém assistia")};
         static const TCHAR* Sizes[] = {TEXT("pequenas"), TEXT("médias"), TEXT("grandes")};
         if (Trophies < 0) Trophies = UMartSave::Load(this)->Feats;
         const int32 Earned = FMath::CountBits(uint64(Trophies));
         const FString Rows[] = {TEXT("Continuar"), FString::Printf(TEXT("Volume   < %d >"), PC->Volume * 10), FString::Printf(TEXT("Sensibilidade do mouse   < %.1f >"), PC->Sensitivity), FString::Printf(TEXT("Campo de visão   < %.0f >"), PC->ViewAngle),
-            FString::Printf(TEXT("Câmera calma   < %s >"), PC->bCalmCamera ? TEXT("sim") : TEXT("não")), FString::Printf(TEXT("Clarões e piscadas   < %s >"), PC->bFewFlashes ? TEXT("poucos") : TEXT("todos")), FString::Printf(TEXT("Legendas   < %s >"), Sizes[FMath::Clamp(PC->Captions, 0, 2)]), FString::Printf(TEXT("Gráficos   < %s >"), Levels[AMartController::Quality()]), FString::Printf(TEXT("Conquistas   %d de %d"), Earned, deubicho::Feats), PC->GetNetMode() == NM_Standalone ? TEXT("Voltar ao título") : TEXT("Sair da sala"), TEXT("Fechar o jogo")};
+            FString::Printf(TEXT("Câmera calma   < %s >"), PC->bCalmCamera ? TEXT("sim") : TEXT("não")), FString::Printf(TEXT("Clarões e piscadas   < %s >"), PC->bFewFlashes ? TEXT("poucos") : TEXT("todos")), FString::Printf(TEXT("Legendas   < %s >"), Sizes[FMath::Clamp(PC->Captions, 0, 2)]), FString::Printf(TEXT("Gráficos   < %s >"), Levels[AMartController::Quality()]), FString::Printf(TEXT("Conquistas   %d de %d"), Earned, deubicho::Feats), FString::Printf(TEXT("Rever   < %s >"), UMartSave::Load(PlayerOwner)->Films >> PC->Extra & 1 ? Shown[PC->Extra] : TEXT("ainda não visto")), PC->GetNetMode() == NM_Standalone ? TEXT("Voltar ao título") : TEXT("Sair da sala"), TEXT("Fechar o jogo")};
         DrawRect(FLinearColor(0, 0, 0, .84f), 0, 0, W, H);
         Text(PC->GetNetMode() == NM_Standalone ? TEXT("PAUSA") : TEXT("O MERCADO NÃO PARA"), W / 2, H * .13f, Red, 60, true);
         for (int32 i = 0; i < AMartController::MenuRows; ++i) Text(Rows[i], W / 2, H * .27f + i * 46 * K, i == PC->Row ? Gold : White, i == PC->Row ? 28 : 24, true, i != PC->Row);

@@ -31,8 +31,8 @@ def material(nome, base, rugo, brilho=0, molhado=False):
 def grade():
     t = open(os.path.join(RAIZ, 'Source/DeuBicho/Public/DockFloor.h'), encoding='utf-8').read(); r = re.findall(r'"([.H#MLE]{17})"', t); assert len(r) == 11, len(r); return r
 def montar():
-    z = os.path.join(RAIZ, 'Modelos', 'Sons.zip')   # muitos arquivos pequenos viajam juntos
-    if os.path.exists(z): zipfile.ZipFile(z).extractall(os.path.dirname(z)); os.remove(z)
+    for z in (os.path.join(RAIZ, 'Modelos', n) for n in ('Sons.zip', 'Sons4.zip', 'Sons5.zip')):   # muitos arquivos pequenos viajam juntos
+        if os.path.exists(z): zipfile.ZipFile(z).extractall(os.path.dirname(z)); os.remove(z)
     loja, fis, gua, aco, man = importar('Loja'), importar('Fiscal'), importar('Guaxinim'), importar('Acougueiro'), importar('Manequim')
     tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
     ach = lambda s: next(t for n, t in tex.items() if s in n)
@@ -179,13 +179,31 @@ def montar():
     if not cena or not modo: raise RuntimeError('Modulo C++ DeuBicho nao carregado: abra DeuBicho.uproject e compile')
     som = {n: importar(n, 'wav')[0] for n in ('Ambiente', 'Perseguicao', 'Respiro', 'Grito', 'Passo', 'Pega', 'Baque', 'Lata', 'Chamada', 'Assobio', 'Arrasto')}
     for n in ('Ambiente', 'Perseguicao', 'Respiro', 'Assobio'): som[n].set_editor_property('looping', True); E.save_loaded_asset(som[n])
-    lacos = ('RodaCarrinho', 'RespiraDentro', 'Zumbido', 'FiscalPerto', 'TemaToca', 'TemaDom', 'Tensao1', 'Tensao2', 'Tensao3', 'CamaEscuro', 'EstagiarioCantarola', 'CorrenteArrasta', 'AguaSobe', 'ChuvaTelhado', 'JingleOferta')
+    lacos = ('RodaCarrinho', 'RespiraDentro', 'Zumbido', 'FiscalPerto', 'TemaToca', 'TemaDom', 'Tensao1', 'Tensao2', 'Tensao3', 'CamaEscuro', 'EstagiarioCantarola', 'CorrenteArrasta', 'AguaSobe', 'ChuvaTelhado', 'JingleOferta', 'TemaVan', 'TemaFuga', 'GeladeiraZumbido', 'VanMotor', 'VanRadio', 'ChuvaLeve', 'PneuMolhado', 'CidadeLonge')
     extra = sorted(f[:-4] for f in os.listdir(os.path.join(RAIZ, 'Modelos')) if f.endswith('.wav') and f[:-4] not in som); barulho = {n: importar(n, 'wav')[0] for n in extra}
     for n in lacos: barulho[n].set_editor_property('looping', True); E.save_loaded_asset(barulho[n])
     def clipes(l, pre, nomes): s = [a for a in l if isinstance(a, unreal.AnimSequence)]; return [(pre + n, min((a for a in s if a.get_name().endswith(n)), key=lambda a: len(a.get_name()))) for n in nomes]
     cl = clipes(gua, '', ('Parado', 'FurtivoParado', 'Andar', 'Correr', 'Furtivo', 'Ar', 'Caido', 'Rastejar', 'Cair', 'Levantar', 'Pegar', 'PegarPrateleira', 'Apanhar', 'Mancar', 'Cocar', 'Tremer', 'Ofegar', 'Segurar', 'Puxado')) + clipes(fis, 'F_', ('Andar', 'Correr', 'Procurar', 'Perceber', 'Bote', 'Quadrupede', 'Espiar', 'Tropecar', 'Arrastar', 'Debrucar', 'Agarrar', 'ProtegerOlhos', 'Incomodo', 'Rebocar', 'Grade', 'BaterGrade', 'Imovel')) + clipes(aco, 'A_', ('Andar', 'Trabalhar', 'Escutar', 'Tatear', 'Golpe')) + clipes(promo, 'P_', ('Parada', 'Andar', 'Oferecer', 'Gritar', 'Sorrir')) + clipes(pend, 'T_', ('Parado', 'Andar', 'Descer', 'Agarrar')) + clipes(importar('Dom'), 'D_', ('Sentado', 'Falar1', 'Falar2', 'Cheirar', 'Risada')) + clipes(man, 'M_', ('Pose0', 'Pose1', 'Pose2', 'Pose3', 'Pose4', 'Pose5', 'Assomar', 'Golpe', 'Andar'))
+    FILME = ('AbrirPorta', 'Acenar', 'AjustarMochila', 'Alongar', 'Apontar', 'BaterLanterna', 'Beliscar', 'Comemorar', 'Congelar', 'CruzarBracos', 'Digitar', 'Dirigir', 'EmpurrarMala', 'Encantado', 'Espiar', 'FalarBravo', 'FalarCalmo', 'Joelhos', 'JoelhosGrito', 'LevantarMao', 'MaoCentro', 'Negar', 'OlharTras', 'PassoDramatico', 'Rir', 'RirSentado', 'Sacolejo', 'Sentado', 'VerLanterna')   # atuacao; quem ainda nao existe no GLB fica de fora e o filme avisa
+    tem_ = {a.get_name() for a in gua if isinstance(a, unreal.AnimSequence)}; cl += clipes(gua, '', [n for n in FILME if any(t.endswith(n) for t in tem_)]); unreal.log('CLIPES DO FILME faltam %s' % [n for n in FILME if not any(t.endswith(n) for t in tem_)])
     vest = {q.get_name(): q for q in importar('Titulo')}
-    a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage')
+    # pecas dos filmes: a van, a cozinha e a rua. Cada GLB tem o seu atlas
+    def vidro_(m, no):
+        m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+        c = no(unreal.MaterialExpressionConstant3Vector, -400, 0); c.set_editor_property('constant', unreal.LinearColor(.02, .03, .035)); ML.connect_material_property(c, '', P.MP_BASE_COLOR)
+        for v, pr, y in ((.06, P.MP_ROUGHNESS, 200), (.16, P.MP_OPACITY, 300)): k = no(unreal.MaterialExpressionConstant, -400, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', pr)
+    FS = {}
+    for glb in ('Van', 'Cozinha', 'Rua', 'Patio'):
+        if not os.path.exists(os.path.join(RAIZ, 'Modelos', glb + '.glb')): unreal.log_warning('FALTA %s.glb' % glb); continue
+        l = importar(glb); tg = {q.get_name(): q for q in l if isinstance(q, unreal.Texture2D)}; acha = lambda s: next((t for n, t in tg.items() if s in n), None); mf = {'cor': mats['cor'], 'luz': mats['luz']}
+        for k, s in (('rotulo', 'otulo'), ('placa', 'laca')): mf[k] = material('M_FL_%s_%s' % (glb, k), acha(s), .55) if acha(s) else mats['cor']
+        for m in l:
+            if not isinstance(m, unreal.StaticMesh): continue
+            n = m.get_name().replace('SM_', '')
+            for i, sm in enumerate(m.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); m.set_material(i, translucido('M_FL_Vidro', vidro_) if 'Vidro' in n else next((x for k, x in mf.items() if k in s), mats['cor']))
+            E.save_loaded_asset(m); FS[n] = m
+    unreal.log('FILME pecas %s' % sorted(FS))
+    a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage'); a.set_editor_property('pieces', list(FS.values())); a.set_editor_property('piece_names', list(FS))
     for k, v in dict(noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiOculos', 'SM_TiBone', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)
     f = A.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); f.component.set_fog_density(.03); f.component.set_volumetric_fog(True)
@@ -201,10 +219,14 @@ def montar():
         for i, sm in enumerate(m.get_editor_property('static_materials')):
             s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); m.set_material(i, next((x for k, x in mt.items() if k in s), mt['cor']))
         E.save_loaded_asset(m); TS[m.get_name()] = m
+    TS.update({'SM_'+n: m for n, m in FS.items()}); solto = {'SM_'+n for n in ('Geladeira', 'GeladeiraPorta', 'Ervilha', 'Moeda', 'Calculadora', 'Plano', 'PlanoVerso', 'Lista', 'Frigideira', 'Mochila', 'PortaAut0', 'PortaAut1')}   # quem poe estas em cena e o filme
     quem = {'Protagonista1': 0, 'Parceiro': 1, 'Avo': 2, 'Filhote1': 3, 'Filhote2': 4, 'Filhote3': 5, 'Dom': 6, 'Protagonista2': 7}; pe = lambda l: next(m for m in l if isinstance(m, unreal.SkeletalMesh)); vista = []
     for nome, c in json.load(open(os.path.join(RAIZ, 'Content', 'Python', 'cenarios.json'), encoding='utf-8')).items():
-        o = V(0 if nome == 'Toca' else 3000, 6000, 0); em = lambda p: V(o.x+p[0], o.y+p[1], o.z+p[2]); pas = lambda a, r: (a.set_folder_path('Historia/' + nome), a.set_actor_label(r), a)[2]
-        for p in c['pecas']: a = pas(A.spawn_actor_from_object(TS[p['peca']], em(p['pos'])), p['peca']); a.set_actor_rotation(R(p['yaw']), False); a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        o = V(*{'Toca': (0, 6000, 0), 'Dom': (3000, 6000, 0), 'Cozinha': (6000, 6000, 0), 'Rua': (12000, 6000, 0), 'Patio': (0, -12000, 0)}[nome]); em = lambda p: V(o.x+p[0], o.y+p[1], o.z+p[2]); pas = lambda a, r: (a.set_folder_path('Historia/' + nome), a.set_actor_label(r), a)[2]
+        for p in c['pecas']:
+            if p['peca'] in solto: continue
+            a = pas(A.spawn_actor_from_object(TS[p['peca']], em(p['pos'])), p['peca']); a.set_actor_rotation(R(p['yaw']), False); a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            if p.get('etiqueta'): a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE); a.set_editor_property('tags', [p['etiqueta']])   # RuaAnda, PortaAut0...
         for p in c['personagens']:
             q = quem[p['quem']]; q = 1 if nome == 'Dom' and q == 7 else q; a = pas(A.spawn_actor_from_object(pe(dom if q == 6 else gua), em(p['pos'])), p['quem']); a.set_actor_rotation(R(p['yaw']), False); a.set_actor_scale3d(V(p['escala'], p['escala'], p['escala'])); a.set_editor_property('tags', ['Elenco'] + (['DomGuaxin'] if q == 6 else []) + [str(q)])
         for p in c['luzes']: a = pas(ponto(*em(p['pos']).to_tuple(), p['cor'], p['forca_relativa']*40, 700, p['nome'] in ('PreenchimentoCamera', 'ChaveDom', 'Vela')), p['nome']); a.point_light_component.set_editor_property('source_radius', p['raio'])

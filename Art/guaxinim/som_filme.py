@@ -4,7 +4,7 @@ A melodia da familia (3-2-1-5: si la sol re) e uma so: menor e enorme na Ervilha
 import sys, wave, zipfile, zlib
 import numpy as np
 import som_loja as S
-from som_loja import SR, T_, U, som, filtro, poe, sala, modos, casca, golpe, sopro, crepita, adere, varre, lento, voz, curva, folego, ruido, longe, corda, kalimba, linha, trinado, hz, pi2
+from som_loja import SR, T_, U, som, filtro, poe, sala, modos, casca, golpe, sopro, crepita, adere, varre, lento, voz, curva, folego, ruido, longe, corda, kalimba, linha, hz, pi2
 from som_eventos import bolha                           # importar som_eventos esvazia e enche S.SONS: por isso o clear vem depois
 S.SONS.clear()
 
@@ -155,7 +155,7 @@ def _(i):
     vel = np.interp(t, [0, 3.5, 9, 14, 20], [1, 1, .84, .55, .30])*(1+np.interp(t, [0, 4, 14], [.001, .004, .035])*w); y = np.interp(np.cumsum(vel)/SR, np.arange(n)/SR, x)
     a = np.interp(t, [0, 5, 13], [1, .6, 0]); y = (a*y+(1-a)*filtro(y, 90, 700))*np.interp(t, [0, 7, 12, 17], [1, .85, .35, 0]); y /= y[:SR*4].std()
     z = sum(g*np.sin(pi2*f*t*(1-.0009*t)+f)*(1+.3*np.sin(pi2*(.07+.02*k)*t+k)) for k, (f, g) in enumerate(((36.7, .9), (36.95, .7), (55., .8), (73.4, .7), (77.8, .45), (110.4, .35), (155.6, .20)))); z += .9*filtro(ruido(D), 60, 260)
-    z = np.tanh(z*.6)*np.interp(t, [0, 5, 12, 17, 20], [0, .02, .8, 1.1, 0]); poe(z, 16.2, longe(casca(410, 9, .5, .3, .6, .5), 1500), .5)
+    z = np.tanh(z*.6)*np.interp(t, [0, 5, 12, 17, 20], [0, .02, .8, 1.1, 0]); poe(z, 16.2, longe(casca(410, 9, .5, .3, .6, .5), 1500), .16)
     return fecha(sala(y*.55+z, .35, 1.8, 3200), D, 1.2)
 @som('TemaCasa', cauda=True)                             # a mesma casa de antes, com comida: 80 bpm, 8 compassos, e desta vez a frase termina
 def _(i):
@@ -248,7 +248,7 @@ def _(i):
 def _(i): t = T_(.09); x = np.zeros(int(.2*SR)); poe(x, .012, filtro(np.sign(np.sin(pi2*2060*t)), 900, 7000)*np.clip(np.minimum(t, t[-1]-t)/.003, 0, 1), .5); poe(x, 0, modos([1500, 3100], [.004, .003], [1, .6], .4), .6); return sala(x, .05, .2)
 @som('CalcMorre')                                        # ate ela desistiu
 def _(i):
-    d = 1.15; n = int(d*SR); f = curva(n, [0, .12, .13, .24, .25, .9, 1], [2060, 2060, 1640, 1640, 1500, 190, 120])*(1+.02*lento(n, 25)); a = np.interp(T_(d), [0, .003, .125, .13, .15, .27, .28, .31, .9, 1.1, d], [0, 1, 1, 0, 1, 1, 0, 1, .8, 0, 0])
+    d = 1.2; n = int(d*SR); f = curva(n, [0, .12, .13, .24, .25, .9, 1], [2060, 2060, 1640, 1640, 1500, 190, 120])*(1+.02*lento(n, 25)); a = np.interp(T_(d), [0, .003, .125, .13, .15, .27, .28, .31, .9, 1.1, d], [0, 1, 1, 0, 1, 1, 0, 1, .8, 0, 0])
     x = filtro(np.sign(np.sin(pi2*np.cumsum(f)/SR)), 150, 5500)*a; x *= 1-.6*(np.sin(pi2*np.cumsum(curva(n, [0, .4, 1], [1, 18, 42]))/SR) > .55); poe(x, 1.08, modos([1900, 3600], [.004, .002], [1, .5], .3), .5); return sala(x, .06, .2)
 @som('TvLiga', cauda=True)                               # botao, bobina, estatica do vidro, e o chiado ate a imagem vir
 def _(i):
@@ -292,7 +292,7 @@ def _(i):
     poe(x, .42, modos([2600, 5200, 8100], [.004, .003, .002], [1, .7, .5], .15), .6); poe(x, .42, crepita(.09, 400, 1500, 9000, .0006), .25); return fecha(sala(x, .09, .25, 7000), .7, .1)
 
 # ---------- efeitos: a van ----------
-ESCAPE = lambda: modos([62, 118, 205, 390, 640, 1100], [.030, .022, .014, .009, .006, .003], [1, .9, .7, .45, .3, .15], .9)
+ESCAPE = lambda: modos([62, 118, 205, 390, 640, 1100], [.022, .020, .014, .010, .007, .004], [.45, .8, 1, .9, .7, .4], .5)      # medio forte: alto-falante de notebook tambem precisa ouvir a van
 LATA = lambda: casca(330, 9, .5, .016, .5, .5)
 def motor(f, volta=False):                               # f = explosoes por segundo; quatro cilindros que nao se parecem, e a lataria em cima
     n = len(f); p = np.cumsum(f)/SR
@@ -394,87 +394,62 @@ def _(i):
     x = filtro(x, 60, 1200)*(1-u)+filtro(x, 200, 7000)*u; x = x*(.08+.92*u**1.7)+filtro(ruido(d), 1500, 11000)*.35*u**3.5; q = .1
     while q < 4.93: poe(x, q, golpe(96, 44, .07), .35+.9*q/d); q += np.interp(q, [0, 5], [.72, .12])
     y = sala(x, .28, 1., 6000)[:n]; y[-int(.006*SR):] *= np.linspace(1, 0, int(.006*SR)); return np.r_[y, np.zeros(SR)]
-@som('Titulo', cauda=True)                               # DEU BICHO!: pancada, metais em semitom, e uma unha descendo
+@som('TituloBatida', cauda=True)                               # DEU BICHO!: pancada, metais em semitom, e uma unha descendo
 def _(i):
     x = np.zeros(int(3.6*SR)); m = int(.16*SR); poe(x, 0, filtro(ruido(.16), 900, 9000)[:m]*np.linspace(0, 1, m)**3, .5); e = .16
     poe(x, e, golpe(120, 32, .45, 2.4), 1.9); poe(x, e, timpano(38), 1.1); poe(x, e, casca(62, 20, .5, .55, 1.2, .5), .9); poe(x, e, sopro(.2, 200, 8000, .001, .04), .9); poe(x, e, prato(2.6), .45)
     [poe(x, e, metal(k, .75, 1.), .42) for k in (26, 38, 50, 57, 62, 63)]; [poe(x, e, arco(k, 1.5, .01, 1.2, 4, .7), .26) for k in (50, 62, 69, 75, 86)]; k = int(.75*SR); poe(x, .85, adere(curva(k, [0, 1], [420, 120]), casca(1500, 8, .4, .03, .2, .2), .06)*np.hanning(k), .22)
     return fecha(sala(mestre(x), .40, 1.9, 4500), 3., .8)
 
-# ---------- falas de mentirinha ----------
-VOG = dict(a=(760, 1300, 2500), e=(470, 1880, 2600), E=(600, 1720, 2550), i=(310, 2230, 3000), o=(480, 900, 2450), O=(620, 1000, 2500), u=(340, 760, 2350), A=(560, 1180, 2450))     # A = a nasal
-CON = dict(b=(.10, 900, 0, 0), d=(.10, 1800, 0, 0), g=(.10, 2100, 0, 0), p=(0, 900, 900, .5), t=(0, 1800, 4300, .6), k=(0, 2100, 2200, .6), m=(.42, 1000, 0, 0), n=(.42, 1600, 0, 0), r=(.22, 1500, 0, 0), l=(.55, 1300, 0, 0), y=(.75, 2300, 0, 0), w=(.65, 700, 0, 0), s=(.0, 1800, 6000, 1), x=(.0, 1900, 3200, 1.1), f=(.0, 1000, 5200, .5), v=(.35, 1000, 3800, .25), h=(.10, 0, 1500, .9))     # voz na oclusao, F2 de onde parte, ruido, quanto
-def fala(p, txt, forma=None, fim=0.):                    # 'ba:16:2' = silaba, centesimos, semitons; consoante fecha a boca, vogais deslizam; 'rr' vibra
-    sil = [q.split(':') for q in txt.split()]; T, F, A, tp, P, chia = [0.], [], [0.], [], [], []; em = .02; esc = p['esc']; F1, F2, F3 = [], [], []
-    for q, d, st in sil:
-        d = float(d)/100*p['ritmo']*U(.94, 1.06)
-        if q == '_': A += [0, 0]; T += [em+.012, em+d-.005]; em += d; continue
-        c = q.rstrip('aeEioOuA'); v = [VOG[k] for k in q[len(c):]]; cd = min(.075 if c in ('s', 'x', 'f', 'h') else .05, .42*d) if c else .012; lv, lo, rz, rg = CON[c[0]] if c else (.55, 0, 0, 0)
-        T += [em+.010, em+cd*.85, em+cd+.018, em+max(cd+.03, .72*d), em+d]; A += [lv, lv, 1, .92, .62]; F.append((em, v[0], lo, c)); F1 += [(em, 280 if c and c != 'h' else v[0][0]), (em+cd+.03, v[0][0]), (em+.72*d, v[-1][0])]
-        F2 += [(em, lo or v[0][1]), (em+cd+.035, v[0][1]), (em+.72*d, v[-1][1])]; F3 += [(em, v[0][2]), (em+.72*d, v[-1][2])]; tp.append(em+cd+.45*(d-cd)); P.append(float(st))
-        if rz: chia.append((em if rg > .7 or c == 'v' else em+cd*.8, cd*1.25 if rg > .7 else .028, rz, rg))
-        if c == 'rr': chia.append((em, d, 0, 0))
+# ---------- vozes: bicho primeiro, gente quase nada ----------
+def bicho(p, txt, forma=None):           # gestos 'tipo:centesimos:semitons>semitons'. T chilreio, U ronrono, G rosnado, Q guincho, W ganido, _ pausa, S estalo de labio, F fungada
+    ges = [q.split(':') for q in txt.split()]; tot = sum(float(q[1]) for q in ges)/100+.25; x = np.zeros(int(tot*SR)); em = .015
+    for tipo, d, *st in ges:
+        d = float(d)/100*U(.95, 1.05); n = int(round(d*SR)); t = np.arange(n)/SR
+        if tipo == 'S':                                  # labio que descola: dois estalinhos molhados
+            for e in (0, U(.018, .03)): poe(x, em+e, modos(np.array([900, 1900, 3400])*p['esc'], [.006, .004, .002], [1, .8, .4], .4), .30); poe(x, em+e, sopro(.03, 700, 5000, .001, .005), .20)
+        elif tipo == 'F': poe(x, em, folego(d, [((900*p['esc'], 1500*p['esc']), 3, 1), ((2300*p['esc'], 3200*p['esc']), 4, .7)], (.55, .12), 500, 9000), .34)
+        elif tipo != '_':
+            st = [float(k) for k in st[0].split('>')]; f = p['f0']*2**(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(st)) if len(st) > 1 else [0], st)/12)*(1+p['treme']*lento(n, 32))
+            taxa, fundo, rouco, ar, passo = dict(T=(p['trino'], .06, p['rouco'], .22, .24), U=(p['trino']*.80, .16, min(.9, p['rouco']+.25), .30, .10), G=(p['trino']*1.45, .45, .9, .28, .06), Q=(9, .82, p['rouco']*.3, .12, .03), W=(6.5, .74, p['rouco']*.4, .16, .05))[tipo]
+            if tipo in 'UG': f = f*(.62 if tipo == 'U' else .50)
+            fase = np.cumsum(taxa*(1+.16*lento(n, 7))*np.interp(t/d, [0, 1], [.92, 1.10]))/SR; s = np.clip(np.sin(np.pi*(fase % 1)**.78), 0, 1); g = U(.85, 1.1) if tipo != 'T' else np.interp(fase, np.arange(int(fase[-1])+2), S.r.uniform(.6, 1.1, int(fase[-1])+2))
+            f = f*(1-passo/2+passo*s); a = (fundo+(1-fundo)*s**1.7)*g*np.clip(t/.012, 0, 1)*np.clip((t[-1]-t)/min(.05, d*.35), 0, 1)
+            abre = np.interp(np.linspace(0, 1, n), [0, .4, 1], [.75, 1.12, .85]); f1 = np.maximum(p['boca']*p['esc']*abre*(1+.22*(s-.5)), f*1.02); f2 = np.maximum(p['boca2']*p['esc']*(1+.10*(s-.5)), f1*1.5)        # um tico de boca, sem vogal parada
+            y = voz(f, a, [(f1, 3, 1), (f2, 4.5, p['g2']), (4300*p['esc'], 4, p['g3'])], ar, rouco, p['cai']); y /= np.abs(y).max()+1e-9; poe(x, em, y, dict(T=.85, U=.80, G=.70, Q=.75, W=.78)[tipo])
         em += d
-    n = int((em+.07)*SR); t = np.arange(n)/SR; liso = lambda y, ms: np.convolve(np.pad(y, int(ms*SR/1000)//2, 'edge'), (lambda h: h/h.sum())(np.hanning(int(ms*SR/1000)//2*2+1)), 'valid')
-    a = liso(np.interp(t, T+[em+.05], A+[0]), 14); f0 = p['f0']*2**((liso(np.interp(t, [0]+tp+[em], [P[0]-1]+P+[P[-1]+fim]), 60)-1.2*t/em)/12)*(1+p['trem']*np.sin(pi2*7.5*t+U(0, 6)))
-    a = a*(1+.10*lento(n, 28))*(1 if forma is None else curva(n, *forma))
-    for e, d, rz, _ in chia:
-        if not rz: k = (t > e) & (t < e+d); a[k] *= .45+.55*np.abs(np.sin(np.pi*(t[k]-e)*p['vibra']))                                       # chilreio: a lingua bate, o bicho aparece
-    f1, f2, f3 = (liso(np.interp(t, *zip(*q)), 26)*esc*z for q, z in ((F1, 1), (F2, p['labio']), (F3, 1))); f1 = np.maximum(f1, f0*1.02)              # voz fina: o primeiro formante acompanha a nota
-    x = voz(f0, a, [(f1, 4.5, 1), (f2, 6.5, p['g2']), (f3, 7, p['g3']), (3750*esc, 6, p['g3']*.5)]+([(1050, 5, p['nariz']), (2750, 6, p['nariz']*.8)] if p['nariz'] else []), p['ar'], p['rouco'], p['cai'])
-    x /= x.std()*3.2
-    for e, d, rz, g in chia:
-        if rz: m = int(round(d*SR)); poe(x, e, filtro(ruido(d), rz*.62*esc**.5, min(rz*1.6*esc**.5, 16000))*(np.hanning(m) if d > .03 else np.exp(-np.arange(m)/SR/.007)), .17*g)
-    return x
-def gente(**k): return {**dict(esc=1., ritmo=1., ar=.12, rouco=.0, cai=.9, labio=1., g2=.7, g3=.35, nariz=0., trem=0., vibra=24), **k}
-BANDIT = gente(f0=128, esc=1.0, ritmo=1.05, ar=.13, rouco=.22, cai=.95, g2=.62, g3=.25, vibra=20)          # peito aberto, areia na garganta
-CHONKY = gente(f0=198, esc=.93, ritmo=1.12, ar=.20, cai=1.25, labio=.82, g2=.5, g3=.14, trem=.012)          # bochecha cheia: labio redondo, agudo macio
-SNEAKY = gente(f0=278, esc=1.20, ritmo=.84, ar=.10, rouco=.10, cai=.62, g2=.9, g3=.65, nariz=.65, vibra=30)  # pelo nariz, de lado
-SPARKY = gente(f0=415, esc=1.42, ritmo=.80, ar=.16, cai=.70, g2=.9, g3=.70, trem=.028, vibra=34)            # fininho e tremendo
-LOCUTOR = gente(f0=158, esc=1.03, ritmo=.92, ar=.06, cai=.7, g2=.9, g3=.6)
-DOM = gente(f0=74, esc=.86, ritmo=1.35, ar=.24, rouco=.45, cai=1.0, labio=.92, g2=.5, g3=.2)
-def rabo(p, d, f): return trinado(d, ([0, .3, 1], [f*.9, f*1.15, f*.7]), (p['vibra']*.8, p['vibra']), ([0, .15, 1], [0, 1, 0]), .25, .3)      # chilreio de guaxinim no fim da frase
-RISO = ([0, .25, 1], [.75, 1, .45])
-@som('VozBandit', 5)
+    x = x[:int((em+.05)*SR)]; return x if forma is None else x*curva(len(x), *forma)
+def gente(**k): return {**dict(esc=1., rouco=.4, treme=.03, cai=.8, boca=700, boca2=1900, g2=.6, g3=.25), **k}
+BANDIT = gente(f0=205, trino=20, esc=.90, rouco=.70, boca=520, boca2=1300, g2=.55, g3=.12, cai=.85)          # peito: ronrono grosso de quem tem um plano
+CHONKY = gente(f0=335, trino=18, esc=.92, rouco=.35, boca=560, boca2=1150, g2=.32, g3=.05, cai=1.25)         # barriga: redondo, macio, chora facil
+SNEAKY = gente(f0=560, trino=28, esc=1.12, rouco=.45, boca=1150, boca2=2500, g2=.95, g3=.45, cai=.55)        # nariz: depressa, e o fim sempre arrebita
+SPARKY = gente(f0=920, trino=30, esc=1.35, rouco=.25, treme=.06, boca=1300, boca2=2900, g2=.95, g3=.55, cai=.6)   # guincho que gagueja
+LOCUTOR = gente(f0=300, trino=22, rouco=.30, boca=800, boca2=1900, g2=.9, g3=.4, cai=.7)
+DOM = gente(f0=112, trino=17, esc=.72, rouco=.80, boca=430, boca2=1000, g2=.45, g3=.10, cai=.9)
+FALAS = dict(Bandit=('U:30:0>2 T:34:3>4>1 G:16:0>-2 _:5 U:42:1>-5', 'G:14:0>2 T:30:0>2 _:4 U:24:2>4 T:42:3>5>12', 'G:20:4>9 T:52:8>12>5 _:3 G:26:5>-3', 'F:18 U:44:-3>-4 _:6 U:48:-4>-8', 'T:13:4>7 _:4 T:13:5>8 _:4 T:13:4>6 _:5 U:22:3>1 _:4 U:34:1>-5'),
+    Chonky=('S:7 U:40:0>3 T:30:4>5>2 _:5 U:46:1>-4', 'W:28:0>4>2 _:6 U:26:0>2 W:46:2>4>11', 'W:44:2>10>8 T:46:9>11>4 _:4 W:34:6>-3', 'F:16 _:4 W:34:1>2>-2 U:62:-2>-7', 'S:7 U:17:3>6 _:4 U:17:5>8 _:4 U:17:4>7 _:4 T:36:6>8>-1 F:16'),
+    Sneaky=('T:24:0>3>1 _:3 T:20:3>1 T:30:0>-3 _:2 Q:10:2>9', 'T:18:1>3 _:4 T:22:0>2 Q:32:1>3>13', 'Q:12:6>12 T:38:11>13>6 _:2 T:22:8>4 Q:10:5>12', 'F:9 T:26:-3>-2>-5 _:5 T:32:-4>-7 S:7', 'T:9:8>5 _:3 T:9:9>6 _:3 T:9:8>5 _:3 T:9:7>4 _:5 T:28:5>8>2 Q:9:4>11'),
+    Sparky=('Q:7:0>3 _:3 Q:7:1>4 _:3 T:30:2>4>0 _:4 Q:9:3>5 T:28:1>-3', 'Q:6:1>3 _:3 Q:6:1>3 _:3 Q:6:2>4 _:4 T:22:1>3 Q:30:2>5>10', 'Q:16:4>10>7 _:2 Q:14:6>11>8 _:2 T:42:9>10>2 Q:18:6>-1', 'T:22:-3>-2 _:4 T:18:-4>-3 _:3 T:18:-3>-5 F:10 Q:18:-4>-8', 'Q:6:3>6 _:3 Q:6:4>8 _:3 Q:6:3>7 _:3 T:18:6>8 _:4 Q:6:5>9 _:3 T:30:7>9>1'))
+for _nome, _p in (('Bandit', BANDIT), ('Chonky', CHONKY), ('Sneaky', SNEAKY), ('Sparky', SPARKY)):     # 1 afirma, 2 pergunta, 3 protesta, 4 emburra, 5 ri
+    som('Voz'+_nome, 5)(lambda i, n=_nome, p=_p: sala(bicho(p, FALAS[n][i-1], ([0, 1], [.85, .5]) if i == 4 else None), .05, .2, 7500))
+@som('VozChonkyNao', cauda=True)                         # por uma ervilha: uivo que sobe, quebra, treme e acaba em solucinho
 def _(i):
-    x = fala(BANDIT, *[('ha:14:1 pa:15:4 zi:0:0'.replace(' zi:0:0', '')+' ya:20:3 _:7:0 fi:13:2 zas:0:0'.replace(' zas:0:0', '')+' ko:16:3 ta:30:-4', None, -3), ('tEi:16:0 tu:12:1 mu:15:0 du:12:2 yu:18:3 tu:26:8', None, 3), ('va:14:6 mo:15:9 _:5:0 ba:13:7 ta:14:10 lau:36:12', ([0, .5, 1], [.8, 1, 1]), -7),
-        ('mu:15:-3 na:12:-4 u:14:-2 mE:12:-4 du:15:-5 rro:26:-7', ([0, 1], [.8, .5]), -2), ('hE:15:5 hE:14:7 hE:14:5 ha:16:4 ha:17:1 hu:24:-3', RISO, -3)][i-1]); return sala(x, .05, .2, 6000)
-@som('VozChonky', 5)
-def _(i):
-    x = fala(CHONKY, *[('o:18:0 mo:16:3 bu:15:5 la:18:4 xa:17:2 mu:32:-3', None, -3), ('mO:17:1 pAo:26:3 _:6:0 nu:14:2 tEi:36:9', None, 4), ('u:12:5 wau:34:12 _:4:0 ko:14:9 mi:17:12 da:36:10', ([0, .3, 1], [.8, 1, 1]), -8),
-        ('nu:18:-1 nA:20:1 mu:18:-2 bo:16:-3 yo:34:-6', ([0, 1], [.85, .5]), -3), ('ho:16:4 ho:15:7 ho:15:6 hu:15:8 hu:15:5 ho:26:0', RISO, -4)][i-1])
-    if i == 5: poe(x, len(x)/SR-.12, folego(.25, [((700, 1500), 3, 1), (2600, 4, .4)], (.6, .3), 300, 7000), .12)
-    return sala(x, .05, .2, 6000)
-@som('VozSneaky', 5)
-def _(i):
-    x = fala(SNEAKY, *[('ti:11:2 ke:10:4 ti:10:3 si:13:5 pa:11:2 le:12:3 zi:0:0'.replace(' zi:0:0', '')+' nau:32:-3', None, -4), ('i:12:3 _:5:0 si:13:5 ki:11:2 lE:12:3 nu:13:4 E:34:11', None, 2), ('a:10:8 _:3:0 fa:13:11 si:12:9 li:13:12 mi:12:9 yau:36:7', None, -8),
-        ('ne:12:-2 ni:11:-1 ne:11:-3 xi:15:-2 ni:12:-4 rre:26:-5', ([0, 1], [.8, .55]), -3), ('hi:11:9 hi:10:7 hi:10:9 hi:10:6 _:6:0 ke:10:8 hE:11:5 hE:22:1', RISO, -3)][i-1])
-    if i in (1, 5): poe(x, len(x)/SR-.10, rabo(SNEAKY, .22, 620), .11)
-    return sala(x, .05, .2, 7500)
-@som('VozSparky', 5)
-def _(i):
-    x = fala(SPARKY, *[('te:12:0 ki:10:2 te:10:1 di:11:3 bi:11:2 _:6:0 pi:11:4 tu:11:2 ta:28:-2', None, -3), ('i:12:2 si:12:4 _:7:0 i:12:3 si:11:4 du:11:3 pi:12:6 fi:32:11', None, 4), ('ai:16:10 ai:14:12 ai:15:9 _:4:0 ki:11:10 bi:12:13 yE:36:8', None, -9),
-        ('bi:12:-2 du:11:-3 bi:10:-1 du:11:-3 te:11:-2 mi:12:-4 mi:11:-3 nu:26:-6', ([0, 1], [.85, .5]), -2), ('hi:10:5 hi:9:8 hi:9:6 hi:9:9 hi:9:7 hi:9:10 hi:10:6 hiu:26:2', RISO, 5)][i-1])
-    if i in (2, 3, 5): poe(x, len(x)/SR-.10, rabo(SPARKY, .20, 900), .12)
-    return sala(x, .05, .2, 8500)
-@som('VozChonkyNao', cauda=True)                         # por uma ervilha
-def _(i):
-    n = int(2.75*SR); t = np.arange(n)/SR; u = np.linspace(0, 1, n); f = curva(n, [0, .05, .16, .42, .58, .82, 1], [175, 230, 392, 430, 385, 250, 150])*(1+np.interp(u, [0, .25, .5, 1], [0, .008, .045, .06])*np.sin(pi2*np.cumsum(np.interp(u, [0, 1], [6.2, 4.6]))/SR))
-    f *= 1+.45*np.exp(-((u-.60)/.010)**2)                                                                                                     # a voz quebra
-    a = curva(n, [0, .015, .05, .075, .4, .7, .92, 1], [0, .4, .45, 1, 1, .85, .45, 0]); F1 = np.maximum(curva(n, [0, .05, .12, .6, .85, 1], [270, 280, 760, 720, 500, 400]), f*1.02); F2 = curva(n, [0, .05, .12, .6, .85, 1], [1400, 1500, 1200, 1100, 820, 740])
-    x = voz(f, a, [(F1, 4, 1), (F2, 6, .6), (2350, 7, .2), (950, 5, .3)], .16, .10, 1.05); x /= x.std()*3; y = np.zeros(int(3.6*SR)); poe(y, .04, x); return fecha(sala(y, .30, 1.3, 4500), 3., .3)
+    n = int(2.05*SR); u = np.linspace(0, 1, n); f = curva(n, [0, .07, .20, .48, .60, .85, 1], [240, 330, 640, 690, 600, 400, 260])*(1+np.interp(u, [0, .25, .6, 1], [.002, .010, .04, .06])*np.sin(pi2*np.cumsum(np.interp(u, [0, 1], [6.4, 4.8]))/SR))*(1+.35*np.exp(-((u-.63)/.010)**2))
+    a = curva(n, [0, .05, .16, .5, .75, 1], [0, .6, 1, 1, .7, 0])*(1-np.interp(u, [0, .5, .9, 1], [0, .05, .65, .7])*(.5+.5*np.sin(pi2*np.cumsum(np.interp(u, [0, 1], [18, 22]))/SR)))        # o chilreio toma conta do uivo
+    x = voz(f, a, [(np.maximum(curva(n, [0, .2, .6, 1], [420, 860, 760, 480]), f*1.02), 3.2, 1), (curva(n, [0, .2, 1], [1150, 1500, 1000]), 4, .4), (3600, 4, .10)], .16, .28, 1.0); x /= np.abs(x).max(); y = np.zeros(int(3.6*SR)); poe(y, .03, x)
+    poe(y, 2.14, bicho(CHONKY, 'F:14 W:16:1>-2 _:5 W:14:-2>-6'), .40); return fecha(sala(y, .30, 1.3, 4500), 3., .3)
 @som('VozTodos', cauda=True)                             # 'junto!': cada um chega na hora que conseguiu
 def _(i):
     x = np.zeros(int(1.3*SR))
-    for p, em, st, g in ((BANDIT, .0, 3, 1.), (CHONKY, .035, 4, .95), (SNEAKY, .015, 3, .75), (SPARKY, .05, 4, .7)): poe(x, em, fala({**p, 'ritmo': 1.}, 'xu:22:%d nu:9:%d tu:46:%d' % (st, st+2, st+5), None, -6), g)
+    for p, em, g, q in ((BANDIT, .0, 1., 'G:14:2>5 _:4 T:44:6>10>4'), (CHONKY, .04, .9, 'U:15:3>5 _:4 W:44:4>9>3'), (SNEAKY, .02, .65, 'T:14:2>4 _:4 T:38:5>9>6'), (SPARKY, .06, .55, 'Q:6:2>5 _:3 Q:6:2>5 _:3 Q:36:4>9>5')): poe(x, em, bicho(p, q), g)
     return fecha(sala(x, .10, .35, 7000), 1., .12)
-@som('VozLocutor', 3)                                    # sorriso de orelha a orelha por um alto-falante de tv
+@som('VozLocutor', 3)                                    # guaxinim de propaganda: tudo e maravilhoso, por um alto-falante de tv
 def _(i):
-    x = fala(LOCUTOR, *[('hE:12:5 pi:13:10 ma:32:7 _:9:0 a:10:3 ki:15:8 su:10:5 fa:12:4 mi:16:9 lya:22:3'.replace('lya', 'ya'), None, -2), ('pAo:24:9 _:5:0 fu:13:4 ta:20:9 _:5:0 bi:12:4 ko:15:8 tu:14:5 i:12:6 mu:14:9 tu:16:7 mais:0:0'.replace(' mais:0:0', '')+' mai:34:3', None, -2), ('ve:13:3 ya:13:6 _:4:0 ko:12:4 Ei:16:8 _:4:0 hE:12:9 pi:13:13 ma:48:8', None, -5)][i-1])
+    x = bicho(LOCUTOR, ('T:18:4>7 _:3 T:15:8>10 Q:34:12>14>9 _:8 T:26:3>6 T:24:6>8>5 _:4 Q:26:7>10>2', 'Q:20:9>12 _:4 T:22:4>8 _:4 T:22:3>7 _:4 T:22:2>6 _:4 Q:16:7>9 T:36:10>12>3', 'T:26:2>5 _:3 T:24:4>7 _:4 T:14:8>10 T:14:11>13 Q:52:14>16>8')[i-1])
     y = filtro(sala(x, .10, .25, 5000), 320, 3300); y = np.tanh(y/y.std()*.55); return filtro(y, 300, 3500)+.012*filtro(ruido(len(y)/SR)[:len(y)], 800, 3400)
-@som('VozDom', 2, cauda=True)                            # 'interessante' e a ordem: nao levanta a voz porque nunca precisou
+@som('VozDom', 2, cauda=True)                            # quase nao abre a boca: rosnado lento, porque nunca precisou levantar a voz
 def _(i):
-    x = fala(DOM, *[('i:16:1 te:18:0 re:16:2 sA:30:1 ti:30:-4', None, -3), ('E:14:0 kO:20:2 te:16:0 _:14:0 E:15:1 si:18:0 kua:24:1 tu:32:-5', None, -3)][i-1]); poe(x, .02, filtro(ruido(len(x)/SR-.03), 60, 240), .02); y = np.zeros(len(x)+int(.5*SR)); poe(y, .03, x); return fecha(sala(y, .24, .9, 2800), len(y)/SR, .3)
+    x = bicho(DOM, ('U:62:0>2>0 _:14 G:40:3>0 U:80:-1>-6', 'G:34:2>0 _:18 U:52:1>2>-1 _:12 U:44:0>-2 G:70:-2>-8 _:10 S:7')[i-1]); y = np.zeros(len(x)+int(.5*SR)); poe(y, .03, x); return fecha(sala(y, .24, .9, 2800), len(y)/SR, .3)
 
 # ---------- conferencia (le o WAV gravado) ----------
 def tom(x):                                              # mediana da altura por autocorrelacao, so nos quadros com voz
@@ -482,10 +457,10 @@ def tom(x):                                              # mediana da altura por
     for i in range(0, len(x)-m, 512):
         y = x[i:i+m]*np.hanning(m)
         if np.sqrt((y**2).mean()) < .25*np.sqrt((x**2).mean()): continue
-        a = np.fft.irfft(np.abs(np.fft.rfft(y, 2*m))**2)[:m]; a /= a[0]*(1-np.arange(m)/m*.9); lo, hi = SR//1100, SR//55; seg = a[lo:hi]; pk = np.flatnonzero((seg[1:-1] > seg[:-2]) & (seg[1:-1] >= seg[2:]) & (seg[1:-1] > .85*seg.max()))
+        a = np.fft.irfft(np.abs(np.fft.rfft(y, 2*m))**2)[:m]; a /= a[0]*(1-np.arange(m)/m*.9); lo, hi = SR//2400, SR//60; seg = a[lo:hi]; pk = np.flatnonzero((seg[1:-1] > seg[:-2]) & (seg[1:-1] >= seg[2:]) & (seg[1:-1] > .80*seg.max()))
         if seg.max() > .35 and len(pk): q.append(SR/(lo+1+pk[0]))
     return float(np.median(q)) if q else 0.
-DURA = dict(TemaErvilha=22, TemaPlano=38, TemaMontagem=30, TemaVan=30, TemaChegada=20, TemaCasa=24, TemaDomFinal=16, TemaFuga=24, JingleHappy=9, Ronco=2.5, ErvilhaQuica=2, Moeda=1.6, TralhaCai=2.2, VanLiga=2.6, VanNaoPega=1.8, VanRadio=6, PortaAutAbre=2, PortaAutFecha=2.4, Tensao4=6, Titulo=3, VozChonkyNao=3, VozTodos=1)
+DURA = dict(TemaErvilha=22, TemaPlano=38, TemaMontagem=30, TemaVan=30, TemaChegada=20, TemaCasa=24, TemaDomFinal=16, TemaFuga=24, JingleHappy=9, Ronco=2.5, ErvilhaQuica=2, Moeda=1.6, TralhaCai=2.2, VanLiga=2.6, VanNaoPega=1.8, VanRadio=6, PortaAutAbre=2, PortaAutFecha=2.4, Tensao4=6, TituloBatida=3, VozChonkyNao=3, VozTodos=1)
 def confere(p, nome, laco):
     with wave.open('%s/%s.wav' % (p, nome)) as w: assert w.getparams()[:3] == (1, 2, SR), nome; x = np.frombuffer(w.readframes(w.getnframes()), '<i2')/32767
     assert .2 < np.abs(x).max() < .9, nome; assert nome not in DURA or abs(len(x)/SR-DURA[nome]) < .12, (nome, len(x)/SR)

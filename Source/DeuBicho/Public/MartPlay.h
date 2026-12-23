@@ -51,6 +51,13 @@ public:
     // Synthesised by som_loja.py. A name ending in a number picks a variant.
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USoundBase>> Noises;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> NoiseNames;
+    // Pieces only the films use, by the name in Rules/Cinema.h.
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Pieces;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> PieceNames;
+    UStaticMesh* Set(FName Name) const { const int32 i = PieceNames.IndexOfByKey(Name); return Pieces.IsValidIndex(i) ? Pieces[i].Get() : nullptr; }
+    void Power(bool bOn) { for (AActor* A : Mains) if (A) A->SetActorHiddenInGame(!bOn); }
+    void OpenFront(float How); // the automatic door of the car park, 0 to 1
+    static constexpr float RoadCm = 4800; // the street of the films repeats after this
     USoundBase* Noise(const TCHAR* Name, int32 Variants = 0) const;
     void Hear(const TCHAR* Name, int32 Variants, const FVector& Where, float Volume, float Pitch = 1) const { Sound(Noise(Name, Variants), Where, Volume, Pitch); }
     void Hear2D(const TCHAR* Name, int32 Variants, float Volume) const;
@@ -168,6 +175,8 @@ private:
     UPROPERTY() TObjectPtr<UAudioComponent> ChaseVoice;
     UPROPERTY() TObjectPtr<AActor> Shutter; // the dock's roller door, tagged Doca by mapa.py
     UPROPERTY() TArray<TObjectPtr<AActor>> Eyes; // security cameras, tagged Vigia
+    UPROPERTY() TObjectPtr<AActor> Leaf[2]; // PortaAut0 and PortaAut1
+    FVector LeafAt[2];
     UPROPERTY() TArray<TObjectPtr<AActor>> Mains; // lights on the store's power
     FVector GuardPos = FVector::ZeroVector;
     float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100, Lift = 0;

@@ -519,6 +519,25 @@ void AMartRaccoon::MoveBlockedBy(const FHitResult& Impact) {
     }
 }
 
+void AMartRaccoon::Tailor(USkeletalMeshComponent* Body, int32 Hero, const AMartStage* From, TArray<TObjectPtr<UStaticMeshComponent>>* Out) {
+    static const FLinearColor Hood[] = {{1, .08f, .06f}, {.12f, .42f, .16f}, {.95f, .55f, .06f}, {.42f, .16f, .7f}};
+    static const FVector Build[] = {{1.05, 1.02, 1.05}, {1.18, 1.2, .97}, {.95, .95, 1.01}, {.94, .94, .94}};
+    const int32 h = FMath::Clamp(Hero, 0, 3);
+    Body->SetRelativeScale3D(Build[h] * .85);
+    for (int32 i = 0; i < Body->GetNumMaterials(); ++i) {
+        if (!Cast<UMaterialInstanceDynamic>(Body->GetMaterial(i)) && From->Coat) Body->SetMaterial(i, From->Coat);
+        if (auto* M = Body->CreateDynamicMaterialInstance(i)) M->SetVectorParameterValue(TEXT("Tinta"), Hood[h]);
+    }
+    if (h == 0 || !From->Wardrobe.IsValidIndex(h - 1) || !From->Wardrobe[h - 1] || !Body->GetSkeletalMeshAsset()) return;
+    auto* W = NewObject<UStaticMeshComponent>(Body->GetOwner()); // sculpted on the head at rest
+    W->SetStaticMesh(From->Wardrobe[h - 1]);
+    W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    W->SetupAttachment(Body, TEXT("cabeca"));
+    W->SetRelativeTransform(FTransform(Body->GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(TEXT("cabeca"))).Inverse());
+    W->RegisterComponent();
+    if (Out) Out->Add(W);
+}
+
 void AMartRaccoon::Tick(float Dt) {
     Super::Tick(Dt);
     if (!Stage) return;
@@ -533,22 +552,9 @@ void AMartRaccoon::Tick(float Dt) {
     Wheel(Dt);
     if (Dressed != Hero) { // the four of the poster: red, green and glasses, yellow and the cap, purple and the headphones
         Dressed = Hero;
-        static const FLinearColor Hood[] = {{1, .08f, .06f}, {.12f, .42f, .16f}, {.95f, .55f, .06f}, {.42f, .16f, .7f}};
-        static const FVector Build[] = {{1.05, 1.02, 1.05}, {1.18, 1.2, .97}, {.95, .95, 1.01}, {.94, .94, .94}};
-        const int32 h = FMath::Clamp(Hero, 0, 3);
-        GetMesh()->SetRelativeScale3D(Build[h] * .85);
-        for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) if (auto* M = GetMesh()->CreateDynamicMaterialInstance(i)) M->SetVectorParameterValue(TEXT("Tinta"), Hood[h]);
         for (auto& W : Worn) if (W) W->DestroyComponent();
         Worn.Empty();
-        if (h > 0 && Stage->Wardrobe.IsValidIndex(h - 1) && Stage->Wardrobe[h - 1] && GetMesh()->GetSkeletalMeshAsset()) { // sculpted on the head at rest
-            auto* W = NewObject<UStaticMeshComponent>(this);
-            W->SetStaticMesh(Stage->Wardrobe[h - 1]);
-            W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            W->SetupAttachment(GetMesh(), TEXT("cabeca"));
-            W->SetRelativeTransform(FTransform(GetMesh()->GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(TEXT("cabeca"))).Inverse());
-            W->RegisterComponent();
-            Worn.Add(W);
-        }
+        Tailor(GetMesh(), Hero, Stage, &Worn);
     }
     for (auto& W : Worn) if (W) { W->SetOwnerNoSee(GetMesh()->bOwnerNoSee); W->SetHiddenInGame(GetMesh()->bHiddenInGame); }
     if (Kind >= 0) {

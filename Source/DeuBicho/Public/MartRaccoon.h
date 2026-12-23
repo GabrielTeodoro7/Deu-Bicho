@@ -80,6 +80,7 @@ public:
     UPROPERTY(Replicated) bool bLamp = true;
     UPROPERTY(Replicated) bool bNarrow = false; // squeezing the beam
     UFUNCTION(Server, Reliable) void ServerView(bool bFirst, bool bLight, bool bTight);
+    static void Tailor(class USkeletalMeshComponent* Body, int32 Hero, const AMartStage* From, TArray<TObjectPtr<UStaticMeshComponent>>* Out = nullptr); // hood, build and what he wears on his head
     void Look(bool bFirst, bool bLight, bool bTight = false) { bEyes = bFirst; bLamp = bLight; bNarrow = bLight && bTight; ServerView(bFirst, bLight, bNarrow); }
     bool Lights(const FVector& Where) const; // whether his beam is on that point
     bool Eyes() const { return bEyes; }

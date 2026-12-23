@@ -51,10 +51,10 @@ inline FFilm EpisodeZero() {
   // ---------------------------------------------------------------- 1. the last pea
   f.Black(2.6f); f.Hear(.4f,"Ronco");
   f.Dolly(P::Kitchen,3.2f,{20,20,10},{-15,-10,12},{-20,45,10},{-55,-5,12},38);
-  f.Music(0,"TemaErvilha",.9f); f.Put(0,"Geladeira",{-80,-92,0}); f.Put(0,"GeladeiraPorta",{-111,-62,0}); f.Put(0,"Ervilha",{-80,-86,90});
+  f.Music(0,"TemaErvilha",.9f); f.Put(0,"Geladeira",{-80,-92,0}); f.Put(0,"GeladeiraPorta",{-111,-72,0}); f.Put(0,"Ervilha",{-80,-86,90});
   f.Walk(0,Chonky,"PassoDramatico",-15,70,-62,-8,3.2f,-110);
   f.Dolly(P::Kitchen,2.3f,{-72,-52,90},{-70,-46,92},{-64,-8,90},{-64,-8,92},36); f.Act(0,Chonky,"FurtivoParado",-64,-8,-100);
-  f.Cut(P::Kitchen,2.4f,{-158,-10,92},{-92,-58,82},42); f.Act(0,Chonky,"AbrirPorta",-66,-18,-100); f.Move(1.0f,"GeladeiraPorta",{-111,-62,0},0,{-111,-62,0},112,1.0f); f.Hear(.9f,"GeladeiraAbre");
+  f.Cut(P::Kitchen,2.4f,{-158,-10,92},{-92,-58,82},42); f.Act(0,Chonky,"AbrirPorta",-66,-18,-100); f.Move(1.0f,"GeladeiraPorta",{-111,-72,0},0,{-111,-72,0},112,1.0f); f.Hear(.9f,"GeladeiraAbre");
   f.Cut(P::Kitchen,2.7f,{-80,-88,96},{-68,-8,90},48); f.Act(0,Chonky,"Encantado",-68,-14,-95); f.Hear(0,"GeladeiraZumbido",.4f);
   f.Dolly(P::Kitchen,2.8f,{-46,22,120},{-72,-34,100},{-80,-88,92},{-80,-88,91},44,26); f.Music(1.7f,""); f.Hear(1.7f,"Corte");
   f.Cut(P::Kitchen,3.8f,{-80,-90,96},{-68,-8,88},50); f.Act(0,Chonky,"Parado",-68,-16,-95); f.Act(.7f,Chonky,"OlharTras",-68,-16,-95); f.Act(2.1f,Chonky,"Beliscar",-70,-24,-95);
@@ -62,9 +62,9 @@ inline FFilm EpisodeZero() {
   f.Dolly(P::Kitchen,3.6f,{-52,46,70},{0,170,168},{-68,-20,70},{-68,-30,40},52,58).roll=6; f.Act(0,Chonky,"Joelhos",-68,-18,80); f.Hear(.2f,"VozChonkyNao"); f.Say(.2f,Chonky,"NÃÃÃÃO!",M::Shouts); f.Music(0,"TemaErvilha",.7f);
   f.Cut(P::Kitchen,5.6f,{-20,150,92},{-40,0,62},44); f.Act(0,Chonky,"JoelhosGrito",-72,-26,-100); f.Music(.2f,""); f.Walk(0,Sneaky,"Andar",60,60,2,14,1.0f,-150); f.Act(1.0f,Sneaky,"CruzarBracos",2,14,-158);
   f.Say(1.2f,Sneaky,"Você tá chorando por uma ervilha?",M::Asks); f.Say(3.6f,Chonky,"Era tudo que a gente tinha!",M::Shouts);
-  f.Black(3.0f); f.Card(.2f,2.7f,"GATEON GAMES","apresenta"); f.Hear(.2f,"Titulo",.7f);
+  f.Black(3.0f); f.Card(.2f,2.7f,"GATEON GAMES","apresenta"); f.Hear(.2f,"TituloBatida",.7f);
   // ---------------------------------------------------------------- 2. it is complicated
-  f.Dolly(P::Kitchen,4.2f,{45,60,96},{34,0,104},{45,-15,46},{25,-112,92},46); f.Music(0,"TemaCasa",.45f); f.Away(0,"Ervilha"); f.Move(0,"GeladeiraPorta",{-111,-62,0},112,{-111,-62,0},18,.8f);
+  f.Dolly(P::Kitchen,4.2f,{45,60,96},{34,0,104},{45,-15,46},{25,-112,92},46); f.Music(0,"TemaCasa",.45f); f.Away(0,"Ervilha"); f.Move(0,"GeladeiraPorta",{-111,-72,0},112,{-111,-72,0},18,.8f);
   f.Act(0,Bandit,"Parado",45,-76,90); f.Act(0,Chonky,"Parado",-26,-28,12); f.Act(0,Sneaky,"CruzarBracos",116,-24,168); f.Act(0,Sparky,"Parado",104,40,216);
   f.Dolly(P::Burrow,5.8f,{-24,214,80},{-30,170,74},{-30,-30,52},{-38,-40,50},42); f.Act(0,Chonky,"Andar",60,96,-140); f.Act(.1f,Chonky,"FalarCalmo",60,96,-140);
   f.Say(.6f,Kid,"Vai ter janta hoje?",M::Asks); f.Say(2.6f,Chonky,"Daqui a pouco. Hoje vai ter banquete.");
@@ -85,7 +85,7 @@ inline FFilm EpisodeZero() {
   f.Dolly(P::Kitchen,3.4f,{45,18,90},{45,-4,90},{45,-76,88},{45,-76,88},38,32); f.Act(0,Bandit,"OlharTras",45,-76,60); f.Music(1.0f,"");
   f.Cut(P::Kitchen,3.0f,{45,120,92},{58,-40,72},42); f.Act(0,Bandit,"FalarCalmo",45,-76,90); f.Act(0,Sneaky,"CruzarBracos",116,-24,168); f.Act(0,Sparky,"Parado",104,40,216); f.Say(.3f,Bandit,"Rapaziada..."); f.Say(1.8f,Sneaky,"Não.");
   f.Cut(P::Kitchen,6.6f,{20,48,92},{88,-46,76},40); f.Say(.2f,Bandit,"Eu nem falei ainda."); f.Act(1.7f,Sneaky,"FalarCalmo",116,-24,168); f.Say(1.9f,Sneaky,"Quando você começa com \"rapaziada\", normalmente termina com alguém correndo.");
-  f.Dolly(P::Kitchen,3.0f,{45,24,84},{45,-22,86},{45,-76,88},{45,-76,90},40,30); f.Say(.7f,Bandit,"Eu tenho um plano."); f.Hear(2.6f,"Titulo",.5f);
+  f.Dolly(P::Kitchen,3.0f,{45,24,84},{45,-22,86},{45,-76,88},{45,-76,90},40,30); f.Say(.7f,Bandit,"Eu tenho um plano."); f.Hear(2.6f,"TituloBatida",.5f);
   // ---------------------------------------------------------------- 4. the perfect plan
   f.Dolly(P::Kitchen,5.8f,{128,64,136},{90,96,118},{45,-20,50},{45,-30,60},46); f.Music(0,"TemaPlano",.7f); f.Move(.4f,"Plano",{45,-60,74},0,{45,-18,47},0,.6f); f.Hear(.4f,"PapelAbre"); f.Act(0,Bandit,"FalarCalmo",45,-76,90);
   f.Say(1.2f,Bandit,"Senhores, apresento a operação mais bem planejada da nossa história.");
@@ -170,15 +170,15 @@ inline FFilm TheEntrance() {
   f.Cut(P::Store,7.4f,{0,700,92},{30,950,82},50); f.Hear(.6f,"CorrenteArrasta",.6f); f.Hear(.7f,"CorrenteTilinta",1); for (int w=0;w<4;++w) f.Act(1.0f,w,"Congelar",ex[w],930+w*22.f,-96);
   f.Act(2.6f,Bandit,"FalarCalmo",0,930,-90); f.Say(2.6f,Bandit,"É só pegar comida e ir embora."); f.Say(5.2f,Sneaky,"O que pode dar errado?",M::Asks); f.Music(0,"Tensao4",.6f);
   f.Dolly(P::Store,3.6f,{-1100,300,100},{-1000,300,100},{900,300,100},{900,300,100},50); f.Music(0,""); f.Hear(0,"EscuroRespira",.7f); f.Walk(.8f,Fiscal,"F_Andar",300,520,300,60,2.8f,-90); f.Hear(1.0f,"CorrenteTilinta"); f.Hear(1.9f,"CorrenteTilinta");
-  f.Black(3.4f); f.Hear(.1f,"Titulo"); f.Card(.1f,3.2f,"DEU BICHO!","Capítulo 1.   A fome");
+  f.Black(3.4f); f.Hear(.1f,"TituloBatida"); f.Card(.1f,3.2f,"DEU BICHO!","Capítulo 1.   A fome");
   return f;
 }
 
 // How the night ended, told by the van. home: which of the four got out, one bit each. seen: he comes to the door to watch them go.
-inline FFilm TheEscape(int home,bool seen) {
+inline FFilm TheEscape(int home,bool seen,int crew=15) {
   using P=EPlace; using M=EMood; using namespace Role;
   constexpr float vx=Yard::VanX, vy=Yard::VanY;
-  const auto Out=[&](int w) { return (home>>w&1)!=0; }; const bool all=home==15;
+  const auto Out=[&](int w) { return (home>>w&1)!=0; }; const bool all=home==crew;
   FFilm f;
   const float px[4]={vx+60,vx-20,vx-90,vx-150};
   f.Dolly(P::Yard,3.4f,{vx-300,vy-120,70},{vx-280,vy+60,80},{vx+60,vy-420,60},{vx-20,vy-200,60},54).shake=1; f.Music(0,"TemaFuga",.9f); f.Put(0,"Van",{vx,vy,0},Yard::VanYaw); f.Move(0,"VanMala",{},96,{},96,.01f);
@@ -193,9 +193,14 @@ inline FFilm TheEscape(int home,bool seen) {
   f.Dolly(P::Street,all ? 15.6f : 7.0f,{0,166,118},{0,146,114},{0,10,98},{0,10,98},50).shake=.3f; f.Music(0,""); f.Hear(0,"VanMotor",.4f); f.Hear(0,"ChuvaLeve",.4f); f.Put(0,"Van",{0,0,0},0);
   for (int w=0;w<4;++w) if (Out(w)) f.Act(0,w,w==0 ? "Dirigir" : "Sentado",sx[w],sy[w],90);
   if (all) {
-    f.Say(2.6f,Bandit,"Como eu falei... plano perfeito."); f.Say(5.6f,Sneaky,"Você tá falando sério?",M::Asks); f.Say(7.4f,Sparky,"Eu perdi duas lanternas.",M::Mutters); f.Say(9.2f,Chonky,"Eu quase morri por um pacote de biscoito."); f.Say(12.0f,Bandit,"Mas conseguimos.");
-    for (int w=1;w<4;++w) f.Act(13.4f,w,"RirSentado",sx[w],sy[w],90);
-  f.Say(13.5f,Chonky,"",M::Laughs); f.Say(13.8f,Sneaky,"",M::Laughs);
+    if (Out(0)) f.Say(2.6f,Bandit,"Como eu falei... plano perfeito.");
+    if (Out(2)) f.Say(5.6f,Sneaky,"Você tá falando sério?",M::Asks);
+    if (Out(3)) f.Say(7.4f,Sparky,"Eu perdi duas lanternas.",M::Mutters);
+    if (Out(1)) f.Say(9.2f,Chonky,"Eu quase morri por um pacote de biscoito.");
+    if (Out(0)) f.Say(12.0f,Bandit,"Mas conseguimos.");
+    for (int w=1;w<4;++w) if (Out(w)) f.Act(13.4f,w,"RirSentado",sx[w],sy[w],90);
+    if (Out(1)) f.Say(13.5f,Chonky,"",M::Laughs);
+    if (Out(2)) f.Say(13.8f,Sneaky,"",M::Laughs);
   } else { // nobody celebrates an empty seat
     const int who=Out(1) ? Chonky : Out(3) ? Sparky : Out(2) ? Sneaky : Bandit;
     f.Say(2.4f,who,"Tá sobrando lugar aqui atrás.",M::Mutters); if (who!=Bandit && Out(0)) f.Say(4.8f,Bandit,"A gente volta. Amanhã."); 
@@ -208,9 +213,9 @@ inline FFilm TheReturn() {
   using P=EPlace; using namespace Role;
   FFilm f;
   f.Dolly(P::Burrow,6.0f,{-18,250,100},{-18,214,86},{0,-20,52},{0,-30,52},50); f.Music(0,"TemaCasa",.8f); f.Say(1.0f,Kid,"É banquete mesmo!",EMood::Shouts); f.Act(0,Bandit,"FalarCalmo",92,92,-150); f.Act(0,Chonky,"Comemorar",40,100,-110);
-  f.Dolly(P::Kitchen,4.0f,{-30,60,110},{-52,10,102},{-80,-70,84},{-80,-88,88},46); f.Put(0,"Geladeira",{-80,-92,0}); f.Put(0,"GeladeiraPorta",{-111,-62,0},112); f.Put(0,"Compras",{-80,-86,88}); f.Act(0,Chonky,"Parado",-66,-14,-95); f.Away(0,"Ervilha"); f.Away(0,"Moeda"); f.Away(0,"PlanoVerso"); f.Away(0,"Lista"); f.Away(0,"Calculadora");
+  f.Dolly(P::Kitchen,4.0f,{-30,60,110},{-52,10,102},{-80,-70,84},{-80,-88,88},46); f.Put(0,"Geladeira",{-80,-92,0}); f.Put(0,"GeladeiraPorta",{-111,-72,0},112); f.Put(0,"Compras",{-80,-86,88}); f.Act(0,Chonky,"Parado",-66,-14,-95); f.Away(0,"Ervilha"); f.Away(0,"Moeda"); f.Away(0,"PlanoVerso"); f.Away(0,"Lista"); f.Away(0,"Calculadora");
   f.Cut(P::Kitchen,4.4f,{-80,-90,98},{-68,-8,88},48); f.Act(.2f,Chonky,"Beliscar",-68,-20,-95); f.Move(1.0f,"Ervilha",{-72,-52,92},0,{-66,-82,91},0,.7f); f.Act(2.4f,Chonky,"Encantado",-68,-18,-95);
-  f.Cut(P::Kitchen,2.2f,{-158,-10,92},{-92,-58,82},42); f.Act(0,Chonky,"AbrirPorta",-66,-18,-100); f.Move(.6f,"GeladeiraPorta",{-111,-62,0},112,{-111,-62,0},0,.7f); f.Hear(1.1f,"GeladeiraFecha");
+  f.Cut(P::Kitchen,2.2f,{-158,-10,92},{-92,-58,82},42); f.Act(0,Chonky,"AbrirPorta",-66,-18,-100); f.Move(.6f,"GeladeiraPorta",{-111,-72,0},112,{-111,-72,0},0,.7f); f.Hear(1.1f,"GeladeiraFecha");
   f.Dolly(P::Kitchen,4.4f,{-52,46,84},{-54,36,86},{-66,-18,86},{-66,-18,88},40); f.Act(0,Chonky,"Encantado",-66,-18,75); f.Say(1.2f,Chonky,"Agora sim.");
   return f;
 }
@@ -222,7 +227,7 @@ inline FFilm TheHook() {
   f.Black(1.4f);
   f.Dolly(P::Office,6.0f,{-10,330,60},{-10,290,66},{0,-20,64},{0,-20,66},34); f.Music(0,"TemaDomFinal",.8f); f.Hear(1.0f,"VanMotor",.12f); f.Say(3.4f,Dom,"Interessante.",EMood::Mutters);
   f.Dolly(P::Office,5.2f,{0,150,92},{0,120,88},{0,20,52},{0,20,52},38); f.Say(1.6f,Dom,"Encontrem esses quatro."); f.Hear(4.0f,"Chamada",.8f);
-  f.Black(4.4f); f.Music(.1f,""); f.Hear(.2f,"Titulo",.8f); f.Card(.5f,3.7f,"A HISTÓRIA ESTÁ APENAS COMEÇANDO","");
+  f.Black(4.4f); f.Music(.1f,""); f.Hear(.2f,"TituloBatida",.8f); f.Card(.5f,3.7f,"A HISTÓRIA ESTÁ APENAS COMEÇANDO","");
   return f;
 }
 }

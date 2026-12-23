@@ -11,8 +11,8 @@ from modos import nuvem, gasta, mao, pata, cabe, ANT, COM, FIR, AM, PT, VM, PP
 C_.update(creme_v=srgb('cfc3a4'), porta=srgb('2f6f68'), ferrug=srgb('6e3d22'), forro=srgb('5a4a3a'), courino=srgb('6a2a1e'), painel=srgb('26241f'), cromo=srgb('8b9299'), pneu=srgb('0c0b0b'))
 # ---------------------------------------------------------------- medidas (quem monta a cena le daqui)
 NARIZ, RABO, SOLEIRA, PISO = -1.80, 1.80, .30, .36; RODA_Y, RODA_R, RODA_X = (-1.30, 1.12), .29, .70
-PORTA = (-.92, -.22, .36, 1.62); JAN_P = (-.70, -.30, 1.02, 1.56); JAN_T = (.06, .66, 1.02, 1.56); BANCO_Z = .53
-BANCOS = dict(BanditMotorista=(.38, -.52), SneakyCarona=(-.38, -.52), ChonkyTras=(.38, .30), SparkyTras=(-.38, .30)); VOL = (.38, -.86, .845); VOL_INC = 38
+PORTA = (-.92, -.22, .36, 1.62); JAN_P = (-.70, -.30, 1.02, 1.56); JAN_T = (.06, .66, 1.02, 1.56); BANCO_Z = .545
+BANCOS = dict(BanditMotorista=(.38, -.52), SneakyCarona=(-.38, -.52), ChonkyTras=(.38, .30), SparkyTras=(-.38, .30)); VOL = (.38, -.745, .815); VOL_INC = 38
 MALA_K = .80                                         # largura da tampa, fracao da traseira
 H_ = lambda y: np.interp(y, [-1.80, -1.62, -1.18, -.80, -.62, -.1, .8, 1.55, 1.80], [.84, .92, .955, 1.80, 1.93, 2.0, 1.985, 1.93, 1.80])
 W_ = lambda y: np.interp(y, [-1.80, -1.68, -1.45, -.9, 0, 1.3, 1.7, 1.80], [.60, .735, .805, .85, .875, .87, .845, .80])
@@ -139,9 +139,9 @@ def roda():                                          # eixo em X, face bonita pa
     for k in range(30): a = 2*np.pi*k/30; bl(p, (0, .288*np.cos(a), .288*np.sin(a)), (.070, .018, .008), 'pneu', rot('x', np.degrees(a)-90), .002)
     return p
 def assento(p, x, y, tras):
-    R = rot('x', -12); c = lambda V: C_['courino']*(1+.18*noise(V, 16)[:, None]); f = lambda q: smin(box(q, (0, 0, 0), (.185, .175, .052), .03), box(q, (0, .175, .27), (.175, .045, .26), .04, rot('x', 12)), .03)-.008*np.exp(-(np.sin(q[..., 0]*42)/.22)**2)*(np.abs(q[..., 0]) < .14)
-    V, F = sculpt(f, (-.22, -.21, -.09), (.22, .32, .58), .017); N = grad(f, V, 2e-3); p.add(V+A(x, y, BANCO_Z-.052), F, c(V), N=N); bl(p, (x, y+.02, (PISO+BANCO_Z-.1)/2), (.30, .28, BANCO_Z-.10-PISO), 'painel', None, .01)
-    if x > 0: bl(p, (x+.05, y+.118, BANCO_Z+.24), (.13, .008, .035), srgb('b0b0a8'), rot('x', -12)@rot('y', 24), .002)     # fita prateada no rasgo
+    R = rot('x', -12); c = lambda V: C_['courino']*(1+.18*noise(V, 16)[:, None]); f = lambda q: smin(box(q, (0, 0, 0), (.185, .215, .052), .03), box(q, (0, .235, .27), (.175, .045, .26), .04, rot('x', 12)), .03)-.008*np.exp(-(np.sin(q[..., 0]*42)/.22)**2)*(np.abs(q[..., 0]) < .14)
+    V, F = sculpt(f, (-.22, -.21, -.09), (.22, .38, .58), .017); N = grad(f, V, 2e-3); p.add(V+A(x, y, BANCO_Z-.052), F, c(V), N=N); bl(p, (x, y+.02, (PISO+BANCO_Z-.1)/2), (.30, .28, BANCO_Z-.10-PISO), 'painel', None, .01)
+    if x > 0: bl(p, (x+.05, y+.178, BANCO_Z+.24), (.13, .008, .035), srgb('b0b0a8'), rot('x', -12)@rot('y', 24), .002)     # fita prateada no rasgo
 DZ = .15
 def interior(p):
     q = lambda V: C_['painel']*(1.3+.3*noise(V, 12)[:, None]); V = np.float32([(-.80, -1.10, PISO), (.80, -1.10, PISO), (.80, 1.77, PISO), (-.80, 1.77, PISO)]); p.add(V, [(0, 1, 2), (0, 2, 3)], C_['painel']*1.6).add(V-A(0, 0, .05), [(2, 1, 0), (3, 2, 0)], 'preto' and C_['preto']); bl(p, (0, .30, PISO+.004), (.34, .9, .008), srgb('7a2a22'), rot('z', 3), .002)
@@ -181,7 +181,7 @@ def pecas(): L.placas = atlas_van; return dict(VanCasco=casco(), VanPortaE=porta
 def medidas():
     f = lambda v: '(%.3f, %.3f, %.3f)' % tuple(v); o = ['VAN (metros do modelo: nariz em -Y, esquerda = +X; na Unreal x, -y, z em cm)', 'dobradica porta E '+f(DOBR[0])+'  abre girando em Z: %+d (modelo)' % -68, 'dobradica porta D '+f(DOBR[1])+'  %+d' % 68, 'dobradica mala '+f(MALA_O)+'  abre girando em X, +95 no modelo (sobe para tras)']
     o += ['roda %s %s' % (n, f((s*RODA_X, y, RODA_R)))+('  (gire 180 em Z)' if s < 0 else '') for n, s, y in (('dianteira E', 1, RODA_Y[0]), ('dianteira D', -1, RODA_Y[0]), ('traseira E', 1, RODA_Y[1]), ('traseira D', -1, RODA_Y[1]))]; o += ['farol E (0.440, -1.880, 0.730)  farol D (-0.440, -1.880, 0.730)  lanternas (+-0.735, 1.840, 0.720)', 'volante '+f(VOL)+'  gira no eixo da coluna: direcao '+f(rot('x', -90+VOL_INC)@A(0, 0, 1)), 'luz de teto (0, 0.55, 1.78)  piso z %.2f' % PISO]
-    return o+['banco %s %s  = origem do ator (topo do assento; o quadril fica 9 cm acima, z .62), olhando para -Y' % (n, f((x, y, BANCO_Z))) for n, (x, y) in BANCOS.items()]
+    return o+['banco %s %s  = origem do ator (topo do assento; quadril 7,5 cm acima, z .62; clipe Sentado: ator em z .265), olhando para -Y' % (n, f((x, y, BANCO_Z))) for n, (x, y) in BANCOS.items()]
 if __name__ == '__main__':
     d = pecas(); print('\n'.join(medidas())); [print('%-12s %6d tris' % (n, sum(len(x[1]) for l in p.b.values() for x in l))) for n, p in d.items()]
     if sys.argv[1] == 'medidas': open(sys.argv[2], 'a').write('\n'.join(medidas())+'\n\n')
