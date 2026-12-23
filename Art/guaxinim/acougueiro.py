@@ -4,7 +4,7 @@ from guaxinim import *
 import escultura as E
 from esqueleto import matrizes, posar, membro
 from exportar_fiscal import pele
-ESC, FPS, VEL, NP, AP = 1.25, 30, 2.35, 16, .62     # escala no jogo, m/s da marcha, quadros do ciclo, fracao apoiada
+ESC, FPS, VEL, NP, AP = 1.25, 30, 1.90, 21, .60     # escala no jogo, m/s da marcha, quadros do ciclo, fracao apoiada
 OM, CO, PU = A(.355, .01, 1.55), A(.50, .05, 1.20), A(.535, -.07, .90)
 def tronco(p):
     q = mir(p); d = ell(p, (0, -.075, 1.10), (.335, .315, .33)); d = smin(d, ell(p, (0, .01, 1.42), (.33, .225, .25)), .12); d = smin(d, ell(q, (.15, -.16, 1.40), (.155, .10, .11)), .06)      # barriga, peito, mamas caidas
@@ -78,14 +78,19 @@ def pesos(c, B):
     return o
 def pes(P, B, e=(0, .10), d=(0, .10), be=0, bd=0): membro(P, B, 'quadril', ('coxaE', 'canelaE', 'peE'), (e[0]+.03, e[1]), be); membro(P, B, 'quadril', ('coxaD', 'canelaD', 'peD'), (d[0]+.03, d[1]), bd)
 def base(B, r=0, s=0): P = dict(quadril=(rot('y', 1.5*s), (.02*s, 0, -.02+.004*r)), coluna=X_(3+1.2*r), peito=X_(4-1.5*r), cabeca=X_(4+r), bracoE=(rot('x', 4)@rot('y', -7), O), bracoD=(rot('x', 4)@rot('y', 7), O), antebracoE=X_(-14), antebracoD=X_(-14)); return P
-def andar(B, f):                                    # peso: o corpo cai em cima de cada passo
-    t = f/NP; w = 2*np.pi*t; c, s = np.cos(w), np.sin(w); L = VEL/ESC*NP/FPS*AP/2; P = base(B); P['quadril'] = (rot('x', 5)@rot('y', 7*s)@rot('z', -6*c), (.045*s, 0, -.055+.028*np.cos(2*w-1.9))); P['coluna'] = (rot('x', 9)@rot('y', -5*s)@rot('z', 5*c), O); P['peito'] = (rot('x', 7+2.5*np.cos(2*w-.4))@rot('y', -4*s)@rot('z', 8*c), O); P['cabeca'] = (rot('x', -9-2*np.cos(2*w))@rot('y', 9), O)
-    a = []
-    for q in (t % 1, (t+.5) % 1):
-        if q < AP: k = q/AP; y, z, b = L*(2*k-1), 0, np.interp(k, [0, .15, .65, 1], [-12, 0, 0, 24])
-        else: k = (q-AP)/(1-AP); e = k*k*(3-2*k); y, z, b = L*(1-2*e), .11*np.sin(np.pi*k), np.interp(k, [0, .4, 1], [24, 10, -12])
-        a.append(((y, .10+z+max(0, .13*np.sin(np.radians(b)))), b))
-    pes(P, B, a[0][0], a[1][0], a[0][1], a[1][1]); P['bracoE'] = (rot('x', -46+13*c)@rot('y', -10), O); P['antebracoE'] = X_(-46+8*np.cos(w-.6)); P['bracoD'] = (rot('x', 10-20*c)@rot('y', 9), O); P['antebracoD'] = X_(-24-9*np.cos(w-.6)); return P, O
+def andar(B, f):
+    """cego e manco: a perna direita vem arrastada, o gancho varre a frente como bengala, a cabeca vai de ouvido e estala fora do ritmo"""
+    t = f/NP; w = 2*np.pi*t; c, s = np.cos(w), np.sin(w); L = VEL/ESC*NP/FPS*AP/2; P = base(B); cai = .5+.5*np.cos(w-3.9); puxa = np.exp(-((t-.80)*7)**2)             # cai sobre a perna ruim, depois puxa o peso de volta
+    P['quadril'] = (rot('x', 9+5*puxa)@rot('y', 4-12*cai)@rot('z', -9*c), (-.02-.05*cai, 0, -.115-.045*cai+.03*puxa)); P['coluna'] = (rot('x', 13+5*puxa)@rot('y', 9*cai)@rot('z', 6*c), O); P['peito'] = (rot('x', 11)@rot('y', 7*cai)@rot('z', 9*c), O)
+    est = 26*np.exp(-((t-.33)*22)**2)-17*np.exp(-((t-.41)*22)**2); P['cabeca'] = (rot('z', 30+est)@rot('y', -24-est*.6)@rot('x', -16+3*np.sin(3*w)), O)
+    k = t/AP
+    if k < 1: ye, ze, be = L*(2*k-1), 0, np.interp(k, [0, .12, .7, 1], [-10, 0, 0, 26])
+    else: k = (t-AP)/(1-AP); e = k*k*(3-2*k); ye, ze, be = L*(1-2*e), .13*np.sin(np.pi*k), np.interp(k, [0, .45, 1], [26, 12, -10])
+    q = (t+.5) % 1; k = q/AP
+    if k < 1: yd, bd = L*(2*k-1), np.interp(k, [0, .3, 1], [6, 0, 30])
+    else: k = (q-AP)/(1-AP); e = k**2.2/(k**2.2+(1-k)**1.3+1e-9); yd, bd = L*(1-2*e), np.interp(k, [0, .3, .9, 1], [30, 40, 34, 6])                              # nunca sai do chao: vem raspando o bico da bota
+    pes(P, B, (ye, .10+ze+max(0, .13*np.sin(np.radians(be)))), (yd, .10+.135*np.sin(np.radians(bd))), be, bd)
+    v = np.sin(w*.5*2+.6); P['bracoE'] = (rot('z', 26*v)@rot('x', -66+5*np.cos(2*w))@rot('y', -8), O); P['antebracoE'] = X_(-20+9*np.cos(w)); P['maoE'] = (rot('z', 16*np.sin(w-.5)), O); P['bracoD'] = (rot('x', 13-7*c)@rot('y', 15-5*cai), O); P['antebracoD'] = X_(-5); P['maoD'] = X_(12+5*s); return P, O
 def trabalhar(B, f, n=54):                          # corta no ritmo do assobio, a cabeca danca
     w = 2*np.pi*f/n; P = base(B, np.sin(2*w), np.sin(w)); g = f % 27; k = np.interp(g, [0, 11, 14, 18, 27], [0, 1, -.35, -.2, 0]); P['coluna'] = X_(12-5*k); P['peito'] = (rot('x', 9-7*k)@rot('z', 9*k), O); P['cabeca'] = (rot('x', 13)@rot('y', 9*np.sin(w)), O); P['bracoD'] = (rot('x', -52-62*k)@rot('y', 4), O); P['antebracoD'] = X_(-46-26*k); P['maoD'] = X_(-16*k); P['bracoE'] = (rot('x', -50)@rot('y', 6), O); P['antebracoE'] = X_(-42); pes(P, B); return P, O
 def escutar(B, f, n=60):                            # tudo para; so a cabeca procura, aos estalos

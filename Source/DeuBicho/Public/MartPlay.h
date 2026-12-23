@@ -47,6 +47,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Butcher;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Whistle;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Scrape;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UAnimSequence>> Clips; // monsters carry a prefix in ClipNames: F_ Fiscal, A_ butcher
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> ClipNames;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Food;
@@ -91,7 +92,7 @@ private:
     FName Idle = TEXT("F_Procurar");
     TMap<int32, FVector> Shown; // where each item was last drawn, so a grab can be seen
     TMap<int32, float> Flying;
-    bool bPlaced = false, bButcher = false;
+    bool bPlaced = false, bButcher = false, bDragFoot = false;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Blind;
     UPROPERTY() TObjectPtr<UAudioComponent> WhistleVoice;
     FVector ButcherPos = FVector::ZeroVector;

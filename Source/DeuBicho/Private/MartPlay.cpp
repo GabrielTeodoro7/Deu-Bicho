@@ -244,12 +244,15 @@ void AMartStage::ShowButcher(const AHappyMartState& State, float Dt) {
     if (LastButcher == uint8(EButcherAct::Strike) && Act == EButcherAct::Feel) Sound(Clang, ButcherPos, 1, .55f); // the cleaver meets the floor
     LastButcher = V.ButcherAct;
     if (!A->Busy()) {
-        if (Speed > 25 && (Act == EButcherAct::Go || Act == EButcherAct::Back)) A->Loop(Clip(TEXT("A_Andar")), FMath::Clamp(Speed / 235, .4f, 1.3f), .3f, true);
+        if (Speed > 25 && (Act == EButcherAct::Go || Act == EButcherAct::Back)) A->Loop(Clip(TEXT("A_Andar")), FMath::Clamp(Speed / 190, .4f, 1.3f), .3f, true);
         else if (Act == EButcherAct::Listen) A->Loop(Clip(TEXT("A_Escutar")), 1, .12f);
         else if (Act == EButcherAct::Feel || Act == EButcherAct::Go) A->Loop(Clip(TEXT("A_Tatear")), 1, .35f);
         else A->Loop(Clip(TEXT("A_Trabalhar")), 1, .4f);
     }
-    if (A->Footfall()) Sound(Thud, ButcherPos, .55f, FMath::FRandRange(.6f, .7f));
+    if (A->Footfall()) { // one boot lands, the other is dragged
+        bDragFoot = !bDragFoot;
+        Sound(bDragFoot ? Scrape : Thud, ButcherPos, bDragFoot ? .7f : .6f, FMath::FRandRange(.6f, .7f) * (bDragFoot ? 1.5f : 1.f));
+    }
 }
 
 void AMartStage::Scare() {
