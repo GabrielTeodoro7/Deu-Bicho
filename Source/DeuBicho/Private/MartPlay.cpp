@@ -2,6 +2,7 @@
 #include "HappyMartState.h"
 #include "MartRaccoon.h"
 #include "MartFilm.h"
+#include "MartYard.h"
 #include "Rules/Script.h"
 #include "Rules/Mode.h"
 #include "Rules/Director.h"
@@ -193,6 +194,8 @@ void AMartStage::BeginPlay() {
             x = End > x ? End : x + 1;
         }
     Wall(FVector(0, 0, -20), FVector(1800, 1400, 20));
+    // The car park: floor, the van, the front of the store and the edges. Same list on every machine.
+    for (const auto& B : deubicho::YardBlocks) Wall(AMartYard::Origin() + FVector(B.x, B.y, B.z), FVector(B.hx, B.hy, B.hz), NAME_None, B.camera)->SetWorldRotation(FRotator(0, B.yaw, 0));
     Wall(FVector(0, -1130, 250), FVector(1800, 30, 250));
     Wall(FVector(0, 1130, 250), FVector(1800, 30, 250));
     Wall(FVector(-1730, 0, 250), FVector(30, 1200, 250));
@@ -355,6 +358,24 @@ void AMartStage::Economise(float Dt) {
         if (bCast) --Left;
         if (bool(L->CastShadows) != bCast) L->SetCastShadows(bCast);
     }
+}
+
+void AMartStage::Lurk(bool bShow, const FVector& At, float Yaw, const TCHAR* Doing) {
+    if (!Lurker) return;
+    if (Lurker->IsHidden() == bShow) Lurker->SetActorHiddenInGame(!bShow);
+    if (!bShow) { LurkDoing = NAME_None; return; }
+    Lurker->SetActorLocationAndRotation(At, FRotator(0, Yaw, 0));
+    if (LurkDoing != Doing) { LurkDoing = Doing; if (auto* C = Clip(LurkDoing)) Lurker->GetSkeletalMeshComponent()->PlayAnimation(const_cast<UAnimSequence*>(C), true); }
+}
+void AMartStage::Poster(bool bShow) {
+    for (AActor* Star : Stars) if (Star) {
+        TArray<AActor*> Worn4;
+        Star->GetAttachedActors(Worn4);
+        Worn4.Add(Star);
+        for (AActor* A : Worn4) A->SetActorHiddenInGame(!bShow);
+    }
+    if (Beam) Beam->SetActorHiddenInGame(!bShow);
+    if (Lurker && !bShow) Lurker->SetActorHiddenInGame(true);
 }
 
 void AMartStage::OpenFront(float How) {
@@ -1550,15 +1571,67 @@ bool AMartController::Watching(float Dt) {
     if (Movie->Done()) NextReel();
     return true;
 }
-// Out of the car park and into the store: the whole story the first time, the door alone after that.
+// To the car park: the first time, by way of the whole story.
 void AMartController::Depart() {
     auto* Save = UMartSave::Load(this);
     TArray<uint8> Reels;
     if (!(Save->Films >> AMartFilm::Zero & 1)) Reels.Add(AMartFilm::Zero);
-    Reels.Add(Save->Films >> AMartFilm::Entrance & 1 ? AMartFilm::ShortEntrance : AMartFilm::Entrance);
     if (Save->Story == 0) { Save->Story = 1; Save->Keep(); }
     for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It) if (auto* PC = Cast<AMartController>(It->Get()); PC && PC != this) PC->ClientRoll(Reels);
+    Roll(MoveTemp(Reels), [this] { if (GetPawn()) SetViewTarget(GetPawn()); if (HasAuthority() && !AMartYard::Find(GetWorld())) GetWorld()->SpawnActor<AMartYard>(); });
+}
+// Everybody is ready: the walk to the door, the whole of it only once.
+void AMartController::Enter() {
+    TArray<uint8> Reels;
+    Reels.Add(UMartSave::Load(this)->Films >> AMartFilm::Entrance & 1 ? AMartFilm::ShortEntrance : AMartFilm::Entrance);
+    for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It) if (auto* PC = Cast<AMartController>(It->Get()); PC && PC != this) PC->ClientRoll(Reels);
     Roll(MoveTemp(Reels), [this] { bReady = true; if (GetPawn()) SetViewTarget(GetPawn()); });
+}
+bool AMartController::Park(float Dt) {
+    auto* Yard = AMartYard::Find(GetWorld());
+    auto* R = GetPawn<AMartRaccoon>();
+    if (!Yard || !R || !R->Sit) { bParked = false; return Yard != nullptr; }
+    if (!bParked) { // from behind, to see himself among the others
+        bParked = true;
+        ParkedAt = GetWorld()->GetTimeSeconds();
+        SetViewTarget(R);
+        SetControlRotation(FRotator(-8, -62, 0));
+        R->Look(false, true);
+    }
+    float MX = 0, MY = 0;
+    GetInputMouseDelta(MX, MY);
+    FRotator Head = GetControlRotation().GetNormalized();
+    Head.Yaw += (MX * 2.2f + Slack(GetInputAnalogKeyState(EKeys::Gamepad_RightX)) * 136 * Dt) * Sensitivity;
+    Head.Pitch = FMath::Clamp(Head.Pitch + (MY * 2.2f + Slack(GetInputAnalogKeyState(EKeys::Gamepad_RightY)) * 88 * Dt) * Sensitivity, R->FirstPerson() ? -78. : -55., R->FirstPerson() ? 75. : 25.);
+    SetControlRotation(Head);
+    const FVector Stick = FRotator(0, Head.Yaw, 0).RotateVector(FVector(int32(IsInputKeyDown(EKeys::W)) - int32(IsInputKeyDown(EKeys::S)) + Slack(GetInputAnalogKeyState(EKeys::Gamepad_LeftY)), int32(IsInputKeyDown(EKeys::D)) - int32(IsInputKeyDown(EKeys::A)) + Slack(GetInputAnalogKeyState(EKeys::Gamepad_LeftX)), 0));
+    R->Drive(Stick, IsInputKeyDown(EKeys::LeftShift), IsInputKeyDown(EKeys::C) || IsInputKeyDown(EKeys::LeftControl), ViewAngle, bCalmCamera, 0);
+    if (WasInputKeyJustPressed(EKeys::SpaceBar) && R->Sit == 1) R->Jump(); else if (!IsInputKeyDown(EKeys::SpaceBar)) R->StopJumping();
+    FVector Eye;
+    FRotator Way;
+    GetPlayerViewPoint(Eye, Way);
+    const auto Toy = Yard->Reach(*R, Eye, Way.Vector());
+    Before4 = Toy.Name;
+    Verb4 = Toy.Verb;
+    if (WasInputKeyJustPressed(EKeys::Enter)) { R->ServerYard(AMartYard::Ready); Stage->Hear2D(TEXT("LanternaClique"), 0, .7f); }
+    if (WasInputKeyJustPressed(EKeys::E) && Toy.What >= 0) R->ServerYard(uint8(Toy.What));
+    if (R->Sit > 1) {
+        if (WasInputKeyJustPressed(EKeys::LeftMouseButton)) R->ServerYard(AMartYard::Horn);
+        if (WasInputKeyJustPressed(EKeys::F)) R->ServerYard(AMartYard::Lights);
+        if (WasInputKeyJustPressed(EKeys::R)) R->ServerYard(AMartYard::Radio);
+        return true;
+    }
+    if (WasInputKeyJustPressed(EKeys::F)) { R->Look(R->Eyes(), !R->bLamp); Stage->Hear2D(TEXT("LanternaClique"), 0, .7f); }
+    if (WasInputKeyJustPressed(EKeys::V)) R->Look(!R->Eyes(), R->bLamp);
+    if (R->bRiding && WasInputKeyJustPressed(EKeys::W)) R->ServerKick();
+    else if (WasInputKeyJustPressed(EKeys::R)) R->ServerCart(false);
+    else if (WasInputKeyJustPressed(EKeys::T)) R->ServerCart(true);
+    static const FKey Digit[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero};
+    for (int32 i = 0; i < 10; ++i) if (WasInputKeyJustPressed(Digit[i])) {
+        if (i < 4) { Hero = i; SaveConfig(); }
+        R->ServerYard(uint8(i < 4 ? AMartYard::Dress + i : AMartYard::Gesture + i - 4));
+    }
+    return true;
 }
 void AMartController::Cinema(int32 Which, float From) {
 #if !UE_BUILD_SHIPPING
@@ -1850,7 +1923,7 @@ void AMartController::PlayerTick(float Dt) {
     const auto* State = GetWorld()->GetGameState<AHappyMartState>();
     if (bFilm) Film();
     if (!Stage || !State) return;
-    if (const bool bMouse = bMenu || (!bReady && !bHome); bShowMouseCursor != bMouse) {
+    if (const bool bMouse = bMenu || (!bReady && !bHome && !bParked && !Movie); bShowMouseCursor != bMouse) {
         bShowMouseCursor = bMouse;
         if (bMouse) { FInputModeGameAndUI Mode; Mode.SetHideCursorDuringCapture(false); SetInputMode(Mode); } else SetInputMode(FInputModeGameOnly());
     }
@@ -1858,6 +1931,7 @@ void AMartController::PlayerTick(float Dt) {
     if (Menu()) return;
     if (Home(Dt)) return;
     if (Scenes.Num() && !HasAuthority() && State->View.Crew.Num() && State->View.Outcome == 0) { Scenes.Empty(); Open(); } // the shift does not wait for slow readers
+    if (Park(Dt)) return;
     if (Choose() || PlayScene()) return;
     float MX = 0, MY = 0;
     GetInputMouseDelta(MX, MY);
@@ -2026,6 +2100,28 @@ void AMartHUD::DrawHUD() {
         } else DrawRect(FLinearColor(1, 1, 1, .5f), W / 2 - 1.5f * K, H / 2 - 1.5f * K, 3 * K, 3 * K);
         const auto& Level = deubicho::ModeTable[FMath::Clamp(PC->Hardness, 0, deubicho::Modes - 1)];
         Text(FString::Printf(TEXT("%s     %s     %d parceiro(s)"), *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[FMath::Clamp(PC->Hero, 0, 3)]])), UTF8_TO_TCHAR(Level.name), PC->Buddies), 34 * K, H - 44 * K, FLinearColor(1, .95f, .85f, .5f), 13, false, true);
+        return;
+    }
+    if (PC->bParked) { // the car park: what is in reach, who is ready, what they say
+        const auto* Yard = AMartYard::Find(GetWorld());
+        const auto* Me = PC->GetPawn<AMartRaccoon>();
+        if (!Yard || !Me) return;
+        float Low = H * .88f;
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (It->Sit && Now < It->WordsEnd) {
+            Text(FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])) + TEXT(": ") + It->Words, W / 2, Low, White, 18 + 5 * FMath::Clamp(PC->Captions, 0, 2), true, true);
+            Low -= 34 * K;
+        }
+        if (*PC->Verb4) { Text(PC->Before4, W / 2, H * .7f, Gold, 18, true); Text(PC->Verb4, W / 2, H * .735f, Mint, 15, true); }
+        else if (Me->CartNear() && !Me->Cart) Text(TEXT("R   empurrar      T   entrar no carrinho"), W / 2, H * .735f, Mint, 15, true);
+        float Y = 30 * K;
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (It->Sit) {
+            Text(FString::Printf(TEXT("%s   %s"), *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])).ToUpper(), It->bSet ? TEXT("pronto") : TEXT("...")), 34 * K, Y, It->bSet ? Mint : FLinearColor(1, .95f, .85f, .6f), 15, false);
+            Y += 25 * K;
+        }
+        Text(Me->bSet ? TEXT("ENTER   ainda não") : TEXT("ENTER   estou pronto"), 34 * K, Y + 6 * K, Me->bSet ? White : Gold, 15, false);
+        const float Stay = Now - PC->ParkedAt;
+        if (Stay < 14) Text(TEXT("1 a 4  trocar de guaxinim     5 a 0  gestos     V  câmera     F  lanterna"), W / 2, H * .955f, FLinearColor(1, 1, 1, .55f * FMath::Clamp(14 - Stay, 0.f, 1.f)), 14, true, true);
+        if (Yard->Countdown > 0) Text(FString::FromInt(FMath::CeilToInt32(Yard->Countdown)), W / 2, H * .36f, Red, 110, true);
         return;
     }
     if (!PC->bReady) {
@@ -2382,6 +2478,7 @@ void AMartGameMode::PostLogin(APlayerController* Player) {
     Super::PostLogin(Player);
     auto* State = GetGameState<AHappyMartState>();
     if (State && State->View.Crew.Num()) { State->Rejoin(Cast<AMartController>(Player)); return; }
+    if (auto* Yard = AMartYard::Find(GetWorld())) Yard->Welcome(Player->GetPawn<AMartRaccoon>());
     GetWorldTimerManager().SetTimer(Opening, this, &AMartGameMode::OpenShift, 1.5f, false); // each arrival restarts the wait
 }
 

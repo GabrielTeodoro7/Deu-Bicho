@@ -55,6 +55,9 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Pieces;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> PieceNames;
     UStaticMesh* Set(FName Name) const { const int32 i = PieceNames.IndexOfByKey(Name); return Pieces.IsValidIndex(i) ? Pieces[i].Get() : nullptr; }
+    void Lurk(bool bShow, const FVector& At = FVector::ZeroVector, float Yaw = 0, const TCHAR* Doing = nullptr); // the Fiscal of the title, borrowed by the car park
+    void Neons(bool bOn) { for (AActor* L : Neon) if (L) L->SetActorHiddenInGame(!bOn); }
+    void Poster(bool bShow); // the four who pose for the title
     void Power(bool bOn) { for (AActor* A : Mains) if (A) A->SetActorHiddenInGame(!bOn); }
     void OpenFront(float How); // the automatic door of the car park, 0 to 1
     static constexpr float RoadCm = 4800; // the street of the films repeats after this
@@ -237,6 +240,7 @@ private:
     FRotator BeamAt = FRotator::ZeroRotator;
     FVector DimAt = FVector::ZeroVector;
     double DimEnd = 0;
+    FName LurkDoing;
     UPROPERTY() TArray<TObjectPtr<class ULightComponent>> Casters; // lamps that may throw shadows: only the closest few do
     float Resort = 0;
     UPROPERTY() TArray<TObjectPtr<class ASkeletalMeshActor>> Troupe; // actors standing in the story sets

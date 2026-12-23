@@ -18,6 +18,7 @@ public:
     enum EReel { Zero, Entrance, Escape, Home, Hook, ShortEntrance, Reels };
     AMartFilm();
     static AMartFilm* Roll(UWorld* World, AMartStage* InStage, int32 Which, int32 HomeMask = 15, bool bSeen = false, int32 Crew = 15);
+    static UStaticMeshComponent* BuildVan(AActor* Owner, const AMartStage* From, TMap<FName, TObjectPtr<UStaticMeshComponent>>& Out); // hull, doors, hatch and wheels, by name
     virtual void Tick(float Dt) override;
     virtual void EndPlay(const EEndPlayReason::Type Why) override;
     bool Done() const { return Clock >= Reel.Length(); }
@@ -46,7 +47,7 @@ private:
     bool bStill[5] = {};
     static FVector Origin(deubicho::EPlace Place);
     static FVector To(const deubicho::FSpot& S) { return FVector(S.x, S.y, S.z); }
-    UStaticMeshComponent* Piece(FName Name, USceneComponent* Parent);
+    static UStaticMeshComponent* Piece(AActor* Owner, const AMartStage* From, FName Name, USceneComponent* Parent);
     UStaticMeshComponent* Prop(FName Name);
     void Frame(const deubicho::FCut& Cut, float In);
     void Move(int32 Who, deubicho::EPlace Place, float Dt);

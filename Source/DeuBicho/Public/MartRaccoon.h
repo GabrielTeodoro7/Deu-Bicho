@@ -77,6 +77,12 @@ public:
     UPROPERTY(Replicated) int32 Slot = -1;
     UPROPERTY(Replicated) uint8 Voice = 0; // how loud this player is speaking
     bool Dragged() const;
+    // The car park, see AMartYard. 0: not there. 1: on his feet. 2 to 5: in the van.
+    UPROPERTY(Replicated) uint8 Sit = 0;
+    UPROPERTY(Replicated) bool bSet = false; // ready to go in
+    UFUNCTION(Server, Reliable) void ServerYard(uint8 What);
+    UFUNCTION(NetMulticast, Unreliable) void ShowPose(FName Clip);
+    bool Able() const; // on his feet and free to use his hands
     UPROPERTY(Replicated) bool bLamp = true;
     UPROPERTY(Replicated) bool bNarrow = false; // squeezing the beam
     UFUNCTION(Server, Reliable) void ServerView(bool bFirst, bool bLight, bool bTight);
@@ -109,6 +115,8 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 private:
     bool bEyes = true, bPulled = false, bWalk = false;
+    FName Pose;
+    double PoseEnd = 0;
     FVector Toward = FVector::ZeroVector;
     float Iris = 1, EyeBlend = 1, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
     FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector, Foot = FVector::ZeroVector, FootSpeed = FVector::ZeroVector; // the two ends of a body on a chain

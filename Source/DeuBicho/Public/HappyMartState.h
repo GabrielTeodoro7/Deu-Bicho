@@ -180,6 +180,7 @@ private:
     void Roll(TArray<uint8> Which, TFunction<void()> Then = nullptr);
     void NextReel();
     void Depart();
+    bool Park(float Dt);
     TArray<uint8> Programme;
     TFunction<void()> After;
     bool bEscaped = false; // the van already left tonight
@@ -223,6 +224,11 @@ public:
     UPROPERTY(Config) bool bCalmCamera = false;
     UPROPERTY(Config) bool bFewFlashes = false; // no strobing: lightning, lamps, torch
     UPROPERTY(Config) int32 Captions = 0; // 0 small, 2 large
+    void Enter(); // host: from the car park into the store
+    bool bParked = false; // walking about the car park
+    double ParkedAt = 0;
+    const TCHAR* Before4 = TEXT(""); // the thing in reach there, and what E does to it
+    const TCHAR* Verb4 = TEXT("");
     static constexpr int32 MenuRows = 12;
     int32 Extra = 0; // the film the menu offers
     // Films: the ones waiting, the one on screen, and what happens after the last.

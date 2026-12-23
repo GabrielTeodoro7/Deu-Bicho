@@ -571,7 +571,7 @@ void AHappyMartState::Drive(int32 Index) {
 
 void AHappyMartState::Clatter(const FVector& Where) {
     const FVector P=Where-AMartStage::World(0,0);
-    if (!HasAuthority()) return;
+    if (!HasAuthority() || View.Crew.IsEmpty()) return; // in the car park nobody listens
     Mission.Clatter(P.X,P.Y);
     const double T=GetWorld()->GetTimeSeconds();
     for (int32 i=0;i<Mission.State().Humans;++i) if (const auto* R=Hero(i); R && T>Loud[i] && FVector::Dist2D(R->GetActorLocation(),Where)<220) { Ledger.Noise(i); Loud[i]=T+2; break; }

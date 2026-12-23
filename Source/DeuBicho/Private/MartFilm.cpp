@@ -95,27 +95,24 @@ void AMartFilm::EndPlay(const EEndPlayReason::Type Why) {
     Super::EndPlay(Why);
 }
 
-UStaticMeshComponent* AMartFilm::Piece(FName Name, USceneComponent* Parent) {
-    auto* P = NewObject<UStaticMeshComponent>(this);
+UStaticMeshComponent* AMartFilm::Piece(AActor* Owner, const AMartStage* From, FName Name, USceneComponent* Parent) {
+    auto* P = NewObject<UStaticMeshComponent>(Owner);
     P->SetupAttachment(Parent);
     P->SetMobility(EComponentMobility::Movable);
-    if (UStaticMesh* Mesh = Stage->Set(Name)) P->SetStaticMesh(Mesh);
+    if (UStaticMesh* Mesh = From->Set(Name)) P->SetStaticMesh(Mesh);
     else UE_LOG(LogTemp, Warning, TEXT("FILME sem a peca %s"), *Name.ToString());
     P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     P->RegisterComponent();
     return P;
 }
 
-// The van and the automatic door are several pieces that answer to one name.
-UStaticMeshComponent* AMartFilm::Prop(FName Name) {
-    if (auto* Have = Props.Find(Name)) return *Have;
-    if (Name == TEXT("Van")) {
-        auto* Hull = Piece(TEXT("VanCasco"), GetRootComponent());
-        Props.Add(Name, Hull);
+UStaticMeshComponent* AMartFilm::BuildVan(AActor* Owner, const AMartStage* From, TMap<FName, TObjectPtr<UStaticMeshComponent>>& Out) {
+        auto* Hull = Piece(Owner, From, TEXT("VanCasco"), Owner->GetRootComponent());
+        Out.Add(TEXT("VanCasco"), Hull);
         const auto Part = [&](const TCHAR* Key, const TCHAR* Mesh, FVector At, FRotator Turn = FRotator::ZeroRotator) {
-            auto* P = Piece(Mesh, Hull);
+            auto* P = Piece(Owner, From, Mesh, Hull);
             P->SetRelativeLocationAndRotation(At, Turn);
-            Props.Add(Key, P);
+            Out.Add(Key, P);
         };
         Part(TEXT("VanVidros"), TEXT("VanVidros"), FVector::ZeroVector); // metres of MEDIDAS.txt: x, -y, z
         Part(TEXT("VanPortaE"), TEXT("VanPortaE"), {83.4, 92, 36});
@@ -127,10 +124,15 @@ UStaticMeshComponent* AMartFilm::Prop(FName Name) {
         Part(TEXT("Roda2"), TEXT("VanRoda"), {70, -112, 29});
         Part(TEXT("Roda3"), TEXT("VanRoda"), {-70, -112, 29}, {0, 180, 0});
         return Hull;
-    }
+}
+
+// The van and the automatic door are several pieces that answer to one name.
+UStaticMeshComponent* AMartFilm::Prop(FName Name) {
+    if (auto* Have = Props.Find(Name)) return *Have;
+    if (Name == TEXT("Van")) { auto* Hull = BuildVan(this, Stage, Props); Props.Add(Name, Hull); return Hull; }
     if (Name == TEXT("VanMala")) { Prop(TEXT("Van")); return Props.FindRef(Name); }
     if (Name == TEXT("PortaAut")) return nullptr; // Stage opens it
-    auto* P = Piece(Name == TEXT("Compras") ? FName(TEXT("Biscoito")) : Name, GetRootComponent());
+    auto* P = Piece(this, Stage, Name == TEXT("Compras") ? FName(TEXT("Biscoito")) : Name, GetRootComponent());
     if (Name == TEXT("Compras")) for (int32 i = 0; i < FMath::Min(6, Stage->Food.Num()); ++i) {
         auto* Extra = NewObject<UStaticMeshComponent>(this);
         Extra->SetStaticMesh(Stage->Food[i]);
@@ -182,7 +184,12 @@ void AMartFilm::Move(int32 Who, EPlace Place, float Dt) {
         const float Speed = Act.over > 0 && !bWalked ? FVector2D::Distance({Act.x, Act.y}, {Act.x2, Act.y2}) / Act.over : 0;
         const bool bRun = FCStringAnsi::Strstr(Act.clip, "Correr") != nullptr;
         if (bCut) A->Layers.Empty(); // a cut hides the change
-        A->Loop(Clip, Speed > 0 ? FMath::Clamp(Speed / (bRun ? 420.f : Who == deubicho::Role::Fiscal ? 170.f : 150.f), .5f, 1.6f) : .94f + .04f * Who, bCut ? .01f : .3f);
+        static const TCHAR* Whole[] = {TEXT("Joelhos"), TEXT("Congelar"), TEXT("OlharTras"), TEXT("AbrirPorta"), TEXT("MaoCentro"), TEXT("Acenar"), TEXT("AjustarMochila"), TEXT("Alongar"), TEXT("Apontar"), TEXT("BaterLanterna"), TEXT("Beliscar"), TEXT("Comemorar"), TEXT("EmpurrarMala"), TEXT("Espiar"), TEXT("LevantarMao"), TEXT("Negar"), TEXT("Sacolejo")}; // UMAVEZ in MEDIDAS.txt: these hold their last pose
+        bool bOnce = false;
+        for (const TCHAR* W : Whole) bOnce |= !bWalked && FCString::Strcmp(W, UTF8_TO_TCHAR(Act.clip)) == 0;
+        if (bOnce) A->Once(Clip, 1, bCut ? .01f : .25f);
+        else if (Speed > 0 && FCStringAnsi::Strcmp(Act.clip, "PassoDramatico") == 0) A->Loop(Clip, Speed / 28.5f, bCut ? .01f : .3f);
+        else A->Loop(Clip, Speed > 0 ? FMath::Clamp(Speed / (bRun ? 420.f : Who == deubicho::Role::Fiscal ? 170.f : 150.f), .5f, 1.6f) : .94f + .04f * Who, bCut ? .01f : .3f);
         Doing[Who] = Now;
         bStill[Who] = bWalked;
     }

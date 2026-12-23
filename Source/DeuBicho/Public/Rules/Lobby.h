@@ -122,6 +122,14 @@ private:
   ESign was=ESign::None;
 };
 
+// ------------------------------------------------------------------ what stops a body. The store's front leans 29.4 degrees.
+struct FBlock { float x,y,z,hx,hy,hz,yaw; bool camera; };
+inline constexpr FBlock YardBlocks[]={
+  {300,-1000,-20,1900,2300,20,0,true},                                  // the ground
+  {330,-1010,95,92,196,95,-15,true},                                    // the van
+  {828+.87f*30,-2063-.49f*30,250,30,2200,250,-29.4f,true},              // the front
+  {-930,-900,250,30,2300,250,0,false},{1530,-900,250,30,2300,250,0,false},{300,530,250,1900,30,250,0,false}, // the edges
+};
 // ------------------------------------------------------------------ the van and the bots around it
 struct FYardAt { float x,y; };
 inline constexpr FYardAt Strolls[]={{60,-820},{560,-760},{620,-1180},{120,-1330},{-60,-1080},{360,-640},{480,-1420},{-200,-640},{-40,-420},{260,-380}};
