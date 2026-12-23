@@ -31,6 +31,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     static AMartStage* Find(const UWorld* In);
+    static constexpr double Ceiling = 498;
+    int32 Walls = 0;
     static FVector World(double X, double Y) { return FVector(X - 1600, Y - 1000, 0); } // rules cm to level cm
     static FVector At(int32 Cell) { return World(Cell % Dock::Width * Dock::CellCm, Cell / Dock::Width * Dock::CellCm); }
     const UAnimSequence* Clip(const FName& Name) const;
@@ -84,6 +86,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Coat; // the crew's, with a colour for the hoodie
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Mannequin;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Promoter;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Dangler;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Ambience;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chase;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Breath;
@@ -150,6 +153,10 @@ private:
     int32 LastBurp = -1;
     double YellAt = 0;
     void ShowLady(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Hang;
+    uint8 LastHang = 0;
+    double NextGrip = 0;
+    void ShowHang(const AHappyMartState& State, float Dt);
     void Haunt();
     FVector ButcherPos = FVector::ZeroVector;
     float ButcherYaw = 0;

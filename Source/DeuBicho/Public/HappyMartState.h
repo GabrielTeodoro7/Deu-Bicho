@@ -85,6 +85,9 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) float DollYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 DollAct = 0; // EMannequinAct
     UPROPERTY(BlueprintReadOnly) uint8 DollPose = 0;
+    UPROPERTY(BlueprintReadOnly) FVector2D HangAt = FVector2D::ZeroVector;
+    UPROPERTY(BlueprintReadOnly) float HangYaw = 0;
+    UPROPERTY(BlueprintReadOnly) uint8 HangAct = 0; // EDanglerAct
     UPROPERTY(BlueprintReadOnly) FVector2D PromoAt = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float PromoYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 PromoAct = 0; // EPromoterAct
@@ -145,7 +148,8 @@ private:
     struct FScene { FName Where; const deubicho::FLine* Lines; int32 Count; };
     TArray<FScene> Scenes;
     int32 Line = 0;
-    double LineAt = 0;
+    double LineAt = 0, RobotAt = 0, RobotUse = 0;
+    FVector Robot(const struct FMartView& V, bool& bLow);
     bool bLeave = false;
     UPROPERTY() TObjectPtr<class UAudioComponent> Music;
     void Begin(FName Where, const deubicho::FLine* Lines, int32 Count);
@@ -153,6 +157,12 @@ private:
     bool PlayScene();
     bool Choose();
     void Tell();
+    bool Dial();
+    bool Menu();
+    void SetVolume();
+    void Again();
+    void Show(uint8 What);
+    UFUNCTION(Client, Reliable) void ClientShow(uint8 What); // 0 opening, 1 homecoming, 2 Dom, 3 to 6 endings, 7 on family
     double ScareEnds = 0, NextWord = 0, NextShout = 0;
     TSharedPtr<class IVoiceCapture> Mic;
     float Loud = 0;
@@ -165,6 +175,14 @@ public:
     UPROPERTY(Config) bool bCalmCamera = false;
     UPROPERTY(Config) bool bMicOpen = true;
     UPROPERTY(Config) int32 Buddies = 2; // computer raccoons in a solo game, 0 to 3
+    UPROPERTY(Config) FString LastRoom; // the address typed last time
+    UPROPERTY(Config) int32 Volume = 10;
+    bool bMenu = false;
+    int32 Row = 0;
+    static int32 Quality();
+    FString Notice;
+    bool bDialing = false;
+    static FString Addresses();
     bool bReady = false; // left the title screen
     int32 LastOrder = 0, Cut = 0; // what goes to Dom Guaxin
     static TArray<deubicho::EChoice> Options(const deubicho::Campaign& C);
@@ -216,6 +234,7 @@ private:
     class AMartRaccoon* Hero(int32 Index) const;
     void Lead(int32 Index);
     void Glance();
+    FVector2D Aside = FVector2D::ZeroVector; // where the one on the ceiling really hangs while he is over somebody
     void Haunt(float Dt);
     float NextOmen = 45, NextNote = 0;
     void Note(); // a diary of the computer raccoons, in the log

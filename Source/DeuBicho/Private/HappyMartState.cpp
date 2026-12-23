@@ -104,9 +104,20 @@ void AHappyMartState::Leave(AMartController* Player) {
 bool AHappyMartState::Rejoin(AMartController* Player) {
     if (!HasAuthority() || !IsValid(Player) || Player->GetWorld()!=GetWorld()) return false;
     const APlayerState* PS=Player->GetPlayerState<APlayerState>();
-    if (!PS || !PS->GetUniqueId().IsValid()) return false;
-    const int32 Index=Ids.Find(PS->GetUniqueId());
-    if (Index==INDEX_NONE || Slots[Index].IsValid() || !Mission.Connect(Index,true)) return false;
+    if (!PS) return false;
+    const FUniqueNetIdRepl Id=PS->GetUniqueId();
+    int32 Index=Id.IsValid() ? Ids.Find(Id) : INDEX_NONE;
+    if (Index!=INDEX_NONE && Slots[Index].IsValid()) return false; // the same person twice
+    if (const int32 Seat=Slots.Num(); Index==INDEX_NONE && Seat<Mission.State().Humans && Bots[Seat].IsValid()) { // a friend arrives late: the computer hands over its raccoon
+        Bots[Seat]->Destroy();
+        Bots[Seat]=nullptr;
+        Index=Slots.Emplace();
+        Ids.Add(Id);
+    } else {
+        if (Index==INDEX_NONE) Index=Slots.IndexOfByPredicate([](const TWeakObjectPtr<AMartController>& P) { return !P.IsValid(); });
+        if (Index==INDEX_NONE || !Mission.Connect(Index,true)) return false;
+        Ids[Index]=Id;
+    }
     Slots[Index]=Player;
     Player->Slot=Index;
     Drive(Index);
@@ -209,6 +220,11 @@ void AHappyMartState::Lead(int32 Index) {
     // A table is only passed on all fours. The two cages share its tile but have room to stand.
     const auto Table=[](int32 Cell) { return Cell>=0 && Cell!=Dock::Index(0,0) && Cell!=Dock::Index(16,0) && Dock::FFloor{}.Tile(Cell)=='H'; };
     if (Table(Mission.State().Crew[Index].cell) || Table(deubicho::HappyMart::CellAt({Next.x,Next.y}))) Next.stance=EStealthMove::Crouch;
+    if (const auto& Up=Mission.Above(); Up.act==EDanglerAct::Lower && Up.Down()>.45) { // rope creaking overhead: even a computer steps aside
+        const auto P=Mission.Stands(Index);
+        const int32 Here=Mission.State().Crew[Index].cell;
+        if (deubicho::Walker::Gap(P,Up.body)<deubicho::Dangler::Reach+30) for (int32 d=0;d<4;++d) if (const int32 n=Dock::Neighbor(Here,d); n>=0 && Dock::FFloor{}.Open(n) && deubicho::Walker::Gap(deubicho::Walker::Centre(n),Up.body)>deubicho::Dangler::Reach+20) { const auto C=deubicho::Walker::Centre(n); Next.x=C.x; Next.y=C.y; Next.move=true; Next.stance=EStealthMove::Walk; Next.command=-1; break; }
+    }
     R->Follow(Next);
     R->bLamp=Next.lamp && !Mission.State().Power.powered(deubicho::PowerGrid::Circuit::Lights);
     if (Next.say!=EBuddySay::None) R->Say(uint8(Next.say));
@@ -256,6 +272,7 @@ void AHappyMartState::Note() {
 }
 
 void AHappyMartState::Portend(int32 What) {
+    if (What == 5) { Mission.Lure(0); return; }
     TArray<AMartRaccoon*> Alive;
     for (int32 i=0;i<Mission.State().Humans;++i) if (auto* R=Hero(i); R && Mission.State().Crew[i].Standing()) Alive.Add(R);
     if (Alive.IsEmpty() || !HasAuthority()) return;
@@ -353,6 +370,32 @@ void AHappyMartState::Glance() {
         }
     }
     Mission.Watch(bSeen);
+    // The one on the ceiling hates light: a torch straight at him, or a good look with the lamps on.
+    const auto& Up=Mission.Above();
+    bool bShone=false;
+    const bool bOver=Up.act==EDanglerAct::Lower || Up.act==EDanglerAct::Snatch;
+    if (!bOver) Aside=FVector2D::ZeroVector;
+    else if (Aside.IsZero()) { // comes down where the eyes are, unless there is a shelf in the way
+        double Near=260,Yaw=0;
+        for (int32 i=0;i<Mission.State().Humans;++i) if (const auto* R=Hero(i)) if (const double Far=deubicho::Walker::Gap(Up.body,Mission.Stands(i)); Far<Near) { Near=Far; Yaw=R->GetViewRotation().Yaw; }
+        for (const double Turn : {0.,40.,-40.,90.,-90.,180.}) {
+            Aside=FVector2D(1,0).GetRotated(Yaw+Turn)*122;
+            if (Dock::FFloor{}.Open(deubicho::Walker::CellAt({Up.body.x+Aside.X*1.2,Up.body.y+Aside.Y*1.2}))) break;
+        }
+    }
+    if (Up.Here()) {
+        const FVector Head=AMartStage::World(Up.body.x+Aside.X,Up.body.y+Aside.Y)+FVector(0,0,FMath::Lerp(AMartStage::Ceiling-110.,120.,Up.Down()));
+        const bool bLit=Mission.State().Power.powered(deubicho::PowerGrid::Circuit::Lights);
+        for (int32 i=0;i<Mission.State().Humans && !bShone;++i) {
+            const auto* R=Hero(i);
+            if (!R || !Mission.State().Crew[i].Standing() || (!R->bLamp && (!bLit || bOver))) continue; // that close only the torch hurts him
+            const FVector Eye=R->GetActorLocation()+FVector(0,0,30), To=Head-Eye;
+            if (To.Size()>1100 || FVector::DotProduct(R->GetViewRotation().Vector(),To.GetSafeNormal())<.93) continue;
+            FHitResult Hit;
+            bShone=!GetWorld()->LineTraceSingleByObjectType(Hit,Eye,Head,FCollisionObjectQueryParams(ECC_WorldStatic));
+        }
+    }
+    Mission.Shine(bShone);
 }
 
 // The pawn moves the crew member while it can walk. Otherwise the rules move the pawn.
@@ -378,6 +421,7 @@ void AHappyMartState::Drive(int32 Index) {
             using W=deubicho::Walker;
             if (Mission.Blind().Here() && W::Gap(P,Mission.Blind().body)<W::Gap(P,By)) By=Mission.Blind().body;
             if (Mission.Doll().Here() && W::Gap(P,Mission.Doll().body)<W::Gap(P,By)) By=Mission.Doll().body;
+            if (Mission.Above().act==EDanglerAct::Snatch && W::Gap(P,Mission.Above().body)<W::Gap(P,By)) By=Mission.Above().body;
             R->Struck(AMartStage::World(By.x,By.y));
         }
     }
@@ -463,6 +507,10 @@ void AHappyMartState::Publish() {
     View.DollYaw=float(FMath::RadiansToDegrees(D.heading));
     View.DollAct=uint8(D.act);
     View.DollPose=uint8(D.pose);
+    const auto& Up=Mission.Above();
+    View.HangAt=FVector2D(Up.body.x,Up.body.y)+Aside;
+    View.HangYaw=Aside.IsZero() ? float(FMath::RadiansToDegrees(Up.heading)) : float(FMath::RadiansToDegrees(FMath::Atan2(-Aside.Y,-Aside.X)));
+    View.HangAct=uint8(Up.act);
     const auto& Lady=Mission.Promo();
     View.PromoAt=FVector2D(Lady.body.x,Lady.body.y);
     View.PromoYaw=float(FMath::RadiansToDegrees(Lady.heading));
