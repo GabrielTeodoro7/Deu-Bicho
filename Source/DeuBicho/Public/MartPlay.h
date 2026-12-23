@@ -19,6 +19,7 @@ class USoundAttenuation;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTexture2D;
 
 // Placed in the level by mapa.py, one copy per machine: art, sound, walls and the Fiscal's body. It never decides gameplay.
 UCLASS()
@@ -60,6 +61,8 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Thud;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Clang;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chime;
+
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Badges; // one per night, who he used to be
 
     float Fear = 0, Hurt = 0;
 private:

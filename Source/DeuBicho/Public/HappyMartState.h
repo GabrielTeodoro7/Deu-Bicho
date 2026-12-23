@@ -40,6 +40,7 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) bool bPick = false;
     UPROPERTY(BlueprintReadOnly) bool bHidden = false;
     UPROPERTY(BlueprintReadOnly) bool bWinded = false;
+    UPROPERTY(BlueprintReadOnly) bool bStale = false; // he has learnt this hiding place
     UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
 };
 

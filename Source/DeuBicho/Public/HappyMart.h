@@ -60,7 +60,7 @@ public:
     if (loaded || (stance==EStealthMove::Run && Winded(m))) stance=EStealthMove::Walk;
     if (moving && (loaded || stance==EStealthMove::Run)) delay[m]=effort[m]=2*Step;
     if (next!=a.cell) Enter(m,next,stance);
-    hidden[m]=!loaded && !game.Bags[m].bCarryingHeavy && stance==EStealthMove::Crouch && floor.Tile(next)=='H';
+    Hide(m,!loaded && !game.Bags[m].bCarryingHeavy && stance==EStealthMove::Crouch && floor.Tile(next)=='H');
     return true;
   }
   // Physical objects live in the engine. These are the only ways they reach the rules.
@@ -95,6 +95,9 @@ public:
   }
   bool Winded(int m) const { return game.Crew[m].stamina.exhausted() || game.Crew[m].stamina.energy()<10; }
   Point Stands(int m) const { return at[m]; }
+  // He remembers. The third time somebody uses the same spot, it is on his round.
+  static constexpr int Known=3;
+  bool Stale(int m) const { return Hidden(m) && habit[game.Crew[m].cell]>=Known-1; }
   bool Hidden(int m) const { return game.Valid(m) && hidden[m]; }
   bool DoorClosed() const { return floor.ClosedDoor==Door; }
   bool Connect(int m,bool on) { return game.Connect(m,on); }
@@ -238,6 +241,7 @@ private:
   EFiscalAct act=EFiscalAct::Roam;
   double pending=0,lock=0,delay[4]={},effort[4]={};
   bool hidden[4]={};
+  int habit[Dock::Count]={};
   unsigned Next() { rng=1664525u*rng+1013904223u; return rng^(rng>>16); }
   bool Danger() const { return alert.State==EFiscalState::Chase; }
 
@@ -263,7 +267,7 @@ private:
     if (passenger>=0) at[passenger]=at[m];
     const bool loaded=passenger>=0 || game.Bags[m].bCarryingHeavy;
     const bool rattles=loaded || game.Bags[m].Carried>=8;
-    hidden[m]=!loaded && stance==EStealthMove::Crouch && floor.Tile(next)=='H';
+    Hide(m,!loaded && stance==EStealthMove::Crouch && floor.Tile(next)=='H');
     if (floor.Hears(guard,next,stance,rattles)) noise=next;
     game.SetInZone(m,next==Exit);
   }
@@ -287,6 +291,18 @@ private:
     }
     return true;
   }
+  void Hide(int m,bool now) {
+    if (now && !hidden[m]) ++habit[game.Crew[m].cell];
+    hidden[m]=now;
+  }
+  // The habit he has not checked yet that is closest to him.
+  int Suspect() const {
+    int best=-1;
+    for (int c=0;c<Dock::Count;++c)
+      if (habit[c]>=Known && c!=guard && c!=cage && (best<0 || Dock::Manhattan(c,guard)<Dock::Manhattan(best,guard))) best=c;
+    return best;
+  }
+  bool Exposed(int i) const { return !hidden[i] || Danger() || (clue==game.Crew[i].cell && habit[clue]>=Known); }
   bool Prey(int i,double reach) const {
     const auto& a=game.Crew[i];
     return (a.Standing() || a.Fallen()) && Gap(at[i],body)<reach && floor.Clear(guard,a.cell);
@@ -330,7 +346,7 @@ private:
   }
   void Walk(bool sees) {
     for (int i=0;i<game.Humans;++i)
-      if (immunity[i]<=0 && (!hidden[i] || Danger()) && Prey(i,150)) {
+      if (immunity[i]<=0 && Exposed(i) && Prey(i,150)) {
         victim=i;
         quarry=at[i];
         Begin(EFiscalAct::Strike,Windup);
@@ -353,7 +369,10 @@ private:
     if (!Toward(mine,clue,to)) { clue=-1; return; }
     if (Gap(body,goal)<8) {
       Begin(EFiscalAct::Look,Glance);
-      if (alert.State==EFiscalState::Patrol) clue=route[Next()%6];
+      if (guard==clue) habit[clue]=0;
+      const int suspect=Suspect();
+      if (suspect>=0) clue=suspect;
+      else if (alert.State==EFiscalState::Patrol) clue=route[Next()%6];
       return;
     }
     Advance(to,Danger() ? (Late() ? 320 : 300) : alert.State==EFiscalState::Patrol ? (Late() ? 165 : 135) : 190);

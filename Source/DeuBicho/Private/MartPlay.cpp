@@ -13,6 +13,7 @@
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "InputCoreTypes.h"
@@ -450,6 +451,12 @@ void AMartHUD::DrawHUD() {
         Text(V.bHungry ? TEXT("A despensa secou e a família foi embora da toca. Vocês recomeçam da noite 1.") : Notes[E], W / 2, H * .49f, V.bHungry ? Red : White, 26, true, true);
         Text(FString::Printf(TEXT("noite %d     despensa %d     recorde: noite %d"), V.Night, V.Pantry, V.Best), W / 2, H * .62f, Gold, 24, true);
         Text(FString::Printf(TEXT("%d pontos     comida %d de %d"), V.Score, V.Delivered, V.Required), W / 2, H * .56f, White, 30, true);
+        const auto& Badges = PC->Stage->Badges;
+        if (E < 4 && Badges.Num()) { // surviving the night earns a look at the next badge
+            UTexture2D* Badge = Badges[FMath::Clamp(V.Night - 1, 0, Badges.Num() - 1)];
+            const float CH = H * .62f, CW = CH * .64f;
+            if (Badge) DrawTexture(Badge, W * .985f - CW, H * .19f, CW, CH, 0, 0, 1, 1, FLinearColor::White, BLEND_Translucent);
+        }
         if (PC->HasAuthority()) Text(TEXT("R   próxima noite"), W / 2, H * .71f, Mint, 28, true);
         return;
     }
@@ -514,7 +521,7 @@ void AMartHUD::DrawHUD() {
     else if (Me.Cell == V.Medical && !Me.bKit) Hint = TEXT("E   pegar o kit");
     else if (Me.Cell == V.Spare && !V.bFuse) Hint = TEXT("E   pegar o fusível");
     else if (Me.Cell == FMart::Security && !V.bEvidence) Hint = TEXT("E   copiar a fita");
-    else if (Me.bHidden) Hint = TEXT("escondido. não respira.");
+    else if (Me.bHidden) Hint = Me.bStale ? TEXT("ele já conhece este esconderijo") : TEXT("escondido. não respira.");
     else for (const auto& L : V.Loot) if (L.Cell == Me.Cell && !L.bDelivered && PC->GetPawn() && FVector::Dist2D(Rest(L), PC->GetPawn()->GetActorLocation()) < (L.Id == L.Cell ? FMart::Reach : 180)) Hint = L.bHeavy ? TEXT("E   pegar (pesado)") : TEXT("E   pegar");
     for (int32 i = 0; i < V.Crew.Num(); ++i) if (i != PC->GetSlot() && V.Crew[i].Cell == Me.Cell && Fallen(V.Crew[i].Status)) Hint = TEXT("F   levantar      G   carregar");
     if (bDragged) {

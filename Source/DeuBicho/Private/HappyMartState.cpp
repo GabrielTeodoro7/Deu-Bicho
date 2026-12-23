@@ -193,6 +193,7 @@ void AHappyMartState::Publish() {
         V.bPick=M.pick;
         V.bHidden=Mission.Hidden(i);
         V.bWinded=Mission.Winded(i);
+        V.bStale=Mission.Stale(i);
         V.Tosses=Mission.Tosses(i);
     }
     View.Loot.Reset();

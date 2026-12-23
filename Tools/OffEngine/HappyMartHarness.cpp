@@ -134,5 +134,18 @@ int main() {
     if (m.State().Loot.Items[0].Cell==item.Id) { assert(m.Act()==EFiscalAct::Tidy); ++tidied; }
   }
   assert(tidied>0);
+  // One good hiding place is safe. The same one three times is a mistake.
+  int found[2]={};
+  for (int often=1;often<=3;often+=2) for (unsigned seed=0;seed<128;++seed) {
+    m.Start(seed,1);
+    const int spot=Dock::Index(5,7);
+    const auto in=M::Centre(spot),out=M::Centre(Dock::Index(6,7));
+    for (int k=0;k<often;++k) { m.Place(0,out.x,out.y,EStealthMove::Crouch,true); m.Place(0,in.x,in.y,EStealthMove::Crouch,true); }
+    assert(m.Hidden(0) && m.Stale(0)==(often==3));
+    for (int t=0;t<9000 && m.State().Running() && m.State().Crew[0].state==ECrewStatus::Healthy;++t) { m.Tick(.05); m.Place(0,in.x,in.y,EStealthMove::Crouch,false); }
+    found[often==3]+=m.State().Crew[0].state!=ECrewStatus::Healthy;
+  }
+  std::printf("hiding: found %d/128 in a fresh spot, %d/128 in a worn one\n",found[0],found[1]);
+  assert(found[0]==0 && found[1]>=115);
   std::puts("mission rules ok");
 }
