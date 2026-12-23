@@ -274,7 +274,7 @@ void AMartHUD::DrawHUD() {
     const auto* PC = Cast<AMartController>(PlayerOwner);
     if (!Canvas || !State || !PC || !PC->Stage) return;
     const auto& V = State->View;
-    const float W = Canvas->ClipX, H = Canvas->ClipY, K = H / 900;
+    const float W = Canvas->ClipX, H = Canvas->ClipY, K = FMath::Max(H / 900, .8f); // stays readable in a small editor viewport
     const auto Text = [&](const FString& S, float X, float Y, FLinearColor C, float Size, bool bCentre) {
         UFont* Font = GEngine->GetLargeFont();
         float TW = 0, TH = 0;

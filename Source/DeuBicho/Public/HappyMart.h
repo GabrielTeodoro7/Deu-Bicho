@@ -118,13 +118,14 @@ public:
   }
 private:
   static constexpr double Step=.05,Limit=900;
+  static constexpr int Calm=400,Stagger=60; // 20 s before he wakes, 3 s to run after a blow
   FHeistSession game;
   Dock::FFloor floor;
   FFiscalAlert alert;
   unsigned rng=0;
   int guard=0,cage=0,facing=Dock::Down,clue=-1,noise=-1,medical=-1,spare=-1;
   int outage=0, immunity[4]={};
-  int distractions[4]={2,2,2,2},ticks=0;
+  int distractions[4]={2,2,2,2},ticks=0,stagger=0;
   double pending=0,lock=0,delay[4]={},effort[4]={};
   bool hidden[4]={};
   unsigned Next() { rng=1664525u*rng+1013904223u; return rng^(rng>>16); }
@@ -171,11 +172,13 @@ private:
       const bool camera=game.Power.powered(C::Cameras) && floor.Sees(Switch,Dock::Down,a.cell,hidden[i]);
       if (camera || (!dark && floor.Sees(guard,facing,a.cell,hidden[i] && !loaded))) seen=a.cell;
     }
+    if (ticks<=Calm) seen=noise=-1;
+    if (stagger>0) --stagger;
     if (seen>=0) clue=seen;
     else if (noise>=0) clue=noise;
     alert.Tick(float(Step),noise>=0,seen>=0);
     noise=-1;
-    if (ticks%(Danger()?9:17)==0) {
+    if (ticks>Calm && stagger==0 && ticks%(Danger()?9:17)==0) {
       if (alert.State==EFiscalState::Patrol || clue<0 || !floor.Open(clue)) {
         constexpr int route[]={1,15,86,100,173,185};
         if (clue<0 || guard==clue || !floor.Open(clue) || ticks%119==0) clue=route[Next()%6];
@@ -190,12 +193,13 @@ private:
     for (int i=0;i<game.Humans && game.Running();++i) {
       const auto& a=game.Crew[i];
       if (immunity[i]>0) { --immunity[i]; continue; }
-      if (a.cell!=guard) continue;
+      if (a.cell!=guard || ticks<=Calm) continue;
       if (a.Fallen() || a.state==S::Recovered) {
         game.OnCaught(i,cage);
       } else if (a.Standing()) {
         game.Damage(i);
-        immunity[i]=a.Fallen()?50:24;
+        immunity[i]=a.Fallen()?50:Stagger;
+        if (!a.Fallen()) stagger=Stagger;
       }
     }
     for (int i=0;i<game.Humans;++i) {

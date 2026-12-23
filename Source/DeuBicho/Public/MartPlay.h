@@ -22,7 +22,7 @@ struct FCellMover {
     FVector Pos = FVector::ZeroVector;
     int32 Cell = -1;
     double Since = 0;
-    float Speed = 300, Yaw = 0, Phase = 0;
+    float Speed = 300, Yaw = 180, Phase = 0; // backs to the starting camera
     bool bMoving = false;
     void Tick(int32 Goal, double Now, float Dt);
 };

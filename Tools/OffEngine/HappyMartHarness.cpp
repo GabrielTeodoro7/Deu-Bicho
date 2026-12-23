@@ -59,6 +59,21 @@ int main() {
       assert(m.State().Evidence && m.State().TotalDelivered()>=7);
     }
   }
+  // He sleeps for 20 s, then a blow always leaves 3 s to run.
+  int blows=0;
+  for(unsigned seed=0;seed<256;seed++) {
+    m.Start(seed,1);
+    const int lair=m.Guard();
+    for(int t=0;t<400;++t) { m.Tick(.05); assert(m.Guard()==lair && m.State().Crew[0].state==ECrewStatus::Healthy); }
+    int hurt=-1;
+    for(int t=0;t<6000 && m.State().Running();++t) {
+      m.Tick(.05);
+      const auto s=m.State().Crew[0].state;
+      if (hurt<0 && s==ECrewStatus::Wounded) { hurt=t; ++blows; }
+      if (hurt>=0 && s!=ECrewStatus::Wounded) { assert(t-hurt>=60); break; }
+    }
+  }
+  assert(blows>0);
   std::printf("256 solo routes, %d perfect, first seed %d\n",victories,first);
   assert(victories>0);
 }

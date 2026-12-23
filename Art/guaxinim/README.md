@@ -26,4 +26,4 @@ O GLB passou em checagem estrutural (indices, pesos somando 1, quaternios unitar
 
 `python3 loja.py Loja.glb` gera as 55 pecas da loja e `python3 som_jogo.py Modelos` os cinco sons. Coloque `Loja.glb`, `Fiscal.glb` (`python3 exportar_fiscal.py Fiscal.glb 2`), `Guaxinim.glb` e os `.wav` em `Modelos/`, na raiz do projeto, compile o modulo DeuBicho e rode `py mapa.py` no console do editor. O script le a grade de `DockFloor.h` e recria `/Game/Mapas/HappyMart`, apagando o que houver nesse mapa.
 
-A versao do commit a32747b foi montada e fotografada no editor da Unreal 5.9, em um projeto sem o modulo C++.
+Compilado e jogado no editor da Unreal 5.9 em 22/12/2026, com um jogador: andar, perseguicao, golpe, jaula, abrir a jaula, derrota e recomecar. Sem teste de partida em rede, fuga completa na engine ou jogo empacotado.

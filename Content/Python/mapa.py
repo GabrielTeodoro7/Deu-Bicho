@@ -13,7 +13,10 @@ def importar(nome, ext='glb'):
 def material(nome, base, rugo, brilho=0, molhado=False):
     """base: textura, cor (r,g,b) ou None para cor de vertice"""
     p = '/Game/Materiais/' + nome
-    if E.does_asset_exist(p): return E.load_asset(p)
+    if E.does_asset_exist(p):
+        m = E.load_asset(p)
+        if not m.get_editor_property('used_with_nanite'): m.set_editor_property('used_with_nanite', True); ML.recompile_material(m)
+        E.save_loaded_asset(m, False); return m
     m = T.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-700: ML.create_material_expression(m, c, x, y)
     if isinstance(base, unreal.Texture): b = no(unreal.MaterialExpressionTextureSample, 0); b.set_editor_property('texture', base); s = 'RGB'
     elif base: b = no(unreal.MaterialExpressionConstant3Vector, 0); b.set_editor_property('constant', unreal.LinearColor(*base)); s = ''
@@ -24,7 +27,7 @@ def material(nome, base, rugo, brilho=0, molhado=False):
     if molhado:
         n = no(unreal.MaterialExpressionNoise, 500); n.set_editor_property('scale', .006); n.set_editor_property('levels', 4); n.set_editor_property('output_min', .04); n.set_editor_property('output_max', .5); ML.connect_material_property(n, '', P.MP_ROUGHNESS)
     else: r = no(unreal.MaterialExpressionConstant, 500); r.set_editor_property('r', rugo); ML.connect_material_property(r, '', P.MP_ROUGHNESS)
-    m.set_editor_property('used_with_skeletal_mesh', True); ML.recompile_material(m); E.save_loaded_asset(m); return m
+    [m.set_editor_property(k, True) for k in ('used_with_skeletal_mesh', 'used_with_nanite')]; ML.recompile_material(m); E.save_loaded_asset(m); return m
 def grade():
     t = open(os.path.join(RAIZ, 'Source/DeuBicho/Public/DockFloor.h'), encoding='utf-8').read(); r = re.findall(r'"([.H#MLE]{17})"', t); assert len(r) == 11, len(r); return r
 def montar():
@@ -115,7 +118,7 @@ def fotos(cams):
         st['t'] += dt
         if st['t'] < (12 if st['k'] == 0 else 7): return
         st['t'] = 0.
-        if st['k'] == len(cams): unreal.unregister_slate_post_tick_callback(h); unreal.log('FOTOS OK'); return
+        if st['k'] == len(cams): [a.set_is_temporarily_hidden_in_editor(False) for a in A.get_all_level_actors()]; unreal.unregister_slate_post_tick_callback(h); unreal.log('FOTOS OK'); return
         n, c = cams[st['k']]; st['k'] += 1; [a.set_is_temporarily_hidden_in_editor(n == 'Planta') for a in A.get_all_level_actors() if a.get_actor_label() in ('Teto', 'Viga', 'Duto', 'FrenteAlta')]
         unreal.AutomationLibrary.take_high_res_screenshot(1600, 900, 'mapa_%s.png' % n, c)
     h = unreal.register_slate_post_tick_callback(tick)
