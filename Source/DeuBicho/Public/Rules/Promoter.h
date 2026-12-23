@@ -10,7 +10,7 @@ struct Promoter : Walker {
   // Ticks of 50 ms: 3 s at each aisle end, 3 s with the tray out, 10 s at most chasing someone who keeps walking,
   // 2 s of scream, 12 s to calm down, 25 s happy, a burp 8 s after the sample.
   static constexpr int Wait=60,Holding=60,Chase=200,Yell=40,Sulk=240,Full=500,Digest=160;
-  static constexpr double Pace=90,Glide=190,Sight=700,Ears=500,Cone=3.14159265358979/3,Close=120,Taste=200,Lost=450;
+  static constexpr double Pace=90,Glide=190,Sight=700,Ears=500,Cone=3.14159265358979/3,Close=165,Taste=245,Lost=450;
   // Aisle ends, in walking order.
   static constexpr int Stops=6,Spots[Stops]={Dock::Index(1,2),Dock::Index(5,1),Dock::Index(11,1),Dock::Index(15,5),Dock::Index(11,8),Dock::Index(5,8)};
   EPromoterAct act=EPromoterAct::Away;

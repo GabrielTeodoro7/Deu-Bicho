@@ -67,6 +67,12 @@ int main() {
   CHECK(s.OnCaught(1,3) && !s.OnCaught(1,3) && s.Bags[1].Carried==0);
   CHECK(s.Loot.Items[0].Cell==0 && s.PickUp(2,1,0) && !s.Rescue(0,1));
   s.Crew[0].cell=s.Crew[1].cell=3;
+  {
+    auto far=s; // the chase is elsewhere: helping goes on. Next to it, it does not.
+    CHECK(far.Rescue(0,1)); for(int i=0;i<80;++i) far.Step(.05,true,1u); CHECK(far.Active(1) && Consistent(far));
+    auto near=s;
+    CHECK(near.Rescue(0,1)); for(int i=0;i<80;++i) near.Step(.05,true,2u); CHECK(!near.Active(1) && near.Crew[1].helper<0);
+  }
   CHECK(s.Rescue(0,1));advance(s,80);CHECK(s.Active(1) && Consistent(s));
   s.Start(8,2);s.Loot.Add(1,4,true);
   CHECK(s.PickUp(1,1,0));s.OnDowned(1);CHECK(s.Bags[1].Carried==0 && s.PickUp(0,1,0));

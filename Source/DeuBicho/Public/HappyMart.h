@@ -173,7 +173,7 @@ public:
         immunity[m]=50;
         Sound(a.cell);
         return true;
-      case Command::Aid: return !Danger() && game.Rescue(m,target);
+      case Command::Aid: return !Pressed(a.cell) && game.Rescue(m,target);
       case Command::Carry: return game.Carry(m,target);
       case Command::Release: {
         // Hands first, then the bag. He cannot stand food on the floor, so a dropped haul buys time.
@@ -282,6 +282,8 @@ private:
   int habit[Dock::Count]={};
   unsigned Next() { rng=1664525u*rng+1013904223u; return rng^(rng>>16); }
   bool Danger() const { return alert.State==EFiscalState::Chase; }
+  // Eight metres. Busy with somebody across the store, he leaves the rest free to help each other.
+  bool Pressed(int cell) const { return Danger() && Dock::Manhattan(guard,cell)<=4; }
 
   bool Move(int m,int dir,EStealthMove stance) {
     auto& a=game.Crew[m];
@@ -502,7 +504,9 @@ private:
         alert.Tick(float(Step),true,false);
       }
     }
-    game.Step(Step,Danger());
+    unsigned pressed=0;
+    for (int i=0;i<game.Humans;++i) pressed|=unsigned(Pressed(game.Crew[i].cell))<<i;
+    game.Step(Step,Danger(),pressed);
   }
 };
 }

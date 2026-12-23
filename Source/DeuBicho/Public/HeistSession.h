@@ -234,7 +234,8 @@ struct FHeistSession {
   void ExpireMission() { if (Running()) Fail(EEscape::Incomplete); }
 
   // Mission simulation supplies fixed substeps. Expiry wins a tie with aid.
-  void Step(double dt,bool danger) {
+  // pressed: who is too close to the chase to be helped, one bit each.
+  void Step(double dt,bool danger,unsigned pressed=~0u) {
     if (!Running() || !std::isfinite(dt) || dt<=0 || dt>.25) return;
     const unsigned before=Occupants();
     const bool eligibleAtStart=Ready(before);
@@ -255,7 +256,7 @@ struct FHeistSession {
       auto& t=Crew[i];
       const int h=t.helper;
       if (h<0) continue;
-      if (danger || !Active(h) || !Reaches(h,i) || !Rescuable(t)) { Interrupt(i); continue; }
+      if ((danger && (pressed>>i&1)) || !Active(h) || !Reaches(h,i) || !Rescuable(t)) { Interrupt(i); continue; }
       if ((t.progress+=dt)+1e-9 >= Rules.revive) Recover(i);
     }
     Resolve();

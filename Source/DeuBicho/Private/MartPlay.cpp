@@ -1132,7 +1132,8 @@ void AMartHUD::DrawHUD() {
     }
     if (V.GuardAct == uint8(EFiscalAct::Tidy) && V.Alert) Text(TEXT("ele parou para arrumar a prateleira"), W / 2, H * .25f, Mint, 22, true);
     static const TCHAR* Moods[] = {TEXT(""), TEXT("ele ouviu alguma coisa"), TEXT("CORRE!"), TEXT("ele está te procurando")};
-    if (V.Alert > 0 && V.Alert < 4) { // said once, then gone: the rest is his footsteps
+    const bool bFree = V.Crew.IsValidIndex(PC->GetSlot()) && !Fallen(V.Crew[PC->GetSlot()].Status) && V.Crew[PC->GetSlot()].Status != int32(ECrewStatus::Captured);
+    if (bFree && V.Alert > 0 && V.Alert < 4) { // nothing to run from inside a cage; said once, then gone: the rest is his footsteps
         const float Age = PC->Stage->AlertAge, Show = FMath::Clamp((V.Alert == 2 ? 1.6f : 3.f) - Age, 0.f, .5f) * 2;
         if (Show > 0) Text(Moods[V.Alert], W / 2, H * .11f, FLinearColor(Red.R, Red.G, Red.B, Show), V.Alert == 2 ? 58 + int32(26 * FMath::Exp(-Age * 9)) : 24, true);
     }
@@ -1206,6 +1207,7 @@ void AMartHUD::DrawHUD() {
         DrawRect(Gold, W / 2 - 220 * K, H * .79f, 440 * K * FMath::Clamp(V.Wriggle, 0.f, 1.f), 18 * K);
     }
     if (V.PromoMark == PC->GetSlot() && !Fallen(Me.Status)) Hint = TEXT("E   provar a amostra.   sorria.");
+    if (const auto* Dark = PC->GetPawn<AMartRaccoon>(); Hint.IsEmpty() && bFree && !V.bPowered && Dark && !Dark->bLamp && Dark->FirstPerson()) Hint = TEXT("F   acender a lanterna");
     if (!Hint.IsEmpty()) { DrawRect(Ink, W / 2 - 250 * K, H * .76f, 500 * K, 52 * K); Text(Hint, W / 2, H * .76f + 7 * K, Mint, 24, true); }
     if (PC->GetPawn<AMartRaccoon>() && PC->GetPawn<AMartRaccoon>()->Voice > 150) Text(TEXT("ele pode te ouvir"), W - 220 * K, H - 112 * K, Red, 17, false);
     if (Now < 22 || PC->IsInputKeyDown(EKeys::Tab)) {
