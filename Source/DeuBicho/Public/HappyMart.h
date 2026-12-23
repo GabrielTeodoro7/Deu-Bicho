@@ -102,10 +102,10 @@ public:
   int Burping() const { return ticks<gasEnds ? gas : -1; }
   void Watch(bool seen) { watched=seen; } // whether anybody has the doll in sight, only the engine can tell
   int Tosses(int m) const { return distractions[m]; }
-  // Nobody left outside to open the cage, or they are taking their time: after 10 s whoever is inside may work the lock, a bit at a time.
+  // Nobody left outside to open the cage, or they are taking their time: after 8 s whoever is inside may work the lock, a bit at a time.
   bool CanPick(int m) const {
     if (!game.Caged(m) || !game.Crew[m].online) return false;
-    if (jailed[m] && ticks-since[m]>=200) return true;
+    if (jailed[m] && ticks-since[m]>=160) return true;
     for (int i=0;i<game.Humans;++i) if (const auto& a=game.Crew[i]; i!=m && a.online && (a.Standing() || a.state==S::Recovering || a.state==S::Carried)) return false;
     return true;
   }

@@ -379,7 +379,7 @@ void AMartStage::Poster(bool bShow) {
 }
 
 void AMartStage::OpenFront(float How) {
-    for (int32 i = 0; i < 2; ++i) if (Leaf[i]) Leaf[i]->SetActorLocation(LeafAt[i] + Leaf[i]->GetActorForwardVector() * (i ? -92 : 92) * How); // each leaf slides along its own width
+    for (int32 i = 0; i < 2; ++i) if (Leaf[i]) Leaf[i]->SetActorLocation(LeafAt[i] + Leaf[i]->GetActorForwardVector() * (i ? 88 : -88) * How); // each leaf slides along its own width
 }
 
 void AMartStage::Tick(float Dt) {

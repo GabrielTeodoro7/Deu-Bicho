@@ -130,6 +130,9 @@ int main() {
   assert(crew[3].raised+crew[3].freed>=crew[3].falls/3);
   assert(helped.wins>=hard.wins); // the same job with and without them
   assert(idle.wins*4<=16 && parked.wins*4<=16); // they help, they do not play the night for you
-  const auto share=[&](EBuddyKind k) { return double(kind[int(k)].botFood)/kind[int(k)].food; };
-  assert(share(K::Greedy)>1.4*share(K::Timid) && share(K::Brave)>1.2*share(K::Careful) && kind[int(K::Brave)].hid<kind[int(K::Careful)].hid);
+  // What they bring in per minute, not their share of the food: a share also moves when the player is locked up more, with the bots doing the same.
+  // From 7c33d81 to the locked room (192 nights): Brave 2.47 to 2.43 a minute, Careful 1.65 to 1.61, the player beside Careful 1.24 to 0.93.
+  const auto pace=[&](EBuddyKind k) { return kind[int(k)].botFood/kind[int(k)].seconds; };
+  std::printf("food the bots bring, against the timid: greedy %.2f; brave against careful %.2f\n",pace(K::Greedy)/pace(K::Timid),pace(K::Brave)/pace(K::Careful));
+  assert(pace(K::Greedy)>2*pace(K::Timid) && pace(K::Brave)>1.3*pace(K::Careful) && kind[int(K::Brave)].hid<kind[int(K::Careful)].hid);
 }

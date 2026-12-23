@@ -127,17 +127,44 @@ struct FBlock { float x,y,z,hx,hy,hz,yaw; bool camera; };
 inline constexpr FBlock YardBlocks[]={
   {300,-1000,-20,1900,2300,20,0,true},                                  // the ground
   {330,-1010,95,92,196,95,-15,true},                                    // the van
-  {828+.87f*30,-2063-.49f*30,250,30,2200,250,-29.4f,true},              // the front
-  {-930,-900,250,30,2300,250,0,false},{1530,-900,250,30,2300,250,0,false},{300,530,250,1900,30,250,0,false}, // the edges
+  {556,-2711,310,591,62,310,60.5,true}, // FachadaE
+  {889,-2097,310,107,75,310,60.5,true}, // FachadaPorta
+  {1133,-1691,310,367,62,310,60.5,true}, // FachadaD
+  {370,-1700,270,20,20,270,-10,false}, // TiPoste
+  {-225,-373,180,138,7,185,-8,false}, // TiMuro
+  {17,-351,70,41,65,70,-78,false}, // TiCarrinho
+  {156,-680,51,66,52,51,12,false}, // TiEngradado
+  {686,-1122,65,38,60,65,-60,false}, // TiCarrinho
+  {-74,-132,18,34,28,24,-12,false}, // TiCaixote
+  {110,-175,6,31,25,22,14,false}, // TiCaixote
+  {-940,-1390,120,10,1950,120,0,false}, // CercaO
+  {-334,-3340,120,606,10,120,0,false}, // CercaN
+  {1600,-190,120,10,750,120,0,false}, // CercaL
+  {-340,560,120,600,10,120,0,false}, // CercaS1
+  {1300,560,120,300,10,120,0,false}, // CercaS2
+  {630,567,120,370,18,120,0,false}, // Cancela
+  {1455,-1082,186,338,38,186,60.5,true}, // MuroDoca
+  {1359,-340,111,175,121,111,90,true}, // AbrigoCarrinhos
+  {1092,-1540,41,85,25,41,60.5,false}, // Banco
+  {1447,-872,72,126,57,74,56.5,false}, // Lixeira
+  {-666,-2359,53,179,69,55,-8,false}, // Canteiro
+  {1254,475,53,179,69,55,0,false}, // Canteiro
+  {-892,-521,120,10,8,120,-78,false}, // PlacaVaga
+  {961,-222,120,10,8,120,28,false}, // PlacaVaga
 };
 // ------------------------------------------------------------------ the van and the bots around it
 struct FYardAt { float x,y; };
-inline constexpr FYardAt Strolls[]={{60,-820},{560,-760},{620,-1180},{120,-1330},{-60,-1080},{360,-640},{480,-1420},{-200,-640},{-40,-420},{260,-380}};
+inline constexpr FYardAt Strolls[]={{20,-860},{560,-760},{520,-1260},{120,-1330},{-60,-1080},{360,-640},{480,-1420},{-200,-640},{-420,-900},{340,-420}};
 inline constexpr int StrollCount=int(sizeof(Strolls)/sizeof(Strolls[0]));
 inline constexpr float VanX=330, VanY=-1010, VanRound=235; // nobody walks through it
+struct FRound { float x,y,r; };
+inline constexpr FRound InTheWay[]={{VanX,VanY,VanRound},{156,-680,110},{686,-1122,100},{370,-1700,60},{17,-351,95},{-225,-373,160}}; // van, crate, cart, post, cart, wall
 inline bool ClearWalk(FYardAt a,FYardAt b) {
   const float dx=b.x-a.x, dy=b.y-a.y, l2=dx*dx+dy*dy;
-  const float t=l2>0 ? std::clamp(((VanX-a.x)*dx+(VanY-a.y)*dy)/l2,0.f,1.f) : 0;
-  return std::hypot(a.x+dx*t-VanX,a.y+dy*t-VanY)>VanRound;
+  for (const auto& o:InTheWay) {
+    const float t=l2>0 ? std::clamp(((o.x-a.x)*dx+(o.y-a.y)*dy)/l2,0.f,1.f) : 0;
+    if (std::hypot(a.x+dx*t-o.x,a.y+dy*t-o.y)<=o.r) return false;
+  }
+  return true;
 }
 }

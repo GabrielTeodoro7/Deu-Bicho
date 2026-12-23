@@ -28,7 +28,7 @@ int main() {
       player.Turn(m,Human::Plays,1+int(m.Hour()*1000));
       for (int b=1;b<3;++b) obey(m,b,bots[b].Think(m));
       wasShut=m.DoorClosed();
-      const int delivered=m.State().TotalDelivered(),target=m.State().Round.LootTarget;
+      const int fined=m.Fined(),delivered=m.State().TotalDelivered(),target=m.State().Round.LootTarget;
       m.Tick(.05);
       const Director& d=m.Night();
       const auto& g=m.State();
@@ -51,7 +51,8 @@ int main() {
         assert(g.Progress()==0 && g.Round.Result!=EHeistResult::Won);
         for (int i=0;i<3;++i) if (g.Crew[i].cell==M::Exit) assert(!m.Do(i,A::Emergency) && !g.Crew[i].inside);
       }
-      if (d.Ended(E::Stranger) && d.kept) { if (d.frees && g.TotalDelivered()==delivered) ++freed; else { assert(g.TotalDelivered()==delivered+Director::Reward); ++paid; } }
+      if (m.Fined()>fined) assert(g.TotalDelivered()<delivered+Director::Reward); // somebody was locked up: food goes back to the shelves
+      else if (d.Ended(E::Stranger) && d.kept) { if (d.frees && g.TotalDelivered()==delivered) ++freed; else { assert(g.TotalDelivered()==delivered+Director::Reward); ++paid; } }
       else assert(g.TotalDelivered()==delivered);
       if (d.Began(E::Contract)) { assert(g.Round.LootTarget==std::max(1,target+d.quota) && m.Favour()==favour+d.debt); favour=m.Favour(); ++debts; }
       else assert(g.Round.LootTarget==target && m.Favour()==favour);

@@ -31,7 +31,7 @@ def material(nome, base, rugo, brilho=0, molhado=False):
 def grade():
     t = open(os.path.join(RAIZ, 'Source/DeuBicho/Public/DockFloor.h'), encoding='utf-8').read(); r = re.findall(r'"([.H#MLE]{17})"', t); assert len(r) == 11, len(r); return r
 def montar():
-    for z in (os.path.join(RAIZ, 'Modelos', n) for n in ('Sons.zip', 'Sons4.zip', 'Sons5.zip')):   # muitos arquivos pequenos viajam juntos
+    for z in (os.path.join(RAIZ, 'Modelos', n) for n in ('Sons.zip', 'Sons4.zip', 'Sons5.zip', 'Falas.zip')):   # muitos arquivos pequenos viajam juntos
         if os.path.exists(z): zipfile.ZipFile(z).extractall(os.path.dirname(z)); os.remove(z)
     loja, fis, gua, aco, man = importar('Loja'), importar('Fiscal'), importar('Guaxinim'), importar('Acougueiro'), importar('Manequim')
     tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
@@ -192,6 +192,12 @@ def montar():
         m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
         c = no(unreal.MaterialExpressionConstant3Vector, -400, 0); c.set_editor_property('constant', unreal.LinearColor(.02, .03, .035)); ML.connect_material_property(c, '', P.MP_BASE_COLOR)
         for v, pr, y in ((.06, P.MP_ROUGHNESS, 200), (.16, P.MP_OPACITY, 300)): k = no(unreal.MaterialExpressionConstant, -400, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', pr)
+    def ceu_(tex):   # sem luz, senao fica preto: o mesmo truque do TiCeu
+        def liga(m, no):
+            m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT); m.set_editor_property('two_sided', True); b = no(unreal.MaterialExpressionTextureSample, -700, 0); b.set_editor_property('texture', tex); k = no(unreal.MaterialExpressionConstant, -700, 300); k.set_editor_property('r', 9.)
+            x = no(unreal.MaterialExpressionMultiply, -350, 100); ML.connect_material_expressions(b, 'RGB', x, 'A'); ML.connect_material_expressions(k, '', x, 'B'); ML.connect_material_property(x, '', P.MP_EMISSIVE_COLOR)
+        return liga
+    asfalto_ = E.load_asset('/Game/Materiais/M_TI_Asfalto') if E.does_asset_exist('/Game/Materiais/M_TI_Asfalto') else mpiso
     FS = {}
     for glb in ('Van', 'Cozinha', 'Rua', 'Patio'):
         if not os.path.exists(os.path.join(RAIZ, 'Modelos', glb + '.glb')): unreal.log_warning('FALTA %s.glb' % glb); continue
@@ -200,7 +206,7 @@ def montar():
         for m in l:
             if not isinstance(m, unreal.StaticMesh): continue
             n = m.get_name().replace('SM_', '')
-            for i, sm in enumerate(m.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); m.set_material(i, translucido('M_FL_Vidro', vidro_) if 'Vidro' in n else next((x for k, x in mf.items() if k in s), mats['cor']))
+            for i, sm in enumerate(m.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); m.set_material(i, translucido('M_FL_Vidro', vidro_) if 'Vidro' in n else translucido('M_FL_Ceu', ceu_(acha('laca'))) if n == 'PatioCeu' else asfalto_ if n == 'PatioChao' else next((x for k, x in mf.items() if k in s), mats['cor']))
             E.save_loaded_asset(m); FS[n] = m
     unreal.log('FILME pecas %s' % sorted(FS))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage'); a.set_editor_property('pieces', list(FS.values())); a.set_editor_property('piece_names', list(FS))
@@ -219,7 +225,7 @@ def montar():
         for i, sm in enumerate(m.get_editor_property('static_materials')):
             s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); m.set_material(i, next((x for k, x in mt.items() if k in s), mt['cor']))
         E.save_loaded_asset(m); TS[m.get_name()] = m
-    TS.update({'SM_'+n: m for n, m in FS.items()}); solto = {'SM_'+n for n in ('Geladeira', 'GeladeiraPorta', 'Ervilha', 'Moeda', 'Calculadora', 'Plano', 'PlanoVerso', 'Lista', 'Frigideira', 'Mochila', 'PortaAut0', 'PortaAut1')}   # quem poe estas em cena e o filme
+    TS.update({'SM_'+n: m for n, m in FS.items()}); solto = {'SM_'+n for n in ('Geladeira', 'GeladeiraPorta', 'Ervilha', 'Moeda', 'Calculadora', 'Plano', 'PlanoVerso', 'Lista', 'Frigideira', 'Mochila')}   # quem poe estas em cena e o filme
     quem = {'Protagonista1': 0, 'Parceiro': 1, 'Avo': 2, 'Filhote1': 3, 'Filhote2': 4, 'Filhote3': 5, 'Dom': 6, 'Protagonista2': 7}; pe = lambda l: next(m for m in l if isinstance(m, unreal.SkeletalMesh)); vista = []
     for nome, c in json.load(open(os.path.join(RAIZ, 'Content', 'Python', 'cenarios.json'), encoding='utf-8')).items():
         o = V(*{'Toca': (0, 6000, 0), 'Dom': (3000, 6000, 0), 'Cozinha': (6000, 6000, 0), 'Rua': (12000, 6000, 0), 'Patio': (0, -12000, 0)}[nome]); em = lambda p: V(o.x+p[0], o.y+p[1], o.z+p[2]); pas = lambda a, r: (a.set_folder_path('Historia/' + nome), a.set_actor_label(r), a)[2]
@@ -227,9 +233,12 @@ def montar():
             if p['peca'] in solto: continue
             a = pas(A.spawn_actor_from_object(TS[p['peca']], em(p['pos'])), p['peca']); a.set_actor_rotation(R(p['yaw']), False); a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
             if p.get('etiqueta'): a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE); a.set_editor_property('tags', [p['etiqueta']])   # RuaAnda, PortaAut0...
+            if str(p.get('etiqueta')).startswith('PortaAut') and 'SM_PortaAutVidro' in TS:   # a lamina de vidro anda com a folha
+                q = pas(A.spawn_actor_from_object(TS['SM_PortaAutVidro'], em(p['pos'])), 'VidroDaPorta'); q.set_actor_rotation(R(p['yaw']), False); q.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE); q.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); q.attach_to_actor(a, '', unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
+            if p['peca'] in ('SM_PatioCeu', 'SM_RuaFundo'): a.static_mesh_component.set_cast_shadow(False)
         for p in c['personagens']:
             q = quem[p['quem']]; q = 1 if nome == 'Dom' and q == 7 else q; a = pas(A.spawn_actor_from_object(pe(dom if q == 6 else gua), em(p['pos'])), p['quem']); a.set_actor_rotation(R(p['yaw']), False); a.set_actor_scale3d(V(p['escala'], p['escala'], p['escala'])); a.set_editor_property('tags', ['Elenco'] + (['DomGuaxin'] if q == 6 else []) + [str(q)])
-        for p in c['luzes']: a = pas(ponto(*em(p['pos']).to_tuple(), p['cor'], p['forca_relativa']*40, 700, p['nome'] in ('PreenchimentoCamera', 'ChaveDom', 'Vela')), p['nome']); a.point_light_component.set_editor_property('source_radius', p['raio'])
+        for p in c['luzes']: a = pas(ponto(*em(p['pos']).to_tuple(), p['cor'], p['forca_relativa']*(400 if nome in ('Rua', 'Patio') else 40), 2400 if nome in ('Rua', 'Patio') else 700, p['nome'] in ('PreenchimentoCamera', 'ChaveDom', 'Vela')), p['nome']); a.point_light_component.set_editor_property('source_radius', p['raio'])
         k = c['camera']; a = pas(A.spawn_actor_from_class(unreal.CameraActor, em(k['pos'])), 'Cam_' + nome); a.set_actor_rotation(R(k['yaw'], k['pitch']), False); a.camera_component.set_field_of_view(k['fov_horizontal_16x9']); a.set_editor_property('tags', [nome]); vista.append((nome, a))
     chao_ = caixa(3000, 6060, -6, 520, 420, 10, viga, 'ChaoDoDom'); chao_.set_folder_path('Historia/Dom')
     cams = vista; sys.path.insert(0, os.path.join(RAIZ, 'Content', 'Python')); import titulo; importlib.reload(titulo); import modos; importlib.reload(modos); modos.montar_modos(); cams.append(('Titulo', titulo.montar_titulo()))

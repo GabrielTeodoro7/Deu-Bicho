@@ -31,15 +31,15 @@ AMartYard* AMartYard::Find(const UWorld* In) {
     for (TActorIterator<AMartYard> It(In); It; ++It) if (!It->bGone && !It->IsActorBeingDestroyed()) return *It;
     return nullptr;
 }
-void AMartYard::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const {
-    Super::GetLifetimeReplicatedProps(Out);
+void AMartYard::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AMartYard, Parts);
     DOREPLIFETIME(AMartYard, Countdown);
     DOREPLIFETIME(AMartYard, Peeking);
 }
 FTransform AMartYard::Van() const { return FTransform(FRotator(0, -15, 0), Origin() + FVector(deubicho::VanX, deubicho::VanY, 0)); }
 FTransform AMartYard::SeatAt(int32 Which) const { return FTransform(FRotator(0, 90, 0), GSeats[FMath::Clamp(Which, 0, 3)]) * Van(); }
-FVector AMartYard::Glass() const { return Origin() + GDoor + GIn * 130 + GAlong * 300; }
+FVector AMartYard::Glass() const { return Origin() + GDoor + GIn * 25; }
 const TCHAR* AMartYard::GestureClip(int32 Which) {
     static const TCHAR* All[Gestures] = {TEXT("Acenar"), TEXT("Dancar1"), TEXT("Dancar2"), TEXT("Comemorar"), TEXT("Rir"), TEXT("CruzarBracos")};
     return All[FMath::Clamp(Which, 0, Gestures - 1)];
@@ -99,7 +99,7 @@ void AMartYard::Welcome(AMartRaccoon* Who) {
     const int32 n = Everyone().Num();
     Who->Sit = 1;
     Who->bSet = false;
-    Who->TeleportTo(Origin() + FVector(120 - n * 90, -700 + n * 60, Who->GetDefaultHalfHeight() + 4), FRotator(0, -70, 0), false, true);
+    Who->TeleportTo(Origin() + FVector(-20 - n * 85, -800 + n * 45, Who->GetDefaultHalfHeight() + 4), FRotator(0, -70, 0), false, true);
     Who->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     if (Mates.Num()) Fill();
 }
@@ -181,7 +181,6 @@ void AMartYard::Ask(AMartRaccoon* Who, uint8 What) {
         const int32 s = Who->Sit - 2;
         const FVector Out = s < 2 ? FVector(s ? -165 : 165, 60, 0) : FVector(s == 2 ? 40 : -40, -270, 0);
         Who->Sit = 1;
-        Who->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
         Who->TeleportTo(Van().TransformPosition(Out) + FVector(0, 0, Who->GetDefaultHalfHeight() + 4), Who->GetActorRotation(), false, true);
         Who->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
         return;
@@ -310,7 +309,7 @@ void AMartYard::Show(float Dt) {
         if (!Peeking) { Stage->Lurk(false); Stage->Neons(true); }
     }
     if (Peeking == uint8(ESign::LightDies)) Stage->Neons(PeekAge > 1.4f || (!Stage->Soft() && PeekAge > .5f && PeekAge < .6f));
-    if (Peeking == uint8(ESign::Shadow)) Stage->Lurk(true, Origin() + GDoor + GIn * 170 + GAlong * (380 - 250 * PeekAge), (-GAlong).Rotation().Yaw - 90, TEXT("F_Andar"));
+    if (Peeking == uint8(ESign::Shadow)) Stage->Lurk(true, Origin() + GDoor + GIn * 25 + GAlong * (130 - 87 * PeekAge), (-GAlong).Rotation().Yaw - 90, TEXT("F_Andar"));
     if (Peeking == uint8(ESign::Watcher)) if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
         Stage->Lurk(true, Glass(), (PC->PlayerCameraManager->GetCameraLocation() - Glass()).Rotation().Yaw - 90, TEXT("F_Imovel"));
 }
