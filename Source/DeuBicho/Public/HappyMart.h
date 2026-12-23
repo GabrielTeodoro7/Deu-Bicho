@@ -38,8 +38,10 @@ public:
   bool Place(int m,double x,double y,EStealthMove stance,bool moving) {
     if (!game.Running() || !game.Valid(m) || !std::isfinite(x) || !std::isfinite(y) || stance>EStealthMove::Run) return false;
     auto& a=game.Crew[m];
-    const int next=CellAt({x,y});
-    if ((!a.Standing() && !a.Fallen()) || !floor.Open(next)) return false;
+    if (!a.Standing() && !a.Fallen()) return false;
+    int next=CellAt({x,y});
+    if (next<0) return false;
+    if (!floor.Open(next)) next=a.cell; // leaning on a shut door still counts as this side of it
     at[m]={x,y};
     if (a.Fallen()) stance=EStealthMove::Crouch;
     const bool loaded=game.Passenger(m)>=0;
@@ -47,6 +49,23 @@ public:
     if (moving && (loaded || stance==EStealthMove::Run)) delay[m]=effort[m]=2*Step;
     if (next!=a.cell) Enter(m,next,stance);
     hidden[m]=!loaded && !game.Bags[m].bCarryingHeavy && stance==EStealthMove::Crouch && floor.Tile(next)=='H';
+    return true;
+  }
+  // Physical objects live in the engine. These are the only ways they reach the rules.
+  bool Toss(int m) {
+    if (!game.Running() || !game.Valid(m) || !game.Free(m) || distractions[m]<=0) return false;
+    --distractions[m];
+    return true;
+  }
+  int Tosses(int m) const { return distractions[m]; }
+  void Clatter(double x,double y) {
+    const int c=CellAt({x,y});
+    if (c>=0 && ticks>Calm && floor.Hears(guard,c,EStealthMove::Run,true)) noise=c;
+  }
+  bool Trip() { // a cart to the shins: 2 s on the floor, then 15 s of balance
+    if (ticks<=Calm || ticks<steady) return false;
+    steady=ticks+300;
+    Begin(EFiscalAct::Recover,40);
     return true;
   }
   bool Winded(int m) const { return game.Crew[m].stamina.exhausted() || game.Crew[m].stamina.energy()<10; }
@@ -125,6 +144,7 @@ public:
       }
     }
     if (action==Command::Return && !Danger() && game.ReturnAtCounter(m,target,Counter)) {
+      at[target]=Centre(Counter);
       if (floor.Hears(guard,p,EStealthMove::Run,true)) noise=p;
       return true;
     }
@@ -159,7 +179,7 @@ private:
   unsigned rng=0;
   int guard=0,victim=0,cage=0,facing=Dock::Down,clue=-1,noise=-1,medical=-1,spare=-1;
   int outage=0, immunity[4]={};
-  int distractions[4]={2,2,2,2},ticks=0,timer=0,gaze=0;
+  int distractions[4]={2,2,2,2},ticks=0,timer=0,gaze=0,steady=0;
   Point at[4],body,quarry;
   double heading=1.5707963267948966; // radians, 0 = +x, facing the shop floor
   EFiscalAct act=EFiscalAct::Roam;
@@ -275,8 +295,8 @@ private:
       delay[i]-=Step;
       effort[i]-=Step;
       if (immunity[i]>0) --immunity[i];
-      if (a.state==S::Captured && a.cell!=cage && ticks%8==0) {
-        a.cell=floor.Route(cage).Step(a.cell);
+      if (a.state==S::Captured && a.cell!=cage && immunity[i]<=0) { // 3 s dragged in the dark
+        a.cell=cage;
         at[i]=Centre(a.cell);
       }
       if (!a.Standing() && !a.Fallen()) continue;

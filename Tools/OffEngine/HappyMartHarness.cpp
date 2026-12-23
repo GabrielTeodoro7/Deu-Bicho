@@ -46,5 +46,17 @@ int main() {
     }
   }
   assert(blows>0);
+  { // carts trip him, but not forever, and a wind-up in progress is cancelled
+    M m; m.Start(5,1);
+    assert(!m.Trip());
+    m.Tick(20.1);
+    assert(m.Trip() && m.Act()==EFiscalAct::Recover && !m.Trip());
+    const auto fell=m.Body();
+    m.Tick(1.9);
+    assert(m.Body().x==fell.x && m.Body().y==fell.y);
+    m.Tick(14);
+    assert(m.Trip());
+    assert(m.Toss(0) && m.Toss(0) && !m.Toss(0) && !m.Toss(7));
+  }
   std::puts("mission rules ok");
 }

@@ -28,6 +28,8 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) bool bKit = false;
     UPROPERTY(BlueprintReadOnly) bool bPick = false;
     UPROPERTY(BlueprintReadOnly) bool bHidden = false;
+    UPROPERTY(BlueprintReadOnly) bool bWinded = false;
+    UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
 };
 
 USTRUCT(BlueprintType)
@@ -47,6 +49,9 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) TArray<FMartMemberView> Crew;
     UPROPERTY(BlueprintReadOnly) TArray<FMartLootView> Loot;
     UPROPERTY(BlueprintReadOnly) int32 GuardCell = -1;
+    UPROPERTY(BlueprintReadOnly) FVector2D GuardAt = FVector2D::ZeroVector;
+    UPROPERTY(BlueprintReadOnly) float GuardYaw = 0;
+    UPROPERTY(BlueprintReadOnly) uint8 GuardAct = 0;
     UPROPERTY(BlueprintReadOnly) int32 Alert = 0;
     UPROPERTY(BlueprintReadOnly) int32 Delivered = 0;
     UPROPERTY(BlueprintReadOnly) int32 Required = 0;
@@ -64,7 +69,7 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) bool bFuse = false;
 };
 
-UCLASS()
+UCLASS(Config=Game)
 class DEUBICHO_API AMartController : public APlayerController {
     GENERATED_BODY()
 public:
@@ -79,10 +84,15 @@ public:
 private:
     friend class AHappyMartState;
     UPROPERTY(Replicated) int32 Slot = -1; // which crew member this player drives
-    double NextInputTime = 0, NextSend = 0;
-    EMartAction Pending = EMartAction::Use;
-    int32 PendingTarget = -1;
-    bool bPending = false;
+    double NextInputTime = 0;
+    void Watch(const struct FMartMemberView& Self, const struct FMartView& View);
+    int32 Seen = 0;
+    double ScareEnds = 0;
+public:
+    // Comfort settings, saved per machine.
+    UPROPERTY(Config) float Sensitivity = 1;
+    UPROPERTY(Config) float Fov = 82;
+    UPROPERTY(Config) bool bCalmCamera = false;
 };
 
 UCLASS()
@@ -102,10 +112,14 @@ public:
     UPROPERTY(BlueprintReadOnly, Replicated, Category="HappyMart")
     FMartView View;
 
+    // Reported by physical props on the server.
+    void Clatter(const FVector& Where);
+    void Trip();
     void Apply(AMartController* Sender, EMartAction Action, int32 Target, uint8 Stance);
 private:
     deubicho::HappyMart Mission;
     TArray<TWeakObjectPtr<AMartController>> Slots;
     TArray<FUniqueNetIdRepl> Ids;
     void Publish();
+    void Drive(int32 Index);
 };

@@ -1,0 +1,98 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "MartRaccoon.generated.h"
+
+class AMartStage;
+class UAnimSequence;
+class UBoxComponent;
+class UCameraComponent;
+class UPointLightComponent;
+class USpringArmComponent;
+class UStaticMeshComponent;
+
+// Crossfading clip player. Each new clip fades in over whatever was showing, so nothing ever snaps.
+UCLASS(Transient)
+class DEUBICHO_API UMartAnim : public UAnimInstance {
+    GENERATED_BODY()
+public:
+    struct FLayer { const UAnimSequence* Clip = nullptr; float Time = 0, Weight = 0, Rate = 1, Blend = .2f; bool bLoop = true, bGait = false; };
+    void Loop(const UAnimSequence* Clip, float Rate, float Blend = .2f, bool bGait = false); // gaits share one step phase
+    void Once(const UAnimSequence* Clip, float Rate = 1, float Blend = .1f);
+    bool Busy() const { return Layers.Num() && !Layers.Last().bLoop && Layers.Last().Time < End(Layers.Last()) - .12f; }
+    bool Playing(const UAnimSequence* Clip) const { return Layers.Num() && Layers.Last().Clip == Clip; }
+    bool Footfall(); // true once per planted foot
+    TArray<FLayer> Layers;
+    float Tail = 0; // degrees of lag, applied down the tail bones
+protected:
+    virtual void NativeUpdateAnimation(float Dt) override;
+    virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+private:
+    static float End(const FLayer& L);
+    int32 LastFoot = 0;
+};
+
+// Sprint travels with the predicted moves, so clients run without rubber-banding.
+UCLASS()
+class DEUBICHO_API UMartMovement : public UCharacterMovementComponent {
+    GENERATED_BODY()
+public:
+    bool bRun = false;
+    virtual float GetMaxSpeed() const override;
+    virtual bool CanAttemptJump() const override;
+    virtual void UpdateFromCompressedFlags(uint8 Flags) override;
+    virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
+};
+
+UCLASS()
+class DEUBICHO_API AMartRaccoon : public ACharacter {
+    GENERATED_BODY()
+public:
+    AMartRaccoon(const FObjectInitializer& Init);
+    virtual void BeginPlay() override;
+    virtual void Tick(float Dt) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void MoveBlockedBy(const FHitResult& Impact) override;
+
+    bool IsRunning() const;
+    float Pace() const; // cm/s the rules allow right now
+    void Throw();
+    void Drive(const FVector& Stick, bool bRun, bool bCrouch, float FovBase, bool bCalm, float Fear);
+    UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 pick, 1 throw
+    void Shake(float Amount) { Trauma = FMath::Min(1.f, Trauma + Amount); }
+
+    UPROPERTY(Replicated) int32 Slot = -1;
+    bool bDriven = false;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+private:
+    UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
+    UPROPERTY() TObjectPtr<AMartStage> Stage;
+    const struct FMartMemberView* Self() const;
+    int32 LastStatus = 0;
+    float LastYaw = 0, Lean = 0, TailSpeed = 0, Trauma = 0, ShelfReady = 0, FearNow = 0;
+    void Animate(float Dt);
+};
+
+// Anything that can be shoved, thrown or knocked over. The server simulates, everyone sees.
+UCLASS()
+class DEUBICHO_API AMartProp : public AActor {
+    GENERATED_BODY()
+public:
+    AMartProp();
+    virtual void BeginPlay() override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    static AMartProp* Spawn(UWorld* World, int32 Kind, const FTransform& At, const FVector& Velocity = FVector::ZeroVector);
+    static constexpr int32 Cart = -1, Carton = -2; // 0 and up are store products
+    UPROPERTY(ReplicatedUsing=OnRep_Kind) int32 Kind = -100;
+private:
+    UPROPERTY() TObjectPtr<UBoxComponent> Box;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Look;
+    double Quiet = 0;
+    UFUNCTION() void OnRep_Kind();
+    UFUNCTION() void OnBump(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, FVector Push, const FHitResult& Hit);
+    UFUNCTION(NetMulticast, Unreliable) void Bang(FVector_NetQuantize Where, float Loud);
+};

@@ -1,5 +1,7 @@
 #include "HappyMartState.h"
 #include "Engine/World.h"
+#include "MartPlay.h"
+#include "MartRaccoon.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 
@@ -7,6 +9,7 @@ AHappyMartState::AHappyMartState() {
     PrimaryActorTick.bCanEverTick=true;
     PrimaryActorTick.TickInterval=.05f;
     bReplicates=true;
+    SetNetUpdateFrequency(20);
 }
 
 void AHappyMartState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
@@ -34,6 +37,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     Ids=MoveTemp(Incoming);
     for (auto* PC:Players) PC->Slot=Slots.Emplace(PC);
     Mission.Start(static_cast<unsigned>(Seed),Players.Num());
+    for (int32 i=0;i<Slots.Num();++i) Drive(i);
     Publish();
     return Mission.State().Running();
 }
@@ -56,6 +60,7 @@ bool AHappyMartState::Rejoin(AMartController* Player) {
     if (Index==INDEX_NONE || Slots[Index].IsValid() || !Mission.Connect(Index,true)) return false;
     Slots[Index]=Player;
     Player->Slot=Index;
+    Drive(Index);
     Publish();
     return true;
 }
@@ -72,7 +77,14 @@ void AHappyMartState::Apply(AMartController* Sender,EMartAction Action,int32 Tar
     using Cmd=deubicho::HappyMart::Command;
     static_assert(uint8(EMartAction::Throw)==uint8(Cmd::Throw));
     for (int32 i=0;i<Slots.Num();++i) if (Slots[i].Get()==Sender) {
-        if (Mission.Do(i,static_cast<Cmd>(Action),Target,static_cast<EStealthMove>(Stance))) Publish();
+        if (Action==EMartAction::Throw) {
+            if (auto* R=Sender->GetPawn<AMartRaccoon>(); R && Mission.Toss(i)) R->Throw();
+            return;
+        }
+        if (Mission.Do(i,static_cast<Cmd>(Action),Target,static_cast<EStealthMove>(Stance))) {
+            if (auto* R=Sender->GetPawn<AMartRaccoon>(); R && Action==EMartAction::Use) R->ShowOnce(0);
+            Publish();
+        }
         return;
     }
 }
@@ -82,9 +94,43 @@ void AHappyMartState::Tick(float DeltaSeconds) {
     if (!HasAuthority() || !Mission.State().Running()) return;
     for (int32 i=0;i<Slots.Num();++i)
         if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
+    for (int32 i=0;i<Slots.Num();++i) Drive(i);
     Mission.Tick(DeltaSeconds);
     Publish();
 }
+
+// The pawn moves the crew member while it can walk. Otherwise the rules move the pawn.
+void AHappyMartState::Drive(int32 Index) {
+    auto* R=Slots[Index].IsValid() ? Slots[Index]->GetPawn<AMartRaccoon>() : nullptr;
+    if (!R) return;
+    R->Slot=Index;
+    const auto& M=Mission.State().Crew[Index];
+    const bool bGone=M.state==ECrewStatus::Dead || M.state==ECrewStatus::Extracted;
+    if (R->IsHidden()!=bGone) R->SetActorHiddenInGame(bGone);
+    const auto P=Mission.Stands(Index);
+    const FVector Home=AMartStage::World(P.x,P.y)+FVector(0,0,R->GetDefaultHalfHeight()+2);
+    const bool bCarried=M.state==ECrewStatus::Carried;
+    if (!M.Standing() && !M.Fallen()) {
+        if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
+        if (bCarried) R->SetActorLocation(Home+FVector(0,0,75));
+        else if (FVector::DistSquared2D(R->GetActorLocation(),Home)>FMath::Square(120)) R->TeleportTo(Home,R->GetActorRotation(),false,true);
+        return;
+    }
+    if (!R->bDriven) {
+        R->bDriven=true;
+        if (FVector::DistSquared(R->GetActorLocation(),Home)>FMath::Square(60)) R->TeleportTo(Home,R->GetActorRotation(),false,true);
+        R->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    }
+    const FVector At=R->GetActorLocation()-AMartStage::World(0,0);
+    const float Speed=R->GetVelocity().Size2D();
+    Mission.Place(Index,At.X,At.Y,R->IsCrouched() ? EStealthMove::Crouch : R->IsRunning() ? EStealthMove::Run : EStealthMove::Walk,Speed>10);
+}
+
+void AHappyMartState::Clatter(const FVector& Where) {
+    const FVector P=Where-AMartStage::World(0,0);
+    if (HasAuthority()) Mission.Clatter(P.X,P.Y);
+}
+void AHappyMartState::Trip() { if (HasAuthority()) Mission.Trip(); }
 
 void AHappyMartState::Publish() {
     const auto& G=Mission.State();
@@ -105,6 +151,8 @@ void AHappyMartState::Publish() {
         V.bKit=M.kit;
         V.bPick=M.pick;
         V.bHidden=Mission.Hidden(i);
+        V.bWinded=Mission.Winded(i);
+        V.Tosses=Mission.Tosses(i);
     }
     View.Loot.Reset();
     for (int i=0;i<G.Loot.Count;++i) {
@@ -118,6 +166,9 @@ void AHappyMartState::Publish() {
         V.bDelivered=Item.State==ELootState::Delivered;
     }
     View.GuardCell=Mission.Guard();
+    View.GuardAt=FVector2D(Mission.Body().x,Mission.Body().y);
+    View.GuardYaw=float(FMath::RadiansToDegrees(Mission.Heading()));
+    View.GuardAct=uint8(Mission.Act());
     View.Alert=int32(Mission.Alert());
     View.Delivered=G.TotalDelivered();
     View.Required=G.Round.LootTarget;

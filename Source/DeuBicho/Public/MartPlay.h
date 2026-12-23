@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "DockFloor.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
@@ -8,26 +9,18 @@
 class AHappyMartState;
 class UAnimSequence;
 class UAudioComponent;
+class UBoxComponent;
 class UCameraComponent;
+class UCapsuleComponent;
 class UMaterialInterface;
 class USkeletalMesh;
 class USkeletalMeshComponent;
+class USoundAttenuation;
 class USoundBase;
-class USpringArmComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
-// Smooths the server's grid cells into continuous motion. Presentation only.
-struct FCellMover {
-    FVector Pos = FVector::ZeroVector;
-    int32 Cell = -1;
-    double Since = 0;
-    float Speed = 300, Yaw = 180, Phase = 0; // backs to the starting camera
-    bool bMoving = false;
-    void Tick(int32 Goal, double Now, float Dt);
-};
-
-// Placed in the level by mapa.py, one local copy per machine. It never decides gameplay.
+// Placed in the level by mapa.py, one copy per machine: art, sound, walls and the Fiscal's body. It never decides gameplay.
 UCLASS()
 class DEUBICHO_API AMartStage : public AActor {
     GENERATED_BODY()
@@ -35,46 +28,58 @@ public:
     AMartStage();
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-    static FVector At(int32 Cell);
+    static AMartStage* Find(const UWorld* World);
+    static FVector World(double X, double Y) { return FVector(X - 1600, Y - 1000, 0); } // rules cm to level cm
+    static FVector At(int32 Cell) { return World(Cell % Dock::Width * Dock::CellCm, Cell / Dock::Width * Dock::CellCm); }
+    const UAnimSequence* Clip(const FName& Name) const;
+    void Sound(USoundBase* What, const FVector& Where, float Volume, float Pitch = 1) const;
+    void Scare(); // points the stage camera at his face
 
-    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Raccoon;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UAnimSequence>> Clips; // the Fiscal's are prefixed F_ in ClipNames
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> ClipNames;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Food;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Kit;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Fuse;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Door;
-    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
-    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UAnimSequence> Walk;
-    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UAnimSequence> Run;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> CageDoor;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cart;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Carton;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Skin;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Ambience;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chase;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Breath;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Scream;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Step;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Pick;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Thud;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Clang;
 
-    FRotator Look = FRotator(-14, -90, 0);
-    int32 Me = -1;
-    bool bCrouch = false;
-    float Hurt = 0, Fear = 0;
+    float Fear = 0, Hurt = 0;
 private:
-    UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
-    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Bodies;
+    UPROPERTY() TObjectPtr<USoundAttenuation> Near;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Items;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> KitView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> FuseView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> DoorView;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Bars[2];
+    UPROPERTY() TObjectPtr<UBoxComponent> DoorWall;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Guard;
+    UPROPERTY() TObjectPtr<UCapsuleComponent> GuardBody;
     UPROPERTY() TObjectPtr<UAudioComponent> ChaseVoice;
-    FCellMover Crew[4], GuardMove;
-    const UAnimSequence* Playing = nullptr;
-    int32 LastAlert = 0, LastStatus = 0, LastPack = 0;
-    bool bLastPower = true;
+    UPROPERTY() TArray<TObjectPtr<AActor>> Mains; // lights on the store's power
+    FVector GuardPos = FVector::ZeroVector;
+    float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100;
+    int32 LastAlert = 0;
+    uint8 LastAct = 0;
+    bool bPlaced = false;
 
-    UStaticMeshComponent* Prop(UStaticMesh* Mesh, USceneComponent* Parent);
-    void ShowCrew(const AHappyMartState& State, float Dt);
+    UStaticMeshComponent* Prop(UStaticMesh* Mesh);
+    UBoxComponent* Wall(const FVector& Centre, const FVector& Half, FName Tag = NAME_None, bool bCamera = true);
     void ShowGuard(const AHappyMartState& State, float Dt);
-    void ShowItems(const AHappyMartState& State);
+    void ShowItems(const AHappyMartState& State, float Dt);
 };
 
 UCLASS()
