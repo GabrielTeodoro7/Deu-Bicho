@@ -3,6 +3,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/SaveGame.h"
 #include "HappyMart.h"
 #include "HappyMartState.generated.h"
 
@@ -10,6 +11,16 @@ UENUM(BlueprintType)
 enum class EMartAction : uint8 {
     Right, Down, Left, Up, Use, Aid, Carry, Release, SelfAid, ReturnAtCounter,
     Help, Emergency, CancelEmergency, Throw
+};
+
+// The family's pantry between shifts. Lives on the host's machine.
+UCLASS()
+class DEUBICHO_API UMartSave : public USaveGame {
+    GENERATED_BODY()
+public:
+    UPROPERTY() int32 Night = 1;
+    UPROPERTY() int32 Pantry = 4;
+    UPROPERTY() int32 Best = 1;
 };
 
 USTRUCT(BlueprintType)
@@ -52,6 +63,13 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) FVector2D GuardAt = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float GuardYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 GuardAct = 0;
+    UPROPERTY(BlueprintReadOnly) float Hour = 23;
+    UPROPERTY(BlueprintReadOnly) uint8 Call = 0; // loudspeaker, see ECall
+    UPROPERTY(BlueprintReadOnly) int32 CallCell = -1;
+    UPROPERTY(BlueprintReadOnly) int32 Night = 1;
+    UPROPERTY(BlueprintReadOnly) int32 Pantry = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Best = 1;
+    UPROPERTY(BlueprintReadOnly) bool bHungry = false; // the family went without
     UPROPERTY(BlueprintReadOnly) float Wriggle = 0; // how close the captive is to breaking free
     UPROPERTY(BlueprintReadOnly) int32 Alert = 0;
     UPROPERTY(BlueprintReadOnly) int32 Delivered = 0;
@@ -120,6 +138,7 @@ public:
 
     // Reported by physical props on the server.
     void Clatter(const FVector& Where);
+    void Spill(const FVector& Where);
     void Trip();
     void Apply(AMartController* Sender, EMartAction Action, int32 Target, uint8 Stance);
 private:
@@ -128,4 +147,6 @@ private:
     TArray<FUniqueNetIdRepl> Ids;
     void Publish();
     void Drive(int32 Index);
+    void Settle();
+    UPROPERTY() TObjectPtr<UMartSave> Save;
 };

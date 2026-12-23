@@ -105,5 +105,34 @@ int main() {
     ++hauled;
   }
   assert(hauled>0 && fought>0 && dropped>0);
+  { // the night has hours, and he cleans up after you
+    m.Start(5,1,{},4);
+    n.Start(5,1);
+    assert(m.State().Round.LootTarget==n.State().Round.LootTarget+6 && m.State().Loot.Count>n.State().Loot.Count);
+    assert(M::Burden(0)==1 && M::Burden(12)*M::Pace(EStealthMove::Run)<300 && M::Burden(3)<1);
+    m.Tick(85); assert(m.State().Power.powered(M::C::Lights) && m.Call()==ECall::None);
+    m.Tick(1);  assert(!m.State().Power.powered(M::C::Lights) && m.Call()==ECall::Midnight && m.Hour()>=24);
+    m.Tick(8);  assert(m.Call()==ECall::None);
+    const auto at=M::Centre(Dock::Index(13,8));
+    m.Spill(at.x,at.y);
+    m.Tick(3.9); assert(m.Call()==ECall::None);
+    m.Tick(.2);  assert(m.Call()==ECall::Spill && m.CallCell()==Dock::Index(13,8));
+  }
+  int tidied=0;
+  for (unsigned seed=0;seed<64;++seed) {
+    m.Start(seed,1);
+    const auto item=m.State().Loot.Items[0];
+    const auto c=M::Centre(item.Cell);
+    m.Place(0,c.x,c.y,EStealthMove::Walk,false);
+    if (!m.Do(0,A::Use) || m.State().Bags[0].Carried!=item.Value) continue;
+    const auto d=M::Centre(Dock::Index(11,8));
+    m.Place(0,d.x,d.y,EStealthMove::Walk,true);
+    assert(m.Do(0,A::Release) && !m.State().Bags[0].Carried && m.State().Loot.Items[0].Cell==Dock::Index(11,8));
+    const auto away=M::Centre(M::Exit);
+    m.Place(0,away.x,away.y,EStealthMove::Walk,true);
+    for (int t=0;t<8000 && m.State().Running() && m.State().Loot.Items[0].Cell!=item.Id;++t) m.Tick(.05);
+    if (m.State().Loot.Items[0].Cell==item.Id) { assert(m.Act()==EFiscalAct::Tidy); ++tidied; }
+  }
+  assert(tidied>0);
   std::puts("mission rules ok");
 }

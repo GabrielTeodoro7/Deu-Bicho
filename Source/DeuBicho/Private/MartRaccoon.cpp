@@ -238,7 +238,7 @@ float AMartRaccoon::Pace() const {
     if (bIsCrouched) return FMart::Pace(EStealthMove::Crouch);
     for (const auto& L : V.Loot) if (L.bHeavy && L.Owner == Slot && !L.bDelivered) return FMart::Pace(EStealthMove::Walk);
     const bool bRun = CastChecked<UMartMovement>(GetCharacterMovement())->bRun && !Me->bWinded;
-    return FMart::Pace(bRun ? EStealthMove::Run : EStealthMove::Walk);
+    return FMart::Pace(bRun ? EStealthMove::Run : EStealthMove::Walk) * FMart::Burden(Me->PackValue);
 }
 
 bool AMartRaccoon::Dragged() const {
@@ -247,7 +247,7 @@ bool AMartRaccoon::Dragged() const {
 }
 
 bool AMartRaccoon::IsRunning() const {
-    return !bIsCrouched && CastChecked<UMartMovement>(GetCharacterMovement())->bRun && GetVelocity().Size2D() > 220;
+    return !bIsCrouched && CastChecked<UMartMovement>(GetCharacterMovement())->bRun && GetVelocity().Size2D() > 200;
 }
 
 // Local player only.
@@ -290,7 +290,10 @@ void AMartRaccoon::MoveBlockedBy(const FHitResult& Impact) {
     for (int32 i = 0; i < 6; ++i)
         AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(FRotator(FMath::FRandRange(-40, 40), FMath::FRandRange(0, 360), 0),
             Impact.ImpactPoint + Out * 14 + Side * FMath::FRandRange(-70, 70) + FVector(0, 0, FMath::FRandRange(20, 110))), Out * FMath::FRandRange(60, 190) + FVector(0, 0, 60));
-    if (auto* State = GetWorld()->GetGameState<AHappyMartState>()) State->Clatter(GetActorLocation());
+    if (auto* State = GetWorld()->GetGameState<AHappyMartState>()) {
+        State->Clatter(GetActorLocation());
+        State->Spill(GetActorLocation());
+    }
 }
 
 void AMartRaccoon::Tick(float Dt) {
@@ -326,7 +329,7 @@ void AMartRaccoon::Animate(float Dt) {
         else if (bFlat) A->Loop(Clip(Speed > 10 ? TEXT("Rastejar") : TEXT("Caido")), Speed > 10 ? Speed / FMart::CrawlPace : 1, .25f);
         else if (GetCharacterMovement()->IsFalling()) A->Loop(Clip(TEXT("Ar")), 1, .12f);
         else if (bIsCrouched) Speed > 12 ? A->Loop(Clip(TEXT("Furtivo")), FMath::Max(.5f, Speed / 80), .22f, true) : A->Loop(Clip(TEXT("FurtivoParado")), 1, .25f);
-        else if (Speed > 235) A->Loop(Clip(TEXT("Correr")), Speed / 340, .18f, true);
+        else if (Speed > 200) A->Loop(Clip(TEXT("Correr")), Speed / 340, .18f, true);
         else if (Speed > 12) A->Loop(Clip(bHurt ? TEXT("Mancar") : TEXT("Andar")), FMath::Clamp(Speed / (bHurt ? 125 : 150), .45f, 1.5f), .2f, true);
         else if (Me && Me->bWinded) A->Loop(Clip(TEXT("Ofegar")), 1, .35f);
         else if (Stage->Dread(GetActorLocation()) > .45f) A->Loop(Clip(TEXT("Tremer")), 1, .4f);

@@ -3,6 +3,8 @@
 #include "MartPlay.h"
 #include "MartRaccoon.h"
 #include "GameFramework/PlayerState.h"
+#include "Kismet/GameplayStatics.h"
+#include "Rules/Burrow.h"
 #include "Net/UnrealNetwork.h"
 
 AHappyMartState::AHappyMartState() {
@@ -36,7 +38,14 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     }
     Ids=MoveTemp(Incoming);
     for (auto* PC:Players) PC->Slot=Slots.Emplace(PC);
-    Mission.Start(static_cast<unsigned>(Seed),Players.Num());
+    Save=Cast<UMartSave>(UGameplayStatics::LoadGameFromSlot(TEXT("Toca"),0));
+    if (!Save) Save=NewObject<UMartSave>(this);
+    Save->Night=FMath::Clamp(Save->Night,1,999); // the file sits on a player's disk
+    Save->Pantry=FMath::Clamp(Save->Pantry,0,deubicho::Burrow::Shelf);
+    View.Night=Save->Night;
+    View.Pantry=Save->Pantry;
+    View.Best=Save->Best;
+    Mission.Start(static_cast<unsigned>(Seed),Players.Num(),{},Save->Night);
     for (int32 i=0;i<Slots.Num();++i) Drive(i);
     Publish();
     return Mission.State().Running();
@@ -103,7 +112,24 @@ void AHappyMartState::Tick(float DeltaSeconds) {
         if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
     for (int32 i=0;i<Slots.Num();++i) Drive(i);
     Mission.Tick(DeltaSeconds);
+    if (!Mission.State().Running()) Settle();
     Publish();
+}
+
+// Runs once, when the shift ends.
+void AHappyMartState::Settle() {
+    const auto& G=Mission.State();
+    deubicho::Burrow D;
+    D.night=Save->Night;
+    D.pantry=Save->Pantry;
+    D.best=Save->Best;
+    View.bHungry=!D.Settle(G.TotalDelivered(),G.Round.LootTarget,G.Round.Result==EHeistResult::Won);
+    Save->Night=D.night;
+    Save->Pantry=D.pantry;
+    Save->Best=D.best;
+    View.Pantry=D.pantry; // View.Night stays on the night just played
+    View.Best=D.best;
+    if (!UGameplayStatics::SaveGameToSlot(Save,TEXT("Toca"),0)) UE_LOG(LogTemp,Error,TEXT("DEU BICHO!: nao consegui salvar a toca"));
 }
 
 // The pawn moves the crew member while it can walk. Otherwise the rules move the pawn.
@@ -140,6 +166,10 @@ void AHappyMartState::Drive(int32 Index) {
 void AHappyMartState::Clatter(const FVector& Where) {
     const FVector P=Where-AMartStage::World(0,0);
     if (HasAuthority()) Mission.Clatter(P.X,P.Y);
+}
+void AHappyMartState::Spill(const FVector& Where) {
+    const FVector P=Where-AMartStage::World(0,0);
+    if (HasAuthority()) Mission.Spill(P.X,P.Y);
 }
 void AHappyMartState::Trip() { if (HasAuthority()) Mission.Trip(); }
 
@@ -180,6 +210,9 @@ void AHappyMartState::Publish() {
     View.GuardAt=FVector2D(Mission.Body().x,Mission.Body().y);
     View.GuardYaw=float(FMath::RadiansToDegrees(Mission.Heading()));
     View.GuardAct=uint8(Mission.Act());
+    View.Hour=float(Mission.Hour());
+    View.Call=uint8(Mission.Call());
+    View.CallCell=Mission.CallCell();
     View.Wriggle=float(Mission.Wriggle());
     View.Alert=int32(Mission.Alert());
     View.Delivered=G.TotalDelivered();

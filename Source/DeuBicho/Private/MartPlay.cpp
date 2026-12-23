@@ -274,6 +274,10 @@ void AMartStage::ShowItems(const AHappyMartState& State, float Dt) {
             Items[i]->SetWorldLocationAndRotation(FVector(-1655 + Rank % 3 * 26, 668 + Rank / 3 % 2 * 24, Rank / 6 * 34), FRotator(0, Rank * 37, 0));
         }
     }
+    if (V.Call != LastCall) {
+        if (V.Call && Chime) UGameplayStatics::PlaySound2D(this, Chime, .8f);
+        LastCall = V.Call;
+    }
     // The way out opens as the crew holds the dock.
     Lift = FMath::FInterpTo(Lift, V.Outcome > 0 && V.Outcome < 4 ? 1.f : FMath::Clamp(V.Hold, 0.f, 1.f), Dt, 1.6f);
     if (Shutter) Shutter->SetActorLocation(FVector(Shutter->GetActorLocation().X, Shutter->GetActorLocation().Y, Lift * 255));
@@ -433,19 +437,20 @@ void AMartHUD::DrawHUD() {
     };
     const FLinearColor White(1, .95f, .85f), Red(1, .1f, .06f), Gold(1, .72f, .12f), Mint(.35f, 1, .65f), Ink(.01f, .012f, .018f, .78f);
     const auto Card = [&](float X, float Y, float CW, float CH, FLinearColor Edge) { DrawRect(Ink, X, Y, CW, CH); DrawRect(Edge, X, Y, 7 * K, CH); };
-    if (!V.Crew.IsValidIndex(PC->GetSlot())) { DrawRect(FLinearColor::Black, 0, 0, W, H); Text(TEXT("O HAPPYMART FECHOU."), W / 2, H * .42f, White, 44, true); Text(TEXT("Você não."), W / 2, H * .5f, Red, 34, true); return; }
+    if (!V.Crew.IsValidIndex(PC->GetSlot())) { DrawRect(FLinearColor::Black, 0, 0, W, H); Text(TEXT("SEIS BOCAS NA TOCA. DESPENSA QUASE VAZIA."), W / 2, H * .42f, White, 44, true); Text(TEXT("O mercado fechou às 23h. Você tem até as 6h."), W / 2, H * .5f, Red, 28, true); return; }
     const auto& Me = V.Crew[PC->GetSlot()];
     const bool bDragged = Me.Status == int32(ECrewStatus::Captured) && Me.Cell != V.Cage;
     if (V.Outcome != 0) {
         static const TCHAR* Ends[] = {TEXT(""), TEXT("FUGA PERFEITA"), TEXT("FUGA PARCIAL"), TEXT("FUGA DE EMERGÊNCIA"), TEXT("O DIA AMANHECEU"), TEXT("DEU BICHO!")};
-        static const TCHAR* Notes[] = {TEXT(""), TEXT("Ninguém ficou para trás. Ninguém vai acreditar."), TEXT("Dá para o jantar. Não dá para se gabar."), TEXT("Saíram correndo. A comida ficou."), TEXT("Os clientes chegaram. Explique o guaxinim."), TEXT("O Fiscal agradece a preferência.")};
+        static const TCHAR* Notes[] = {TEXT(""), TEXT("Jantar para todo mundo. A caçula guardou um pedaço para você."), TEXT("Tem comida na mesa. E um lugar vazio."), TEXT("Saíram correndo. A comida ficou."), TEXT("Os clientes chegaram. Explique o guaxinim."), TEXT("O Fiscal agradece a preferência.")};
         const int32 E = FMath::Clamp(V.Outcome, 0, 5);
         DrawRect(FLinearColor(0, 0, 0, .82f), 0, 0, W, H);
         DrawRect(E > 3 ? Red : Gold, W * .3f, H * .335f, W * .4f, 5 * K);
         Text(Ends[E], W / 2, H * .355f, E > 3 ? Red : Gold, 92, true);
-        Text(Notes[E], W / 2, H * .49f, White, 26, true, true);
+        Text(V.bHungry ? TEXT("A despensa secou e a família foi embora da toca. Vocês recomeçam da noite 1.") : Notes[E], W / 2, H * .49f, V.bHungry ? Red : White, 26, true, true);
+        Text(FString::Printf(TEXT("noite %d     despensa %d     recorde: noite %d"), V.Night, V.Pantry, V.Best), W / 2, H * .62f, Gold, 24, true);
         Text(FString::Printf(TEXT("%d pontos     comida %d de %d"), V.Score, V.Delivered, V.Required), W / 2, H * .56f, White, 30, true);
-        if (PC->HasAuthority()) Text(TEXT("R   outro turno"), W / 2, H * .68f, Mint, 28, true);
+        if (PC->HasAuthority()) Text(TEXT("R   próxima noite"), W / 2, H * .71f, Mint, 28, true);
         return;
     }
     if (PC->GetViewTarget() == PC->Stage) return; // his face needs no interface
@@ -461,7 +466,7 @@ void AMartHUD::DrawHUD() {
     else if (!V.bEvidence) { Goal = TEXT("Copie a fita da segurança"); Why = TEXT("Alguém vendeu algo depois de fechar."); Pointer(FMart::Security, TEXT("SEGURANÇA")); }
     else if (V.Delivered < V.Required) {
         Goal = Me.PackValue > 0 ? TEXT("Leve a comida para a Doca 07") : TEXT("Roube comida pela loja");
-        Why = Me.PackValue > 0 ? TEXT("Se ele te pegar, você perde a mochila.") : TEXT("Carrinho na canela dele também resolve.");
+        Why = Me.PackValue > 0 ? TEXT("Pesado corre menos. Q larga tudo, e ele para pra arrumar.") : TEXT("Carrinho na canela dele também resolve.");
         if (Me.PackValue > 0) Pointer(FMart::Exit, TEXT("DOCA 07"));
     } else { Goal = TEXT("Todos na Doca 07"); Why = TEXT("Segurem até a porta abrir."); Pointer(FMart::Exit, TEXT("DOCA 07")); }
     Card(34 * K, 34 * K, 520 * K, 128 * K, Gold);
@@ -471,6 +476,19 @@ void AMartHUD::DrawHUD() {
     DrawRect(Gold, 60 * K, 124 * K, 300 * K * FMath::Clamp(float(V.Delivered) / FMath::Max(1, V.Required), 0.f, 1.f), 14 * K);
     Text(FString::Printf(TEXT("%d/%d  +%d"), V.Delivered, V.Required, Me.PackValue), 374 * K, 114 * K, Gold, 18, false);
     if (V.Hold > 0) Text(FString::Printf(TEXT("SEGURA!  %.0f%%"), V.Hold * 100), W / 2, H * .26f, Mint, 52, true);
+    const int32 Minute = FMath::FloorToInt(V.Hour * 60);
+    Text(FString::Printf(TEXT("%02d:%02d"), Minute / 60 % 24, Minute % 60 / 10 * 10), W - 34 * K - 60 * K, 34 * K, V.Hour >= 29 ? Red : White, 40, true);
+    Text(FString::Printf(TEXT("noite %d"), V.Night), W - 34 * K - 60 * K, 92 * K, Gold, 17, true);
+    if (V.Call) {
+        const int32 Aisle = V.CallCell >= 0 ? V.CallCell % Dock::Width / 4 + 1 : 0;
+        const FString Voice = V.Call == uint8(ECall::Midnight) ? TEXT("Atenção, clientes: a luz acabou. Boas compras.")
+            : V.Call == uint8(ECall::Overtime) ? TEXT("Senhor Fiscal, hora extra liberada.")
+            : V.Call == uint8(ECall::Truck) ? TEXT("Fiscal, favor receber o caminhão na Doca 07.")
+            : FString::Printf(TEXT("Limpeza no corredor %d. Repetindo: corredor %d."), Aisle, Aisle);
+        DrawRect(Ink, W / 2 - 430 * K, H * .185f, 860 * K, 50 * K);
+        Text(Voice, W / 2, H * .185f + 8 * K, Gold, 22, true);
+    }
+    if (V.GuardAct == uint8(EFiscalAct::Tidy) && V.Alert) Text(TEXT("ele parou para arrumar a prateleira"), W / 2, H * .25f, Mint, 22, true);
     static const TCHAR* Moods[] = {TEXT(""), TEXT("ele ouviu alguma coisa"), TEXT("CORRE!"), TEXT("ele está te procurando")};
     if (V.Alert > 0 && V.Alert < 4) Text(Moods[V.Alert], W / 2, H * .09f, Red, V.Alert == 2 ? 58 + int32(4 * FMath::Sin(Now * 14)) : 26, true);
     static const TCHAR* Names[] = {TEXT("inteiro"), TEXT("ferido"), TEXT("caído"), TEXT("sangrando"), TEXT("carregado"), TEXT("preso"), TEXT("levantando"), TEXT("morto"), TEXT("tonto"), TEXT("fugiu")};
@@ -507,7 +525,7 @@ void AMartHUD::DrawHUD() {
     if (!Hint.IsEmpty()) { DrawRect(Ink, W / 2 - 250 * K, H * .76f, 500 * K, 52 * K); Text(Hint, W / 2, H * .76f + 7 * K, Mint, 24, true); }
     if (PC->GetPawn<AMartRaccoon>() && PC->GetPawn<AMartRaccoon>()->Voice > 150) Text(TEXT("ele pode te ouvir"), W - 220 * K, H - 112 * K, Red, 17, false);
     if (Now < 22 || PC->IsInputKeyDown(EKeys::Tab)) {
-        Text(TEXT("WASD andar    Shift correr    C agachar    Espaço pular    E usar    Clique arremessar"), W / 2, H - 78 * K, White, 17, true, true);
+        Text(TEXT("WASD andar    Shift correr    C agachar    Espaço pular    E usar    Clique arremessar    Q largar a comida"), W / 2, H - 78 * K, White, 17, true, true);
         Text(TEXT("[ ] sensibilidade    - = campo de visão    M câmera calma    N microfone    Tab mostra isto de novo"), W / 2, H - 46 * K, FLinearColor(1, 1, 1, .6f), 14, true, true);
     }
 }

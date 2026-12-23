@@ -58,7 +58,7 @@ static Night play(unsigned seed,bool flees) {
       const double left=std::hypot(to.x-here.x,to.y-here.y);
       const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
       const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
-      const double go=std::min(left,.05*(me.Fallen() ? M::CrawlPace : M::Pace(pace)));
+      const double go=std::min(left,.05*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
       if (left>1) m.Place(0,here.x+(to.x-here.x)*go/left,here.y+(to.y-here.y)*go/left,pace,true);
       else {
         m.Place(0,here.x,here.y,pace,false);

@@ -59,6 +59,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Pick;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Thud;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Clang;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chime;
 
     float Fear = 0, Hurt = 0;
 private:
@@ -78,7 +79,7 @@ private:
     FVector GuardPos = FVector::ZeroVector;
     float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100, Lift = 0;
     int32 LastAlert = 0;
-    uint8 LastAct = 0;
+    uint8 LastAct = 0, LastCall = 0;
     FName Idle = TEXT("F_Procurar");
     TMap<int32, FVector> Shown; // where each item was last drawn, so a grab can be seen
     TMap<int32, float> Flying;

@@ -5,7 +5,9 @@
 #include "Rules/RespawnSelection.h"
 
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
-enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag };
+enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag, Tidy };
+// What the store's loudspeaker is saying.
+enum class ECall : uint8 { None, Midnight, Overtime, Truck, Spill };
 
 namespace deubicho {
 struct Point { double x=0,y=0; }; // cm, origin at the centre of cell 0
@@ -41,6 +43,8 @@ public:
   static constexpr double Reach=125,Hauling=240;
   // cm per second. The pawn and the rehearsal share these.
   static constexpr double Pace(EStealthMove s) { return s==EStealthMove::Run ? 340 : s==EStealthMove::Walk ? 150 : 80; }
+  // A full pack is slower than he is. Greed has to be a choice.
+  static constexpr double Burden(int carried) { return carried<=2 ? 1 : carried>=12 ? .7 : 1-.03*(carried-2); }
   static constexpr double CrawlPace=60,CarryPace=100;
   // Real movement. The server owns the pawn and reports where it stands.
   bool Place(int m,double x,double y,EStealthMove stance,bool moving) {
@@ -68,6 +72,16 @@ public:
   int Cargo() const { return cargo; }
   double Wriggle() const { return double(wriggle)/Fight; }
   int Tosses(int m) const { return distractions[m]; }
+  double Hour() const { return 23+ticks*Step*7/Limit; }
+  ECall Call() const { return ticks<callEnds ? call : ECall::None; }
+  int CallCell() const { return callCell; }
+  // A shelf came down. Four seconds later the loudspeaker tells everyone where, him included.
+  void Spill(double x,double y) {
+    const int c=CellAt({x,y});
+    if (ticks<=Calm || spill>=0 || !floor.Open(c)) return;
+    spill=c;
+    spillAt=ticks+80;
+  }
   void Clatter(double x,double y) { // also a player's own voice
     const int c=CellAt({x,y});
     if (c>=0 && ticks>Calm && floor.Hears(guard,c,EStealthMove::Run,true)) noise=c;
@@ -85,9 +99,10 @@ public:
   bool DoorClosed() const { return floor.ClosedDoor==Door; }
   bool Connect(int m,bool on) { return game.Connect(m,on); }
 
-  void Start(unsigned seed,int count,Tuning rules={}) {
+  void Start(unsigned seed,int count,Tuning rules={},int night=1) {
     *this=HappyMart{};
-    game.Start(UHeistRules::ForCrew(count,0).LootTarget,count,rules);
+    night=std::clamp(night,1,99);
+    game.Start(UHeistRules::ForCrew(count,0).LootTarget+2*std::min(night-1,5),count,rules);
     rng=seed;
     cage=Next()%2 ? Dock::Index(0,0) : Dock::Index(16,0);
     guard=Next()%2 ? Dock::Index(8,0) : Dock::Index(15,1);
@@ -95,10 +110,10 @@ public:
     floor.ClosedDoor=Next()%2 ? Door : -1;
     auto paths=floor.Route(Exit);
     std::vector<Spawn> sites;
-    // Nine shelves out of the possible ones, so no two nights ask for the same walk. The heavy one waits on its pallet.
+    // Nine shelves (more on later nights) out of the possible ones, so no two nights ask for the same walk. The heavy one waits on its pallet.
     std::vector<int> stock;
     for (int p=1; p<Dock::Count; ++p) if (floor.Tile(p)=='L' && p!=Pallet && paths.Distance[p]>5) stock.push_back(p);
-    for (int i=0; i<9 && i<int(stock.size()); ++i) {
+    for (int i=0; i<8+std::min(night,7) && i<int(stock.size()); ++i) {
       std::swap(stock[i],stock[i+Next()%(stock.size()-i)]);
       game.Loot.Add(stock[i],2+int(Next()%2),false,stock[i]);
     }
@@ -114,7 +129,6 @@ public:
       at[i]=Centre(int(*p));
       for (auto& site:sites) if (site.id==*p) site.occupied=true;
     }
-    outage=1200+int(Next()%1800);
     medical=Next()%2 ? Dock::Index(4,4) : Dock::Index(12,4);
     spare=Next()%2 ? Dock::Index(15,5) : Dock::Index(1,5);
   }
@@ -139,7 +153,14 @@ public:
         return true;
       case Command::Aid: return !Danger() && game.Rescue(m,target);
       case Command::Carry: return game.Carry(m,target);
-      case Command::Release: game.Interrupt(m); return true;
+      case Command::Release: {
+        // Hands first, then the bag. He cannot stand food on the floor, so a dropped haul buys time.
+        bool busy=game.Passenger(m)>=0;
+        for (int i=0;i<game.Humans;++i) busy|=game.Crew[i].helper==m;
+        game.Interrupt(m);
+        if (!busy && a.Standing()) game.Drop(m);
+        return true;
+      }
       default: break;
     }
     if (!game.Free(m)) return false;
@@ -195,15 +216,21 @@ public:
     }
   }
 private:
-  static constexpr double Step=.05,Limit=900;
+  static constexpr double Step=.05,Limit=600;
+  // The shift runs from 23:00 to 06:00. Hours past midnight count on from 24.
+  static constexpr int At(int hour) { return int((hour-23)*Limit/7/Step); }
+  bool Late() const { return ticks>=At(26); }
+  void Announce(ECall what,int cell=-1) { call=what; callCell=cell; callEnds=ticks+120; }
+  int callCell=-1;
   // Ticks of 50 ms: 20 s asleep, 1 s of warning, .55 s of wind-up, 3 s to run after a blow.
-  static constexpr int Calm=400,Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14;
+  static constexpr int Calm=400,Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14,Order=50;
   FHeistSession game;
   Dock::FFloor floor;
   FFiscalAlert alert;
   unsigned rng=0;
   int guard=0,victim=0,cage=0,facing=Dock::Down,clue=-1,noise=-1,medical=-1,spare=-1;
-  int outage=0, immunity[4]={};
+  int immunity[4]={}, spill=-1, spillAt=0, callEnds=0;
+  ECall call=ECall::None;
   int distractions[4]={2,2,2,2},ticks=0,timer=0,gaze=0,steady=0,cargo=-1,wriggle=0;
   bool slipped[4]={};
   Point at[4],body,quarry;
@@ -235,8 +262,9 @@ private:
     if (passenger>=0) game.Crew[passenger].cell=next;
     if (passenger>=0) at[passenger]=at[m];
     const bool loaded=passenger>=0 || game.Bags[m].bCarryingHeavy;
+    const bool rattles=loaded || game.Bags[m].Carried>=8;
     hidden[m]=!loaded && stance==EStealthMove::Crouch && floor.Tile(next)=='H';
-    if (floor.Hears(guard,next,stance,loaded)) noise=next;
+    if (floor.Hears(guard,next,stance,rattles)) noise=next;
     game.SetInZone(m,next==Exit);
   }
   static double Gap(Point a,Point b) { return std::hypot(a.x-b.x,a.y-b.y); }
@@ -308,6 +336,13 @@ private:
         Begin(EFiscalAct::Strike,Windup);
         return;
       }
+    for (int i=0;i<game.Loot.Count;++i) {
+      auto& item=game.Loot.Items[i];
+      if (item.State!=ELootState::World || item.Cell!=guard || item.Cell==item.Id || guard==Exit) continue;
+      item.Cell=item.Id; // back where it belongs
+      Begin(EFiscalAct::Tidy,Order);
+      return;
+    }
     constexpr int route[]={1,15,86,100,173,185};
     if (clue<0 || !floor.Open(clue)) clue=route[Next()%6];
     Dock::FFloor mine=floor;
@@ -321,7 +356,7 @@ private:
       if (alert.State==EFiscalState::Patrol) clue=route[Next()%6];
       return;
     }
-    Advance(to,Danger() ? 300 : alert.State==EFiscalState::Patrol ? 135 : 190);
+    Advance(to,Danger() ? (Late() ? 320 : 300) : alert.State==EFiscalState::Patrol ? (Late() ? 165 : 135) : 190);
   }
   void Advance(Point to,double pace) {
     const double left=Gap(body,to);
@@ -344,8 +379,12 @@ private:
   }
   void Simulate() {
     if (++ticks>=int(Limit/Step)) { game.ExpireMission(); return; }
-    if (ticks==outage) game.Power.setGenerator(false);
+    if (ticks==At(24)) game.Power.setGenerator(false);
     lock=std::max(0.,lock-Step);
+    if (ticks==At(24)) Announce(ECall::Midnight);
+    if (ticks==At(26)) Announce(ECall::Overtime);
+    if (ticks==At(29)) { Announce(ECall::Truck); noise=Exit; } // he goes to meet the truck, right where you leave
+    if (spill>=0 && ticks>=spillAt) { Announce(ECall::Spill,spill); noise=spill; spill=-1; }
     if (lock<1e-8) lock=0;
     int seen=-1;
     bool close=false;

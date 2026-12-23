@@ -21,3 +21,6 @@ t = T_(.35); salva('Pega', np.sin(2*np.pi*(520+900*t)*t)*np.exp(-t*10)+bp(r.norm
 t = T_(.45); salva('Baque', bumbo(t, 95)*.9+bp(r.normal(size=len(t)), 150, 900)*np.exp(-t*22), .8)
 t = T_(.9); salva('Lata', sum(np.sin(2*np.pi*k*t)*np.exp(-t*(7+k/420))/(1+i*.4) for i, k in enumerate((610, 1430, 2270, 3190, 4710)))+bp(r.normal(size=len(t)), 1500, 7000)*np.exp(-t*40)*1.5, .75)
 t = T_(4); x = bp(r.normal(size=len(t)), 250, 1500)*np.clip(np.sin(2*np.pi*t/2), 0, 1)**2+.45*bp(r.normal(size=len(t)), 120, 700)*np.clip(-np.sin(2*np.pi*t/2), 0, 1)**1.5*(1+np.sin(2*np.pi*27*t)); salva('Respiro', laco(x, .4), .7)
+t = T_(1.6); x = np.zeros(len(t))
+for em, f in ((0, 659.3), (.32, 523.3), (.64, 587.3)): q = T_(.9); poe(x, em, (np.sin(2*np.pi*f*q)+.35*np.sin(2*np.pi*f*2.01*q))*np.exp(-q*4.5))
+x = bp(np.tanh(x*2.2), 420, 3200)+.03*bp(r.normal(size=len(t)), 800, 3000); salva('Chamada', x, .7)   # alto-falante rachado
