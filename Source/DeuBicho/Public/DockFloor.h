@@ -35,7 +35,7 @@ struct FRoute {
 struct FFloor {
     // # shelves, H hide under counter, L food within reach of a shelf, E dock, M metal grate.
     static constexpr char Rows[Height][Width + 1] = {
-        "H.L.L...M...L.L.H",
+        "H.L.L...M...L.L..",
         "L.....#.M.#......",
         "..###.#...#L###.L",
         "H.###.#LL.#.###.H",
@@ -48,6 +48,14 @@ struct FFloor {
         "....H..LM.L.H...H"
     };
     int ClosedDoor = -1;
+    // The Fiscal's room: cells 0-1 by 0-1, behind the butcher. A way in from the aisle, another along the cold wall.
+    static constexpr bool Den(int p) { return p >= 0 && p % Width < 2 && p / Width < 2; }
+    // Thin walls stand between two cells, in either order.
+    static constexpr bool Walled(int a, int b) {
+        const int lo = a < b ? a : b, hi = a < b ? b : a;
+        return (lo == Index(1, 0) && hi == Index(2, 0)) || (lo == Index(1, 1) && hi == Index(1, 2));
+    }
+    bool Pass(int a, int b) const { return Open(b) && !Walled(a, b); }
     bool bTables = false; // O Fiscal walks around the counters, the crew crawls under them
     char Tile(int p) const { return p >= 0 && p < Count ? Rows[p / Width][p % Width] : '#'; }
     bool Open(int p) const { return Tile(p) != '#' && p != ClosedDoor && !(bTables && Tile(p) == 'H'); }
@@ -75,7 +83,7 @@ struct FFloor {
             const int p = queue[i];
             for (int d = 0; d < 4; ++d) {
                 const int n = Neighbor(p, d);
-                if (!Open(n) || r.Valid(n)) continue;
+                if (!Pass(p, n) || r.Valid(n)) continue;
                 r.Distance[n] = r.Distance[p] + 1;
                 r.Next[n] = p;
                 queue[end++] = n;
@@ -95,10 +103,14 @@ struct FFloor {
         int ix = 0, iy = 0;
         while (ix < nx || iy < ny) {
             const int edge = (2 * ix + 1) * ny - (2 * iy + 1) * nx;
-            if (edge == 0 && (!Open(Index(x + sx, y)) || !Open(Index(x, y + sy)))) return false;
+            const int from = Index(x, y);
+            if (edge == 0) {
+                const int side = Index(x + sx, y), other = Index(x, y + sy), to = Index(x + sx, y + sy);
+                if (!Pass(from, side) || !Pass(from, other) || Walled(side, to) || Walled(other, to)) return false;
+            }
             if (edge <= 0) { x += sx; ++ix; }
             if (edge >= 0) { y += sy; ++iy; }
-            if (!Open(Index(x, y))) return false;
+            if (!Pass(from, Index(x, y))) return false;
         }
         return true;
     }

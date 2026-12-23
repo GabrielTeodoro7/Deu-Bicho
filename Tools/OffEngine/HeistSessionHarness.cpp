@@ -79,9 +79,24 @@ int main() {
   s.OnDowned(0);CHECK(s.Outcome==E::Defeat);
   s.Start(8,1);s.OnDowned(0);CHECK(s.Running() && s.SelfHelp(0));advance(s,20);
   s.OnDowned(0);CHECK(s.Outcome==E::Defeat && !s.SelfHelp(0));
-  s.Start(8,1);s.OnCaught(0,2);CHECK(s.Running() && !s.SelfHelp(0));
-  s.Crew[0].cell=2;CHECK(s.SelfHelp(0));advance(s,20);
-  s.OnCaught(0,2);CHECK(s.Outcome==E::Defeat);
+  // The cage keeps, it does not kill: alone in there the night goes on, and nothing in it can hurt him.
+  s.Start(8,1);s.OnCaught(0,2);CHECK(s.Running() && !s.SelfHelp(0) && !s.Escape(0));
+  s.Crew[0].cell=2;s.Damage(0);advance(s,20*300);
+  CHECK(s.Running() && s.Caged(0) && !s.SelfHelp(0) && s.Escape(0) && !s.Escape(0));advance(s,20);CHECK(s.Active(0));
+  s.OnCaught(0,2);s.Crew[0].cell=2;CHECK(s.Running());s.ExpireMission();CHECK(s.Outcome==E::Incomplete);
+  s.Start(8,2);s.OnCaught(1,2);s.Crew[1].cell=2;s.OnDowned(0);CHECK(s.Running()); // one inside is still hope
+  { // a store with a cage collects whoever nobody helped, and locks up his food in the same room
+    s=ready();s.Cage=5;s.Vault=6;s.Rules.bleed=3;CHECK(s.PickUp(1,2,0));s.OnDowned(1);advance(s,60);
+    CHECK(s.Caged(1) && s.Crew[1].cell==5 && !s.Bags[1].Carried && s.Loot.Items[1].Cell==6 && s.Crew[1].jailed==1);
+    s.OnDowned(0);CHECK(s.Running());advance(s,61);CHECK(s.Running() && s.Caged(0)); // both: still not over
+    CHECK(s.Escape(0));advance(s,20);s.Fuse=true;CHECK(s.ReturnAtCounter(0,1,5) && s.Crew[1].state==S::Recovering);advance(s,20);
+    s.Power.setGenerator(true);s.OnCaught(1,5);s.Jail(1);CHECK(s.Crew[1].Lock()==1.5 && s.Rescue(0,1));
+    advance(s,80);CHECK(s.Caged(1));advance(s,10);CHECK(s.Crew[1].state==S::Recovering);
+  }
+  { // through the bars, never through a wall
+    s.Start(8,2);const int c=Dock::Index(1,0);s.OnCaught(1,c);s.Crew[1].cell=c;
+    s.Crew[0].cell=Dock::Index(2,0);CHECK(!s.Rescue(0,1));s.Crew[0].cell=Dock::Index(0,0);CHECK(s.Rescue(0,1));
+  }
   s=ready();s.Rules.bleed=3;
   s.PickUp(1,2,0);s.OnDowned(1);CHECK(s.Rescue(0,1));advance(s,60);
   CHECK(s.Crew[1].state==S::Dead && !s.ReturnAtCounter(0,1,0));
@@ -94,9 +109,11 @@ int main() {
   s=ready();advance(s,59);CHECK(s.Running());advance(s,1);
   CHECK(s.Outcome==E::Perfect && s.Crew[1].state==S::Extracted);
   int full=s.Score;advance(s,100);CHECK(s.Score==full && !s.Connect(0,false));
-  s=ready();advance(s,59);s.OnCaught(1,1);advance(s,64);CHECK(s.Progress()==0);
+  s=ready();advance(s,59);s.OnCaught(1,1);advance(s,64);CHECK(s.Progress()==0 && s.Crew[1].state==S::Captured);
   s.SetEmergency(true);s.Evidence=false;advance(s,60);CHECK(s.Running());
   s.Evidence=true;advance(s,60);CHECK(s.Outcome==E::Emergency && s.Score<full/2);
+  s=ready();s.OnCaught(1,2);advance(s,60);CHECK(s.Running());s.Crew[1].cell=2; // on the way there they can still wait; behind bars they can be left
+  advance(s,61);CHECK(s.Outcome==E::Partial && s.Crew[1].state==S::Captured && s.Score==full/2);
   s=ready();advance(s,40);s.Power.setGenerator(false);advance(s,60);CHECK(s.Progress()==0);
   s.Power.setGenerator(true);advance(s,50);s.Connect(1,false);s.Connect(1,true);
   CHECK(s.Progress()==0 && s.TotalDelivered()==2);s.SetInZone(1,true);

@@ -48,6 +48,9 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) float SecondsLeft = 0;
     UPROPERTY(BlueprintReadOnly) float AidSeconds = 0;
     UPROPERTY(BlueprintReadOnly) float Stamina = 0;
+    UPROPERTY(BlueprintReadOnly) float Picking = 0; // the cage lock from the inside, 0 to 1
+    UPROPERTY(BlueprintReadOnly) bool bCanPick = false; // nobody else is coming
+    UPROPERTY(BlueprintReadOnly) float Charge = 1; // of the narrow beam, 0 until it cools down
     UPROPERTY(BlueprintReadOnly) float Warmth = 100; // below 50 the teeth chatter
     UPROPERTY(BlueprintReadOnly) bool bConnected = false;
     UPROPERTY(BlueprintReadOnly) bool bKit = false;
@@ -57,6 +60,7 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) bool bStale = false; // he has learnt this hiding place
     UPROPERTY(BlueprintReadOnly) int32 Locker = -1; // shut inside this one
     UPROPERTY(BlueprintReadOnly) bool bFound = false; // and he knows it
+    UPROPERTY(BlueprintReadOnly) int32 Hero = 0; // 0 Bandit, 1 Chonky, 2 Sneaky, 3 Sparky
     UPROPERTY(BlueprintReadOnly) int32 Bot = -1; // personality of a computer raccoon, -1 for people
     UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
 };
@@ -100,6 +104,9 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) uint8 Call = 0; // loudspeaker, see ECall
     UPROPERTY(BlueprintReadOnly) int32 CallCell = -1;
     UPROPERTY(BlueprintReadOnly) int32 Night = 1;
+    UPROPERTY(BlueprintReadOnly) int32 Hardness = 1; // deubicho::EMode
+    UPROPERTY(BlueprintReadOnly) bool bHumming = false; // the trainee, wherever he walks
+    UPROPERTY(BlueprintReadOnly) bool bFading = false; // the generator is about to give up
     UPROPERTY() TArray<int32> Book; // the campaign, see UMartSave
     UPROPERTY() TArray<int32> Scars; // from earlier nights, see UMartSave
     UPROPERTY(BlueprintReadOnly) int32 Supper = 0; // ESupper
@@ -162,6 +169,8 @@ private:
     bool Choose();
     void Tell();
     bool Dial();
+    bool Point(FVector2D& Where, FVector2D& Screen); // true when the mouse moved
+    FVector2D Pointer = FVector2D(-1);
     bool Menu();
     void SetVolume();
     void Again();
@@ -183,6 +192,13 @@ public:
     UPROPERTY(Config) int32 Volume = 10;
     bool bMenu = false;
     int32 Row = 0;
+    UPROPERTY(Config) int32 Hero = 0; // who this player likes to be
+    UFUNCTION(Server, Reliable) void ServerHero(int32 Who);
+    UPROPERTY(Config) int32 Hardness = 1; // deubicho::EMode, the host's choice
+    int32 Button = 0, Chapter = 1; // the title's strip, and the night waiting behind it
+    static constexpr int32 Buttons = 7; // play, partners, how hard, open a room, join one, settings, quit
+    static FBox2D ButtonBox(int32 Which, float W, float H);
+    static FBox2D CardBox(int32 Which, int32 Picked, float W, float H);
     static int32 Quality();
     FString Notice;
     bool bDialing = false;
@@ -208,7 +224,7 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="HappyMart")
-    bool BeginShift(const TArray<AMartController*>& Players, int32 Seed, int32 Buddies = 0);
+    bool BeginShift(const TArray<AMartController*>& Players, int32 Seed, int32 Buddies = 0, int32 Hardness = 1);
     void Order(EBuddyOrder What);
     void Pilot();
     void Finish(int32 Food);
@@ -244,6 +260,7 @@ private:
     void Note(); // a diary of the computer raccoons, in the log
     UFUNCTION(NetMulticast, Reliable) void Omen(uint8 What, FVector_NetQuantize Where, uint8 Who);
     deubicho::Buddy Minds[4];
+    int32 Roles[4] = {0, 1, 2, 3}; // which of the four each slot plays
     bool bPilot = false;
     EBuddyOrder Errand = EBuddyOrder::Auto;
     TWeakObjectPtr<class AMartRaccoon> Bots[4];

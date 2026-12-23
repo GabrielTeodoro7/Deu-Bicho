@@ -29,7 +29,7 @@
 
 using FMart = deubicho::HappyMart;
 using EStatus = ECrewStatus;
-static constexpr float Beam = 30000;
+static constexpr float Beam = 80000;
 static bool Down(int32 S) { return S == int32(EStatus::Downed) || S == int32(EStatus::Bleeding); }
 static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32(EStatus::Wounded) || S == int32(EStatus::Recovered); }
 
@@ -238,17 +238,30 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Torch->SetIntensity(Beam);
     Torch->SetAttenuationRadius(2400);
     Torch->SetInnerConeAngle(11);
-    Torch->SetOuterConeAngle(33);
+    Torch->SetOuterConeAngle(17);
     Torch->SetLightColor(FLinearColor(1, .9f, .72f));
     Torch->SetSourceRadius(2);
     Torch->SetVolumetricScatteringIntensity(1.5f);
     Torch->SetVisibility(false);
+    Spill = CreateDefaultSubobject<USpotLightComponent>(TEXT("Spill"));
+    Spill->SetupAttachment(Torch);
+    Spill->SetAttenuationRadius(1700);
+    Spill->SetInnerConeAngle(14);
+    Spill->SetOuterConeAngle(44);
+    Spill->SetLightColor(FLinearColor(1, .86f, .66f));
+    Spill->SetCastShadows(false);
+    Spill->SetVisibility(false);
     Paw = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Paw"));
     Paw->SetupAttachment(Camera);
     Paw->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Paw->SetCastShadow(false);
     Paw->SetOnlyOwnerSee(true);
     Paw->SetVisibility(false);
+    Held = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Held"));
+    Held->SetupAttachment(GetMesh(), TEXT("maoD"));
+    Held->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Held->SetCastShadow(false);
+    Held->SetVisibility(false);
 }
 
 void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
@@ -256,9 +269,11 @@ void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
     DOREPLIFETIME(AMartRaccoon, Slot);
     DOREPLIFETIME(AMartRaccoon, Cart);
     DOREPLIFETIME(AMartRaccoon, Kind);
+    DOREPLIFETIME(AMartRaccoon, Hero);
     DOREPLIFETIME(AMartRaccoon, bRiding);
     DOREPLIFETIME_CONDITION(AMartRaccoon, Voice, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AMartRaccoon, bLamp, COND_SkipOwner);
+    DOREPLIFETIME_CONDITION(AMartRaccoon, bNarrow, COND_SkipOwner);
 }
 
 void AMartRaccoon::BeginPlay() {
@@ -268,6 +283,7 @@ void AMartRaccoon::BeginPlay() {
     GetMesh()->SetSkeletalMesh(Stage->Raccoon);
     GetMesh()->bCastHiddenShadow = true; // his own shadow stays when his body is hidden from him
     Paw->SetStaticMesh(Stage->Torch);
+    Held->SetStaticMesh(Stage->Lantern);
     GetMesh()->SetAnimInstanceClass(UMartAnim::StaticClass());
     if (Stage->Skin) for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) GetMesh()->SetMaterial(i, Stage->Coat ? Stage->Coat : Stage->Skin);
 }
@@ -393,10 +409,14 @@ void AMartRaccoon::Wheel(float Dt) {
 
 bool AMartRaccoon::FirstPerson() const {
     const auto* Me = Self();
-    return bEyes && Me && (Upright(Me->Status) || Down(Me->Status));
+    return bEyes && Me && (Upright(Me->Status) || Down(Me->Status) || (Me->Status == int32(EStatus::Captured) && !Dragged())); // behind the bars he looks through his own eyes
 }
 
-void AMartRaccoon::ServerView_Implementation(bool bFirst, bool bLight) { bEyes = bFirst; bLamp = bLight; }
+void AMartRaccoon::ServerView_Implementation(bool bFirst, bool bLight, bool bTight) { bEyes = bFirst; bLamp = bLight; bNarrow = bLight && bTight; }
+bool AMartRaccoon::Lights(const FVector& Where) const {
+    const FVector To = Where - Torch->GetComponentLocation();
+    return Torch->IsVisible() && To.SizeSquared() < FMath::Square(FMath::Lerp(1500.f, 2600.f, Squeeze)) && FVector::DotProduct(To.GetSafeNormal(), Aim.Vector()) > FMath::Lerp(.9f, .975f, Squeeze);
+}
 
 void AMartRaccoon::Struck(const FVector& From) {
     const FVector Away = (GetActorLocation() - From).GetSafeNormal2D();
@@ -408,6 +428,7 @@ void AMartRaccoon::Jolt(const FVector& From) {
     RollSpeed += (Side >= 0 ? -1 : 1) * 260;
     NodSpeed -= 190;
     Trauma = 1;
+    Aim += FRotator(-35, Side >= 0 ? -70 : 70, 0); // the light flies off with the hand
 }
 
 bool AMartRaccoon::IsRunning() const {
@@ -448,8 +469,8 @@ void AMartRaccoon::Drive(const FVector& Stick, bool bRun, bool bCrouch, float Fo
     Nod += NodSpeed * FMath::Min(Dt, .03f);
     Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob * E));
     Glow->SetVisibility(true);
-    Glow->SetIntensity(bTaken ? 900 : FMath::Lerp(260.f, 110.f, E));
-    Glow->SetAttenuationRadius(bTaken ? 800 : 520);
+    Glow->SetIntensity(Dragged() ? 420 : FMath::Lerp(260.f, 110.f, E));
+    Glow->SetAttenuationRadius(Dragged() ? 700 : 520);
     // Seen from outside but squeezed against a wall, the camera would sit inside his head.
     GetMesh()->SetOwnerNoSee(E > .55f || FVector::Dist(Camera->GetComponentLocation(), Arm->GetComponentLocation()) < 58);
     const bool bPaw = E > .9f && !bFlat && Paw->GetStaticMesh();
@@ -505,14 +526,27 @@ void AMartRaccoon::Tick(float Dt) {
         if (Talker) { Talker->Settings.ComponentToAttachTo = GetMesh(); Talker->Settings.AttenuationSettings = Stage->GetNear(); }
     }
     Wheel(Dt);
-    if (Kind >= 0) {
-        if (!bDressed) { // same species, different people
-            bDressed = true;
-            static const FLinearColor Hood[] = {{.05f, .16f, .75f}, {.85f, .6f, .06f}, {.04f, .42f, .16f}, {.9f, .24f, .03f}, {.36f, .1f, .62f}, {.05f, .55f, .6f}};
-            static const FVector Build[] = {{1.1, 1.05, 1.06}, {.9, .92, .92}, {.95, .95, 1}, {1.2, 1.24, .97}, {1, 1, .97}, {.96, .96, 1.04}};
-            GetMesh()->SetRelativeScale3D(Build[Kind % 6] * .85);
-            for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) if (auto* M = GetMesh()->CreateDynamicMaterialInstance(i)) M->SetVectorParameterValue(TEXT("Tinta"), Hood[Kind % 6]);
+    if (Dressed != Hero) { // the four of the poster: red, green and glasses, yellow and the cap, purple and the headphones
+        Dressed = Hero;
+        static const FLinearColor Hood[] = {{1, .08f, .06f}, {.12f, .42f, .16f}, {.95f, .55f, .06f}, {.42f, .16f, .7f}};
+        static const FVector Build[] = {{1.05, 1.02, 1.05}, {1.18, 1.2, .97}, {.95, .95, 1.01}, {.94, .94, .94}};
+        const int32 h = FMath::Clamp(Hero, 0, 3);
+        GetMesh()->SetRelativeScale3D(Build[h] * .85);
+        for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) if (auto* M = GetMesh()->CreateDynamicMaterialInstance(i)) M->SetVectorParameterValue(TEXT("Tinta"), Hood[h]);
+        for (auto& W : Worn) if (W) W->DestroyComponent();
+        Worn.Empty();
+        if (h > 0 && Stage->Wardrobe.IsValidIndex(h - 1) && Stage->Wardrobe[h - 1] && GetMesh()->GetSkeletalMeshAsset()) { // sculpted on the head at rest
+            auto* W = NewObject<UStaticMeshComponent>(this);
+            W->SetStaticMesh(Stage->Wardrobe[h - 1]);
+            W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            W->SetupAttachment(GetMesh(), TEXT("cabeca"));
+            W->SetRelativeTransform(FTransform(GetMesh()->GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(TEXT("cabeca"))).Inverse());
+            W->RegisterComponent();
+            Worn.Add(W);
         }
+    }
+    for (auto& W : Worn) if (W) { W->SetOwnerNoSee(GetMesh()->bOwnerNoSee); W->SetHiddenInGame(GetMesh()->bHiddenInGame); }
+    if (Kind >= 0) {
         const double T = GetWorld()->GetTimeSeconds();
         Voice = T < WordsEnd - 1 ? uint8(130 + 110 * FMath::Abs(FMath::Sin(T * 13))) : 0;
     }
@@ -575,19 +609,15 @@ void AMartRaccoon::Chill() {
     Haze->SetScalarParameterValue(TEXT("Forca"), .34f * FMath::Square(FMath::Clamp(1 - Age / .75f, 0.f, 1.f)));
 }
 
-// The Fiscal's fist holds the right ankle. Everything past it is dead weight on a rope: it swings wide, scrapes and hits things.
-void AMartRaccoon::Pull(float Dt) {
-    auto* M = GetMesh();
-    const FVector Fist = Stage->Grip();
-    constexpr float Length = 64, Thick = 13;
-    Dt = FMath::Min(Dt, .033f);
-    if (!bPulled) { bPulled = true; Grab = 0; Head = M->GetSocketLocation(TEXT("cabeca")); HeadSpeed = FVector::ZeroVector; }
-    const FVector Was = Head;
-    HeadSpeed.Z -= 980 * Dt;
-    if (Head.Z < Thick + 4) { HeadSpeed.X *= FMath::Exp(-3.5f * Dt); HeadSpeed.Y *= FMath::Exp(-3.5f * Dt); } // floor friction
-    FVector To = Head + HeadSpeed * Dt;
+// He is on a chain: shackled by the right ankle, behind the Fiscal, on the floor. Two weights on a rope, the foot and the head; both swing wide, scrape and hit things.
+bool AMartRaccoon::Weigh(FVector& At, FVector& Speed, const FVector& Anchor, float Length, float Dt) {
+    constexpr float Thick = 13;
+    const FVector Was = At;
+    Speed.Z -= 980 * Dt;
+    if (At.Z < Thick + 4) { Speed.X *= FMath::Exp(-3.5f * Dt); Speed.Y *= FMath::Exp(-3.5f * Dt); } // floor friction
+    FVector To = At + Speed * Dt;
     for (int32 i = 0; i < 2; ++i) {
-        To = Fist + (To - Fist).GetSafeNormal() * FMath::Min(Length, float(FVector::Dist(To, Fist)));
+        To = Anchor + (To - Anchor).GetSafeNormal() * FMath::Min(Length, float(FVector::Dist(To, Anchor)));
         To.Z = FMath::Max(To.Z, Thick);
     }
     FHitResult Hit;
@@ -595,24 +625,36 @@ void AMartRaccoon::Pull(float Dt) {
     Skip.AddIgnoredComponent(Stage->Bulk());
     FCollisionObjectQueryParams What;
     What.AddObjectTypesToQuery(ECC_WorldStatic); What.AddObjectTypesToQuery(ECC_WorldDynamic); What.AddObjectTypesToQuery(ECC_PhysicsBody);
+    bool bThud = false;
     if (GetWorld()->SweepSingleByObjectType(Hit, Was, To, FQuat::Identity, What, FCollisionShape::MakeSphere(Thick - 2), Skip) && !Hit.bStartPenetrating && Hit.ImpactNormal.Z < .6f) {
-        const float Knock = -FVector::DotProduct(HeadSpeed, Hit.ImpactNormal), Now = GetWorld()->GetTimeSeconds();
+        const float Knock = -FVector::DotProduct(Speed, Hit.ImpactNormal), Now = GetWorld()->GetTimeSeconds();
         if (Hit.Component.IsValid() && Hit.Component->IsSimulatingPhysics()) Hit.Component->AddImpulseAtLocation((To - Was) / FMath::Max(Dt, .001f) * 5, Hit.ImpactPoint);
         To = Hit.Location + FVector::VectorPlaneProject(To - Hit.Location, Hit.ImpactNormal);
+        if (FVector::Dist(To, Anchor) > Length * 1.35f) To = Anchor + (To - Anchor).GetSafeNormal() * Length; // round the corner rather than stretch
         if (Knock > 110 && Now > NextThud) {
+            bThud = true;
             NextThud = Now + .35f;
             Stage->Sound(Stage->Thud, Hit.ImpactPoint, FMath::Clamp(Knock / 400, .25f, .9f), FMath::FRandRange(1.f, 1.25f));
             Trauma = FMath::Min(1.f, Trauma + FMath::Clamp(Knock / 700, .1f, .5f));
         }
     }
-    HeadSpeed = ((To - Was) / FMath::Max(Dt, .001f)).GetClampedToMaxSize(900);
-    Head = To;
-    const FVector Body = (Head - Fist).GetSafeNormal(), Belly = FMath::Abs(Body.Z) > .95f ? FRotator(0, Stage->GuardFacing(), 0).Vector() : -FVector::UpVector;
+    Speed = ((To - Was) / FMath::Max(Dt, .001f)).GetClampedToMaxSize(900);
+    At = To;
+    return bThud;
+}
+
+void AMartRaccoon::Pull(float Dt) {
+    auto* M = GetMesh();
+    Dt = FMath::Min(Dt, .033f);
+    if (!bPulled) { bPulled = true; Grab = 0; Head = M->GetSocketLocation(TEXT("cabeca")); Foot = M->GetSocketLocation(TEXT("peD")); HeadSpeed = FootSpeed = FVector::ZeroVector; }
+    Weigh(Foot, FootSpeed, Stage->Grip(), Leash, Dt);
+    Weigh(Head, HeadSpeed, Foot, 64, Dt);
+    const FVector Body = (Head - Foot).GetSafeNormal(), Belly = FMath::Abs(Body.Z) > .95f ? FRotator(0, Stage->GuardFacing(), 0).Vector() : -FVector::UpVector;
     const FQuat Turn = FRotationMatrix::MakeFromZY(Body, Belly).ToQuat();
-    const FVector Mid = (Fist + Head) / 2;
+    const FVector Mid = (Foot + Head) / 2;
     SetActorLocationAndRotation(FVector(Mid.X, Mid.Y, FMath::Max(Mid.Z, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2)), FRotator(0, Body.Rotation().Yaw, 0));
     const FVector Ankle = M->GetSocketTransform(TEXT("peD"), RTS_Component).GetLocation() * M->GetComponentScale();
-    const FVector Origin = Fist - Turn.RotateVector(Ankle);
+    const FVector Origin = Foot - Turn.RotateVector(Ankle);
     Grab = FMath::Min(1.f, Grab + Dt / .24f);
     const float K = FMath::SmoothStep(0.f, 1.f, Grab);
     M->SetWorldLocationAndRotation(FMath::Lerp(M->GetComponentLocation(), Origin, K), FQuat::Slerp(M->GetComponentQuat(), Turn, K));
@@ -621,17 +663,27 @@ void AMartRaccoon::Pull(float Dt) {
 void AMartRaccoon::Shine(float Dt) {
     const auto* Me = Self();
     const bool bOn = bLamp && Me && (Upright(Me->Status) || Down(Me->Status)) && !IsHidden();
-    if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn);
-    if (!bOn) return;
+    if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn, true);
+    Held->SetVisibility(bOn && !GetMesh()->bOwnerNoSee && !IsHidden());
+    if (!bOn) { Squeeze = 0; return; }
+    // The beam lives in the hand: it arrives after the eyes, and it shakes when he is close.
+    const float Scared = Stage->Dread(GetActorLocation()), Clock = GetWorld()->GetTimeSeconds() + GetUniqueID() % 31;
+    Squeeze = FMath::FInterpTo(Squeeze, bNarrow && Me->Charge > 0 ? 1.f : 0.f, Dt, 9);
     const FRotator Want = GetViewRotation();
-    Aim = FMath::RInterpTo(Aim, Want, Dt, 16);
+    Aim = FMath::RInterpTo(Aim, Want + FRotator(FMath::PerlinNoise1D(Clock * 2.6f), FMath::PerlinNoise1D(Clock * 2.1f + 50), 0) * (.8f + 5 * Scared) * (1 - .6f * Squeeze), Dt, 10);
+    Held->SetWorldRotation(Aim + FRotator(0, -90, 0)); // the model points along +Y
+    Torch->SetInnerConeAngle(FMath::Lerp(5.f, 2.f, Squeeze));
+    Torch->SetOuterConeAngle(FMath::Lerp(18.f, 8.f, Squeeze));
+    Torch->SetAttenuationRadius(FMath::Lerp(2400.f, 4000.f, Squeeze));
     const bool bFlat = Down(Me->Status);
     Torch->SetWorldLocationAndRotation(GetActorLocation() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? -24 : bIsCrouched ? 8 : 28)), Aim);
     // It fails when he is close, the same way the ceiling lights do.
-    const float Fear = Stage->Dread(GetActorLocation()), N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11);
+    const float N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11);
     FHitResult Wall; // the iris closes on what is under his nose
-    const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 300, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
-    Torch->SetIntensity(Beam * (bNear ? FMath::Max(.04f, FMath::Square(Wall.Distance / 300)) : 1) * (Fear > .35f && N > .55f - Fear * .4f ? .12f : 1));
+    const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
+    const float Left = (bNear ? FMath::Max(.02f, FMath::Square(Wall.Distance / 520)) : 1) * (Scared > .35f && N > .55f - Scared * .4f ? .12f : 1);
+    Torch->SetIntensity(Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left);
+    Spill->SetIntensity(Beam * FMath::Lerp(.2f, .02f, Squeeze) * Left);
 }
 
 void AMartRaccoon::Animate(float Dt) {

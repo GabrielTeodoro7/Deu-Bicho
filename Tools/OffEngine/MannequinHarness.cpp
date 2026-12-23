@@ -8,7 +8,7 @@ using A=EMannequinAct;
 static bool Allowed(int cell) {
   Dock::FFloor f;
   f.bTables=true;
-  return f.Open(cell) && cell!=Dock::Index(1,9) && cell!=Dock::Index(0,0) && cell!=Dock::Index(16,0);
+  return f.Open(cell) && cell!=Dock::Index(1,9) && cell!=Dock::Index(0,0);
 }
 // One tick with every promise checked.
 struct Trial {

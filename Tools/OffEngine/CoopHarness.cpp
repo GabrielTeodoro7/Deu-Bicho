@@ -82,7 +82,7 @@ int main() {
       if (m.State().Crew[0].cell==M::Switch && m.State().Crew[1].cell==M::Switch &&
           m.State().Free(0) && m.State().Free(1) && m.Do(0,A::Use)) {
         assert(!m.Do(1,A::Use));
-        assert(!m.State().Power.powered(M::C::Lights));
+        assert(m.State().Power.powered(M::C::Lights));
         contested=true;
         break;
       }

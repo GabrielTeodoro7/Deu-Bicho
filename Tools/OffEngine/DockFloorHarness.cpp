@@ -14,7 +14,11 @@ int main() {
     assert(floor.Route(Index(2, 2)).Step(0) == -1);
     assert(!floor.Clear(Index(1, 2), Index(5, 2))); // gôndola
     assert(!floor.Clear(Index(1, 2), Index(2, 1))); // quina fechada
-    assert(floor.Clear(Index(0, 0), Index(8, 0)));
+    assert(floor.Clear(Index(2, 0), Index(8, 0)));
+    // the Fiscal's room: seen and entered through its two doorways only
+    assert(!floor.Clear(Index(1, 0), Index(2, 0)) && !floor.Clear(Index(1, 1), Index(1, 2)) && !floor.Clear(Index(0, 0), Index(8, 0)));
+    assert(floor.Clear(Index(1, 1), Index(2, 1)) && floor.Clear(Index(0, 1), Index(0, 2)));
+    assert(floor.Route(Index(1, 0)).Distance[Index(2, 0)] == 3 && floor.Route(Index(1, 1)).Distance[Index(1, 2)] == 3);
     for (int a = 0; a < Count; ++a) {
         const auto path = floor.Route(a);
         if (!floor.Open(a)) { assert(!path.Valid(a)); continue; }
@@ -38,7 +42,7 @@ int main() {
             assert(steps == path.Distance[b]);
             for (int d = 0; d < 4; ++d) {
                 const int n = Neighbor(b, d);
-                if (floor.Open(n)) assert(path.Distance[b] <= path.Distance[n] + 1);
+                if (floor.Pass(b, n)) assert(path.Distance[b] <= path.Distance[n] + 1);
             }
         }
     }

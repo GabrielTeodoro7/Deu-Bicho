@@ -131,10 +131,30 @@ def puxado(B, f, n=24):                             # pendurado pelo tornozelo d
     for lado, g in (('E', 1), ('D', -1)): c = np.sin(w+(np.pi if g < 0 else 0)); P['braco'+lado] = (rot('x', -132-30*c)@rot('y', -20*g), O); P['antebraco'+lado] = X_(-34+26*c); P['mao'+lado] = X_(24)
     for i in range(4): P['rabo%d' % (i+1)] = gira(x=-10, z=14*np.sin(w-i*.8))
     return P, O
+def titulo(B, f, n, quem):                           # tela de titulo: quatro no escuro, espiando o Fiscal por cima do ombro (+X)
+    w = 2*np.pi*f/n; r = np.sin(2*w); t = np.sin(f*np.pi*2/3)*.6; P, _ = parado(B, 0, 90); s = np.sin(w); q = P['quadril']
+    def braco(l, a, b, m=O, ab=O): P['braco'+l] = (rot('z', a[2])@rot('y', a[1])@rot('x', a[0]), O); P['antebraco'+l] = (rot('z', b[2])@rot('y', b[1])@rot('x', b[0]), O); P['mao'+l] = (rot('z', m[2])@rot('y', m[1])@rot('x', m[0]), O)
+    if quem == 0:                                  # o da lanterna: passo a frente, encolhe quando algo la atras se mexe
+        k = np.exp(-((f/n-.62)*14)**2); P['quadril'] = (rot('x', 6), (.006*s, 0, -.03-.02*k)); P['coluna'] = gira(5+r, 0, 5); P['peito'] = gira(3-1.4*r, 0, 9+2*s); P['cabeca'] = gira(-2+3*k, 5+2*s, 14+7*s+10*k)
+        braco('D', (-30+1.5*r, 8, 10), (-52, 0, 20+3*s)); braco('E', (-14+r, -24, 0), (-62+2*r, 0, -34))
+    elif quem == 1:                                # abracado nas latas, treme sem parar
+        P['quadril'] = (rot('x', 8), (.0035*t, .02, -.07)); P['coluna'] = gira(8+1.2*r); P['peito'] = gira(6-1.2*r, 0, 4+.8*t); P['cabeca'] = gira(-10+1.6*t, 5+1.1*t, 10+6*s)
+        for l, g in (('E', 1), ('D', -1)): braco(l, (-34+.9*t, -6*g, -24*g), (-66+t, 0, -38*g))
+    elif quem == 2:                                # parou de mastigar: so os olhos e a cabeca acompanham
+        P['quadril'] = (rot('x', 5), (0, .01, -.04)); P['coluna'] = gira(6+r); P['peito'] = gira(2-1.3*r, 0, 6); P['cabeca'] = gira(-4+1.2*r, -4, 18+9*np.sin(w-.6)); P['queixo'] = X_(6)
+        braco('D', (-36, 6, 20), (-72+r, 0, 34)); braco('E', (-22, -6, -14), (-86+r, 0, -40))
+    else:                                          # dedo na boca: psiu
+        k = np.exp(-((f/n-.35)*12)**2); P['quadril'] = (rot('x', 10), (.0025*t, .02, -.10)); P['coluna'] = gira(10+r); P['peito'] = gira(8-1.2*r, 0, 6); P['cabeca'] = gira(-16+.8*t, -5, 10+8*s-30*k)
+        braco('E', (-124+1.2*r, -24, -36), (-12+r, -7, 36)); braco('D', (-30, 8, 26), (-88+t, 0, 40))
+    perna(P, B, 'E', (.03, .05*AL), 0); perna(P, B, 'D', (-.05 if quem == 0 else .02, .05*AL), 0)
+    for i in range(4): P['rabo%d' % (i+1)] = gira(z=(5 if quem == 1 else 11)*np.sin(w-i*.8)-(14 if quem in (1, 3) else 0), x=2*r)
+    return P, O
+TITULO = (120, 90, 150, 132)
+def clipes_titulo(B): return [('Titulo%d' % k, FPS, [titulo(B, f % n, n, k) for f in range(n+1)], 'LINEAR') for k, n in enumerate(TITULO)]
 def clipes(B):
     laco = lambda g, n: [g(k % n) for k in range(n+1)]; o = [('Parado', FPS, laco(lambda f: parado(B, f, 90), 90), 'LINEAR'), ('FurtivoParado', FPS, laco(lambda f: parado(B, f, 60, True), 60), 'LINEAR')]
     o += [(k, FPS, laco(lambda f, k=k: marcha(B, k, f), CICLO[k][0]), 'LINEAR') for k in ('Andar', 'Correr', 'Furtivo')]+[('Mancar', FPS, laco(lambda f: mancar(B, f), 14), 'LINEAR'), ('Tremer', FPS, laco(lambda f: tremer(B, f), 48), 'LINEAR'), ('Ofegar', FPS, laco(lambda f: ofegar(B, f), 24), 'LINEAR'), ('Puxado', FPS, laco(lambda f: puxado(B, f), 24), 'LINEAR'), ('Segurar', FPS, [segurar(B, 0)]*2, 'LINEAR'), ('Ar', FPS, laco(lambda f: no_ar(B, f), 30), 'LINEAR'), ('Caido', FPS, laco(lambda f: chao_(B, f, 60, False), 60), 'LINEAR'), ('Rastejar', FPS, laco(lambda f: chao_(B, f, 30, True), 30), 'LINEAR')]
-    return o+[(k, FPS, [g(B, f) for f in range(n+1)], 'LINEAR') for k, g, n in (('Cocar', cocar, 75), ('PegarPrateleira', prateleira, 22), ('Cair', cair, 24), ('Levantar', levantar, 30), ('Pegar', pegar, 16), ('Apanhar', apanhar, 16))]
+    return o+[(k, FPS, [g(B, f) for f in range(n+1)], 'LINEAR') for k, g, n in (('Cocar', cocar, 75), ('PegarPrateleira', prateleira, 22), ('Cair', cair, 24), ('Levantar', levantar, 30), ('Pegar', pegar, 16), ('Apanhar', apanhar, 16))]+clipes_titulo(B)
 def modelo(q, frac, dens=.5):
     import escultura as E
     E.Q = q; rng = np.random.default_rng(1); c = guaxinim(rng, dens); B0 = ossos_(); W = [pesos_(p[0], p[1], B0) for p in c.p]; pecas = list(c.p)

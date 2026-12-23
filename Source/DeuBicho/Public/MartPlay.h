@@ -104,6 +104,17 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cloud; // breath
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Mist;
 
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Lantern; // the torch alone, for other people's hands
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> ChainLink;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Shackle;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Coil;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Shine; // an animal's eye giving the light back
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Logo;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Studio;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Wardrobe; // glasses, cap, headphones
+    UPROPERTY() TObjectPtr<AActor> Stars[4]; // the four of them on the title
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Cards; // one per deubicho::EMode
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Icons; // the title's strip, in order
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Badges; // one per night, who he used to be
 
     float Fear = 0, Hurt = 0;
@@ -114,13 +125,24 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> KitView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> FuseView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> DoorView;
-    UPROPERTY() TObjectPtr<UStaticMeshComponent> Bars[2];
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Bars;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Hinges[5];
     float Swing[5] = {}, Ajar[5] = {};
     int32 Inside[5] = {-1, -1, -1, -1, -1};
     UPROPERTY() TObjectPtr<UAudioComponent> Hum;
+    UPROPERTY() TObjectPtr<UAudioComponent> Gloom; // what is left when the power goes
+    UPROPERTY() TObjectPtr<UAudioComponent> Tune; // the trainee sings
+    int32 Dressed = -1;
+    float LitAt = 0, DarkSince = 0;
+    void Dress(int32 Hardness);
+public:
+    float ShiftAge = 0; // since this shift opened here
+    int32 Lost = -1; // the last one taken to his room, for the loudspeaker
+    float LostAge = 99;
+private:
     UPROPERTY() TObjectPtr<UAudioComponent> Beds[3];
     float NextFar = 24;
+    int32 LastFar = -1;
     int32 Slot = -1;
     bool bLit = true;
     void Mix(const AHappyMartState& State, float Dt);
@@ -129,6 +151,8 @@ private:
     UPROPERTY() TObjectPtr<UBoxComponent> DoorWall;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Guard;
     UPROPERTY() TObjectPtr<UCapsuleComponent> GuardBody;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Gleam[2];
+    float Glint = 0;
     UPROPERTY() TObjectPtr<UAudioComponent> ChaseVoice;
     UPROPERTY() TObjectPtr<AActor> Shutter; // the dock's roller door, tagged Doca by mapa.py
     UPROPERTY() TArray<TObjectPtr<AActor>> Eyes; // security cameras, tagged Vigia
@@ -146,6 +170,26 @@ private:
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Doll;
     uint8 LastDoll = 0, LastPose = 99;
     int32 Haunting = -1;
+    UPROPERTY() TObjectPtr<class USpotLightComponent> Decoy; // he keeps the torch of whoever he locks up
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> DecoyLens;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Phantom; // seen between two flashes, never there
+    float PhantomEnd = 0;
+    int32 Jailed = 0;
+    void Trick(const AHappyMartState& State);
+    // His chain: over the hip when he hunts, round an ankle when he has somebody.
+    static constexpr int32 Joints = 15;
+    static constexpr float Span = 6;
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Links;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Cuff;
+    UPROPERTY() TObjectPtr<UAudioComponent> Scraping;
+    FVector Knot[Joints], Knew[Joints];
+    bool bChained = false, bKnots = false;
+    void Rattle(const AHappyMartState& State, float Dt);
+    UPROPERTY() TArray<TObjectPtr<AActor>> Neon; // TituloLuz
+    UPROPERTY() TObjectPtr<class ASkeletalMeshActor> Lurker; // TituloFiscal
+    UPROPERTY() TObjectPtr<AActor> Beam; // TituloLanterna
+    FVector LurkAt = FVector::ZeroVector;
+    FRotator BeamAt = FRotator::ZeroRotator;
     FVector DimAt = FVector::ZeroVector;
     double DimEnd = 0;
     UPROPERTY() TArray<TObjectPtr<class ULightComponent>> Casters; // lamps that may throw shadows: only the closest few do

@@ -117,6 +117,28 @@ def jaula():
     p = Peca(); [p.rolo((x, y, 0), (x, y, 2.4), .018, 'aco', n=6) for t in np.arange(-.95, .96, .19) for x, y in ((t, .95), (-.95, t), (.95, t))]
     for z in (.03, 1.2, 2.37): p.cx(0, .95, z, 1.95, .05, .05, 'verm').cx(-.95, 0, z, .05, 1.95, .05, 'verm').cx(.95, 0, z, .05, 1.95, .05, 'verm')
     [p.cx(t, 0, 2.38, .03, 1.9, .03, 'aco') for t in np.arange(-.76, .8, .38)]; p.rolo((0, 0, 2.38), (0, 0, 1.7), .012, 'inox'); return p.cx(-.4, .3, .0, .7, .5, .06, 'filme')
+def mesa_fiscal():                                  # mesa de aco com o que ele junta sobre a gente
+    p, g = Peca(), np.random.default_rng(12); p.cx(0, 0, .72, 1.5, .7, .04, 'aco').cx(-.52, 0, 0, .42, .64, .72, 'escuro').cx(.7, 0, 0, .05, .64, .72, 'escuro').cx(0, .3, .2, 1.4, .02, .5, 'escuro')
+    for k in range(3): p.cx(-.52, -.33, .05+k*.22, .38, .02, .2, 'aco').cx(-.52, -.345, .14+k*.22, .12, .015, .02, 'inox')
+    for k in range(14): R = rot('z', g.uniform(-40, 40)).astype(np.float32); w, h = .105, .148; p.add(np.float32([(-w, -h, 0), (w, -h, 0), (w, h, 0), (-w, h, 0)])@R.T+np.float32([g.uniform(-.55, .3), g.uniform(-.18, .15), .762+k*.0007]), [(0, 1, 2), (0, 2, 3)], C_['creme']*g.uniform(.55, .95))
+    p.cx(.05, -.12, .775, .34, .25, .035, 'verm').cx(.05, -.12, .81, .32, .23, .004, 'creme').rolo((.32, -.2, .775), (.32, -.2, .83), .035, 'madeira', n=12).rolo((.32, -.2, .83), (.32, -.2, .9), .014, 'madeira', n=8).cx(.5, .12, .76, .26, .2, .08, 'preto').rolo((.4, .12, .87), (.6, .12, .87), .028, 'preto')
+    p.rolo((-.6, .2, .76), (-.6, .2, .78), .08, 'verde', n=14).rolo((-.6, .2, .78), (-.6, .14, 1.12), .012, 'inox', n=6).rolo((-.6, .16, 1.14), (-.6, .02, 1.06), .05, 'verde', n=14, r2=.1).rolo((-.6, .03, 1.066), (-.6, .02, 1.06), .08, quente, 'luz', n=14)
+    return p.cx(.1, -.62, .42, .46, .44, .05, 'escuro').cx(.1, -.83, .47, .44, .04, .55, 'escuro').rolo((.1, -.62, .06), (.1, -.62, .42), .03, 'inox').cx(.1, -.62, .02, .5, .06, .04, 'aco').cx(.1, -.62, .02, .06, .5, .04, 'aco')
+FOTOS = (-.76, .2), (-.38, .12), (0, .22), (.38, .1), (.76, .2)   # onde o mapa.py prega os crachas
+def quadro_fiscal():
+    p, g = Peca(), np.random.default_rng(13); p.cx(0, .02, 0, 2.1, .03, 1.05, 'madeira').cx(0, 0, .05, 2.0, .012, .95, C_['papelao']*.7); fim = np.float32([.1, -.03, .1])
+    for x, z in FOTOS: a = np.float32([x, -.03, z+.42]); p.rolo(a, fim, .0035, 'verm', n=4).rolo(a+np.float32([0, .02, 0]), a, .014, 'verm', n=8)
+    for _ in range(9): x, z = g.uniform(-.9, .75), g.choice([.07, .78]); p.cx(x, -.008, z, .13, .004, g.uniform(.09, .15), C_['creme']*g.uniform(.5, .9))
+    return p.cx(.1, -.012, .055, .3, .004, .12, C_['creme']*.8)
+def varal():                                        # o que sobrou de quem ja passou por aqui
+    p = Peca(); p.rolo((-.9, 0, 2.3), (.9, 0, 2.3), .02, 'inox')
+    for x in (-.65, 0, .65): p.rolo((x, 0, 2.3), (x, 0, 1.75), .008, 'aco', n=5).rolo((x, 0, 1.75), (x, -.06, 1.68), .01, 'inox', n=6).rolo((x, -.06, 1.68), (x, -.02, 1.66), .01, 'inox', n=6)
+    for x, c in ((-.65, 'verm'), (.65, 'verde')): p.rolo((x, -.04, 1.7), (x, -.03, 1.52), .05, c, n=12, r2=.17).rolo((x, -.03, 1.52), (x, -.01, 1.02), .17, c, n=12, r2=.21).rolo((x-.14, -.03, 1.5), (x-.24, -.05, 1.05), .06, c, r2=.055).rolo((x+.14, -.03, 1.5), (x+.21, -.02, 1.2), .06, c, r2=.055)
+    return p.cx(0, -.06, 1.28, .3, .17, .38, 'azul').cx(0, -.16, 1.31, .22, .05, .17, 'escuro').cx(0, -.05, 1.66, .05, .02, .04, 'escuro')
+def apreendidos():
+    p, g = Peca(), np.random.default_rng(14); [p.cx(x, 0, 0, .04, .42, 2.0, 'escuro') for x in (-.8, .8)]
+    for z in (.1, .6, 1.1, 1.6): p.cx(0, 0, z, 1.6, .42, .03, 'aco'); fila(p, g, -.76, .76, z+.03, -.18, .45, 1, None, .35)
+    return p.placa(5, 0, -.215, 2.0, 1.2, .2)
 def doca_porta(): p = Peca(); [p.cx(0, 0, .02+k*.15, 3.2, .06 if k % 2 else .085, .145, 'aco') for k in range(20)]; return p.cx(0, -.05, .03, 3.2, .03, .1, 'amarelo')
 def doca():
     p = Peca(); p.cx(0, .06, 0, 3.2, .02, 3.1, C_['preto']*.4).cx(-.7, .045, 1.5, .5, .01, .5, frio, 'luz').cx(.7, .045, 1.5, .5, .01, .5, frio, 'luz').cx(0, .045, .5, 2.6, .01, .5, 'branco'); [p.cx(x, -.02, 0, .2, .25, 3.2, 'escuro') for x in (-1.7, 1.7)]; p.cx(0, -.02, 3.1, 3.6, .4, .35, 'escuro')
@@ -153,7 +175,7 @@ def piso(w, h):
     return p.add(V, np.concatenate([a+(0, 1, 2), a+(0, 2, 3)]), np.repeat(c, 4, 0)).cx(0, 0, -.2, w, h, .197, 'preto')
 def pecas():
     d = {'Rack%d' % k: rack(20+k, False) for k in range(3)}; d.update({'RackDuplo%d' % k: rack(40+k, True) for k in range(2)})
-    d.update(Geladeira=geladeira(), Acougue=balcao(True), Padaria=balcao(False), Caixa=caixa(), Esconderijo=esconderijo(), Palete=palete(), Gerador=gerador(), Seguranca=seguranca(), Achados=achados(), Jaula=jaula(), JaulaPorta=jaula_porta(), Armario=armario(), ArmarioPorta=armario_porta(), GradeLoja=grade_loja(), CaixaPapelao=papelao(), MesaPromo=mesa_promo(), Doca=doca(), DocaPorta=doca_porta(), Portas=portas(), Carrinho=carrinho(), Cestos=cestos(), LampadaOn=lampada(True), LampadaOff=lampada(False), Camera=camera(), Pilar=pilar(), Cavalete=cavalete(), Grade=grade(), Poca=mancha(1, 0), Rastro=mancha(2, 3.2), Piso=piso(36, 28), Letreiro=parede_sinal(0, 8, 2), PlacaAcougue=parede_sinal(1, 4, 1), PlacaPadaria=parede_sinal(2, 4, 1), PlacaSorria=parede_sinal(12, 2.4, .6))
+    d.update(Geladeira=geladeira(), Acougue=balcao(True), Padaria=balcao(False), Caixa=caixa(), Esconderijo=esconderijo(), Palete=palete(), Gerador=gerador(), Seguranca=seguranca(), Achados=achados(), Jaula=jaula(), JaulaPorta=jaula_porta(), Armario=armario(), ArmarioPorta=armario_porta(), GradeLoja=grade_loja(), CaixaPapelao=papelao(), MesaPromo=mesa_promo(), Doca=doca(), DocaPorta=doca_porta(), Portas=portas(), Carrinho=carrinho(), Cestos=cestos(), LampadaOn=lampada(True), LampadaOff=lampada(False), Camera=camera(), Pilar=pilar(), Cavalete=cavalete(), Grade=grade(), Poca=mancha(1, 0), Rastro=mancha(2, 3.2), Piso=piso(36, 28), Letreiro=parede_sinal(0, 8, 2), PlacaAcougue=parede_sinal(1, 4, 1), PlacaPadaria=parede_sinal(2, 4, 1), PlacaSorria=parede_sinal(12, 2.4, .6), MesaFiscal=mesa_fiscal(), QuadroFiscal=quadro_fiscal(), Varal=varal(), LanternaMao=Peca().rolo((0, .07, 0), (0, -.06, 0), .018, 'verm', n=20).rolo((0, -.06, 0), (0, -.1, 0), .02, 'escuro', n=20, r2=.034).rolo((0, -.1, 0), (0, -.125, 0), .034, 'aco', n=20).rolo((0, -.1255, 0), (0, -.127, 0), .029, quente, 'luz', n=20), Apreendidos=apreendidos())
     d.update({'Aereo%d' % k: aereo(7+k) for k in range(5)}); d.update({'Item%02d' % i: Peca().prod(i, 0, 0, 0) for i in range(len(P_))})
     d.update(Kit=Peca().cx(0, 0, 0, .34, .14, .24, 'branco').cx(0, -.073, .05, .05, .006, .14, 'verm').cx(0, -.073, .095, .14, .006, .05, 'verm').cx(0, 0, .25, .12, .03, .02, 'escuro'), Fusivel=Peca().rolo((0, 0, .02), (0, 0, .09), .05, 'inox', n=14).rolo((0, 0, .09), (0, 0, .27), .042, quente, 'luz', n=14).rolo((0, 0, .27), (0, 0, .34), .05, 'inox', n=14)); return d
 def glb(d, saida):

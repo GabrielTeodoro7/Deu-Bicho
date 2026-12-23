@@ -76,9 +76,11 @@ public:
     UPROPERTY(Replicated) int32 Slot = -1;
     UPROPERTY(Replicated) uint8 Voice = 0; // how loud this player is speaking
     bool Dragged() const;
-    UPROPERTY(Replicated) bool bLamp = false;
-    UFUNCTION(Server, Reliable) void ServerView(bool bFirst, bool bLight);
-    void Look(bool bFirst, bool bLight) { bEyes = bFirst; bLamp = bLight; ServerView(bFirst, bLight); }
+    UPROPERTY(Replicated) bool bLamp = true;
+    UPROPERTY(Replicated) bool bNarrow = false; // squeezing the beam
+    UFUNCTION(Server, Reliable) void ServerView(bool bFirst, bool bLight, bool bTight);
+    void Look(bool bFirst, bool bLight, bool bTight = false) { bEyes = bFirst; bLamp = bLight; bNarrow = bLight && bTight; ServerView(bFirst, bLight, bNarrow); }
+    bool Lights(const FVector& Where) const; // whether his beam is on that point
     bool Eyes() const { return bEyes; }
     bool FirstPerson() const; // seen from inside his head right now
     void Struck(const FVector& From); // server: thrown back by a blow
@@ -91,6 +93,7 @@ public:
     AMartProp* CartNear() const;
     void LeaveCart();
     // Computer raccoons.
+    UPROPERTY(Replicated) int32 Hero = 0; // looks: 0 Bandit, 1 Chonky, 2 Sneaky, 3 Sparky
     UPROPERTY(Replicated) int32 Kind = -1;
     void Enlist(int32 Personality);
     void Follow(const FBuddyMove& Move);
@@ -103,16 +106,26 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 private:
-    bool bEyes = true, bPulled = false, bDressed = false, bWalk = false;
+    bool bEyes = true, bPulled = false, bWalk = false;
     FVector Toward = FVector::ZeroVector;
     float EyeBlend = 1, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
-    FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector; // the free end of a body held by the ankle
+    FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector, Foot = FVector::ZeroVector, FootSpeed = FVector::ZeroVector; // the two ends of a body on a chain
     FRotator Aim = FRotator::ZeroRotator;
     FQuat Sway = FQuat::Identity;
-    UPROPERTY() TObjectPtr<USpotLightComponent> Torch;
+    UPROPERTY() TObjectPtr<USpotLightComponent> Torch; // the hot middle
+    UPROPERTY() TObjectPtr<USpotLightComponent> Spill; // and the weak edge around it
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Held; // the torch everybody else sees in his hand
+    float Squeeze = 0;
+    int32 Dressed = -1;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Worn;
     double NextKick = 0;
     void Wheel(float Dt);
+    bool Weigh(FVector& At, FVector& Speed, const FVector& Anchor, float Length, float Dt);
+public:
+    static constexpr float Leash = 112; // of chain between his fist and the ankle
+    FVector Shackled() const { return Foot; }
+private:
     void Pull(float Dt);
     void Shine(float Dt);
     void Chill();

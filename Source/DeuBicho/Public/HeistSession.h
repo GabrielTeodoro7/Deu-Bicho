@@ -17,10 +17,10 @@ enum class EPingKind : uint8 { Help, Danger, Objective };
 
 namespace deubicho {
 struct Tuning {
-  double bleed = 40, revive = 3, hold = 3, confinement = 45, grace = 15, vulnerable = 5;
+  double bleed = 40, revive = 3, hold = 3, grace = 15, vulnerable = 5;
   bool soloKit = true;
   bool Valid() const {
-    for (double t : {bleed, revive, hold, confinement, grace, vulnerable})
+    for (double t : {bleed, revive, hold, grace, vulnerable})
       if (!std::isfinite(t) || t < .05 || t > 3600) return false;
     return true;
   }
@@ -28,9 +28,11 @@ struct Tuning {
 struct Member {
   ECrewStatus state = ECrewStatus::Healthy;
   int cell = 0, carrier = -1, helper = -1, prison = -1;
-  bool online = true, inside = false, kit = false, pick = false;
+  bool online = true, inside = false, kit = false, pick = false; // pick: alone in the cage, he may work the lock himself
   double expiry = 0, progress = 0, offline = 0, weakness = 0;
   SprintStamina stamina;
+  int jailed = 0; // times in the cage tonight; each one after the first makes the lock half as slow again
+  double Lock() const { return state==ECrewStatus::Captured ? 1+.5*std::max(0,jailed-1) : 1; }
   EPingKind ping = EPingKind::Help;
   double pingLife = 0;
   bool Standing() const {
@@ -54,6 +56,7 @@ struct FHeistSession {
   deubicho::PowerGrid Power;
   deubicho::Tuning Rules;
   int Humans = 0, Score = 0;
+  int Cage = -1, Vault = -1; // where the store keeps raccoons and what they carried. Without a cage the fallen die
   EEscape Outcome = EEscape::None;
   bool Evidence = false, Emergency = false, Fuse = false, Returned = false;
 
@@ -63,7 +66,7 @@ struct FHeistSession {
     Hold = deubicho::ExtractionHold(Rules.hold);
     Round.Start(target, count);
     Humans = Round.CrewAlive;
-    if (Humans == 1 && Rules.soloKit) Crew[0].kit = Crew[0].pick = true;
+    if (Humans == 1 && Rules.soloKit) Crew[0].kit = true;
   }
   bool Running() const { return Humans > 0 && Round.Result == EHeistResult::InProgress; }
   bool Valid(int m) const { return m >= 0 && m < Humans; }
@@ -165,15 +168,23 @@ struct FHeistSession {
     auto& t=Crew[m];
     if (t.state==S::Captured || t.state==S::Dead) return false;
     Interrupt(m);
-    Drop(m);
+    if (Cage<0) Drop(m); // otherwise it goes with him, see Jail
     t.inside=false;
     t.state=S::Captured;
     t.prison=prison;
-    t.expiry=Rules.confinement;
+    t.expiry=0; // the cage keeps him, it never kills him
     t.weakness=0;
     Hold.reset();
     Resolve();
     return true;
+  }
+  // Behind bars. What he had in the pack is locked up in the same room, for whoever comes to get him.
+  void Jail(int m) {
+    if (!Running() || !Valid(m) || Cage<0 || Crew[m].state!=S::Captured) return;
+    Drop(m);
+    for (int i=0;i<Loot.Count;++i) if (auto& item=Loot.Items[i]; item.State==ELootState::World && item.Cell==Crew[m].cell && item.Cell!=item.Id) item.Cell=Vault;
+    Crew[m].cell=Crew[m].prison=Cage;
+    ++Crew[m].jailed;
   }
   bool Rescue(int m,int target) {
     if (!Free(m) || !Valid(target) || Bags[m].bCarryingHeavy) return false;
@@ -186,22 +197,28 @@ struct FHeistSession {
   }
   bool SelfHelp(int m) {
     if (!Running() || !Valid(m) || !Crew[m].online || !SelfPossible(Crew[m])) return false;
-    auto& t=Crew[m];
-    if (t.Fallen()) t.kit=false;
-    else t.pick=false;
+    Crew[m].kit=false;
     Recover(m);
     return true;
   }
-  // Achados e Perdidos costs the only spare fuse and blacks out the store.
+  bool Caged(int m) const { return Valid(m) && AtCage(Crew[m]); }
+  // The lock gave way from the inside.
+  bool Escape(int m) {
+    if (!Running() || !Caged(m)) return false;
+    Recover(m);
+    return true;
+  }
   // Dropped on the way to the cage: back on shaky feet.
   bool Slip(int m) {
     if (!Running() || !Valid(m) || Crew[m].state!=S::Captured || AtCage(Crew[m])) return false;
+    Drop(m);
     Recover(m);
     return true;
   }
+  // Achados e Perdidos opens the cage from afar. It costs the only spare fuse and blacks out the store.
   bool ReturnAtCounter(int m,int target,int counter) {
     if (!Free(m) || !Valid(target) || Crew[m].cell!=counter || !Crew[target].online ||
-        !Fuse || Returned || Crew[target].state!=S::Dead || !Power.powered(Circuit::Lights)) return false;
+        !Fuse || Returned || (Crew[target].state!=S::Dead && !AtCage(Crew[target])) || !Power.powered(Circuit::Lights)) return false;
     Fuse=false;
     Returned=true;
     Power.setGenerator(false);
@@ -231,7 +248,7 @@ struct FHeistSession {
     if (Running() && on!=Emergency) { Emergency=on; Hold.reset(); }
   }
   double Progress() const { return Hold.progress(); }
-  void ExpireMission() { if (Running()) Fail(EEscape::Incomplete); }
+  void ExpireMission(EEscape how=EEscape::Incomplete) { if (Running()) Fail(how); }
 
   // Mission simulation supplies fixed substeps. Expiry wins a tie with aid.
   // pressed: who is too close to the chase to be helped, one bit each.
@@ -249,15 +266,17 @@ struct FHeistSession {
         t.weakness=Rules.vulnerable;
       }
       if (t.state==S::Downed) t.state=S::Bleeding;
-      if ((t.Fallen() || t.state==S::Carried || t.state==S::Captured) && (t.expiry-=dt)<=1e-9)
-        Die(i);
+      if ((t.Fallen() || t.state==S::Carried) && (t.expiry-=dt)<=1e-9) {
+        if (Cage<0) Die(i);
+        else { OnCaught(i,Cage); Jail(i); } // nobody came: the store collects him
+      }
     }
     for (int i=0; i<Humans; ++i) {
       auto& t=Crew[i];
       const int h=t.helper;
       if (h<0) continue;
       if ((danger && (pressed>>i&1)) || !Active(h) || !Reaches(h,i) || !Rescuable(t)) { Interrupt(i); continue; }
-      if ((t.progress+=dt)+1e-9 >= Rules.revive) Recover(i);
+      if ((t.progress+=dt)+1e-9 >= Rules.revive*t.Lock()) Recover(i);
     }
     Resolve();
     if (!Running()) return;
@@ -286,11 +305,11 @@ private:
   }
   // The cage lock can be worked from outside, through the bars.
   bool Reaches(int m,int target) const {
-    return Near(m,target) || (m!=target && Crew[target].online && AtCage(Crew[target]) && Dock::Manhattan(Crew[m].cell,Crew[target].cell)==1);
+    return Near(m,target) || (m!=target && Crew[target].online && AtCage(Crew[target]) && Dock::Manhattan(Crew[m].cell,Crew[target].cell)==1 && !Dock::FFloor::Walled(Crew[m].cell,Crew[target].cell));
   }
   static bool AtCage(const deubicho::Member& t) { return t.state==S::Captured && t.cell==t.prison; }
   static bool Rescuable(const deubicho::Member& t) { return t.Fallen() || AtCage(t); }
-  static bool SelfPossible(const deubicho::Member& t) { return (t.Fallen() && t.kit) || (AtCage(t) && t.pick); }
+  static bool SelfPossible(const deubicho::Member& t) { return t.Fallen() && t.kit; }
   void Recover(int m) {
     Interrupt(m);
     auto& t=Crew[m];
@@ -316,8 +335,8 @@ private:
       const auto& t=Crew[i];
       if (t.state==S::Dead) continue;
       ++Round.CrewAlive;
-      hope |= t.Standing() || t.state==S::Recovering || (t.Fallen() && t.kit) ||
-              (t.state==S::Captured && t.pick);
+      hope |= t.Standing() || t.state==S::Recovering || (t.Fallen() && (t.kit || Cage>=0)) ||
+              (t.state==S::Captured && t.online); // alive as long as the night is
     }
     if (!hope) Fail(EEscape::Defeat);
   }
@@ -336,7 +355,7 @@ private:
     if (Emergency) return Power.emergencyExitAvailable();
     if (!Power.powered(Circuit::Exit)) return false;
     for (int i=0; i<Humans; ++i)
-      if (Crew[i].state!=S::Dead && !(mask&(1u<<i))) return false;
+      if (Crew[i].state!=S::Dead && !AtCage(Crew[i]) && !(mask&(1u<<i))) return false; // the caged one can be left behind, and the night will say so
     return true;
   }
 };

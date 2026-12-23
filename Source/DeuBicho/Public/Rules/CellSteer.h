@@ -8,7 +8,7 @@ inline int Steer(const FFloor& Floor, int Cell, float X, float Y) {
     if (!(AX > .1f) && !(AY > .1f)) return -1;
     const int H = X < 0 ? Left : Right, V = Y < 0 ? Up : Down;
     const int First = AX >= AY ? H : V, Second = AX >= AY ? V : H;
-    if (Floor.Open(Neighbor(Cell, First))) return First;
-    return (AX < AY ? AX : AY) > .35f && Floor.Open(Neighbor(Cell, Second)) ? Second : -1;
+    if (Floor.Pass(Cell, Neighbor(Cell, First))) return First;
+    return (AX < AY ? AX : AY) > .35f && Floor.Pass(Cell, Neighbor(Cell, Second)) ? Second : -1;
 }
 }

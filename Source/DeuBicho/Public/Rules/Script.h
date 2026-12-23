@@ -4,9 +4,13 @@
 #include "CoreMinimal.h"
 namespace deubicho {
 static_assert(sizeof("ç")==3, "Script.h needs UTF-8 literals: compile with /utf-8");
-namespace Who { enum : uint8 { Zeca, Marlene, Filo, Juca, Binho, Pipoca, Dom, Tonhao, Nino, Lia, Bolota, Celia, Tropeco, Count }; }
+namespace Who { enum : uint8 { Zeca, Marlene, Filo, Juca, Binho, Pipoca, Dom, Bandit, Nino, Sparky, Chonky, Sneaky, Tropeco, Count }; }
 inline constexpr const char* WhoName[Who::Count]={"Zeca","Marlene","Dona Filó","Juca","Binho","Pipoca","Dom Guaxin",
-  "Tonhão","Nino","Lia","Bolota","Célia","Tropeço"};
+  "Bandit","Nino","Sparky","Chonky","Sneaky","Tropeço"};
+// The four of the poster, as EBuddyKind: brave, greedy, careful, clever. Anybody can do everything; the edge is small on purpose.
+inline constexpr int Heroes[4]={0,3,4,2};
+inline constexpr const char* HeroLine[4]={"Bandit. O plano é dele. O problema também. Carrega peso mais rápido.","Chonky. Veio pela comida e fica pelos amigos. Cabe um pouco mais na mochila.",
+  "Sneaky. Conhece um atalho. Nunca é um atalho. Pisa mais leve.","Sparky. Conserta tudo que não precisava de conserto. Mexe mais rápido em máquina."};
 struct FLine { uint8 who; const char* text; };
 enum class EHint : uint8 { None, True, Lie };
 struct FAnnouncement { uint8 weight; EHint hint; const char* text; }; // weight: 0 commercial, 3 disturbing
@@ -73,11 +77,11 @@ inline constexpr FLine Deal[]={
   {Who::Binho,"Alguém lembra como é ficar cheio?"},
 };
 inline constexpr FLine Secret[]={
-  {Who::Lia,"São oito da manhã. A loja está lotada. Aperta o play."},
+  {Who::Sparky,"São oito da manhã. A loja está lotada. Aperta o play."},
   {Who::Zeca,"\"Atenção, clientes. Esta é a voz de quem nunca bateu o ponto de saída.\""},
   {Who::Juca,"Eles largaram os carrinhos. Pai, eles largaram tudo!"},
   {Who::Marlene,"Fecharam a rede. Está no rádio."},
-  {Who::Lia,"Tem uma lista de unidades aqui. Duzentos e doze endereços."},
+  {Who::Sparky,"Tem uma lista de unidades aqui. Duzentos e doze endereços."},
   {Who::Zeca,"Duzentos e doze?"},
 };
 inline constexpr FLine Hidden[]={
@@ -97,7 +101,7 @@ inline constexpr FLine DomRadio[]={
   {Who::Dom,"Ouvi vidro. Vou descontar. Era azeitona? Vou descontar em dobro."},
   {Who::Dom,"Quando ele gritar, vocês têm um segundo. Alguém pagou caro por esse segundo."},
   {Who::Dom,"Não perguntem como eu sei o número da doca. Andem."},
-  {Who::Dom,"Um de vocês respira pela boca. Não vou dizer quem, Bolota."},
+  {Who::Dom,"Um de vocês respira pela boca. Não vou dizer quem, Chonky."},
   {Who::Dom,"Arremessaram um presunto? Um presunto? Tem gente ouvindo."},
   {Who::Dom,"A moça da câmara fria só quer esquentar as mãos. Não emprestem as suas."},
   {Who::Dom,"Levem a lata em pé. Se ela esquentar, andem mais rápido."},
@@ -134,31 +138,31 @@ inline constexpr FAnnouncement Loudspeaker[]={
   {3,EHint::True,"Beto, sua mãe ligou. O prato está na mesa."},
 };
 inline constexpr FLine Bots[6][5]={ // brave, scared, clever, greedy, careful, clumsy
-  {{Who::Tonhao,"Eu vou na frente. Se eu gritar, foi grito de guerra."},
-   {Who::Tonhao,"Ele tem esse tamanho todo? Ótimo. Mais canela."},
-   {Who::Tonhao,"Larguei a sacola e peguei o companheiro. Sacola tem no caixa."},
-   {Who::Tonhao,"Medo eu tenho. Só não dou carona."},
-   {Who::Tonhao,"Segura minha mochila. E a mochila reserva. Já volto."}},
+  {{Who::Bandit,"Eu vou na frente. Se eu gritar, foi grito de guerra."},
+   {Who::Bandit,"Calma. Eu tenho um plano. Ele começa agora, enquanto eu falo."},
+   {Who::Bandit,"Larguei a sacola e peguei o companheiro. Sacola tem no caixa."},
+   {Who::Bandit,"Ninguém fica para trás. Quem ficar, eu volto e brigo."},
+   {Who::Bandit,"A culpa é minha. A ideia era boa. O mercado é que é ruim."}},
   {{Who::Nino,"Não estou tremendo. O piso é que está nervoso."},
    {Who::Nino,"Contei nove lâmpadas. Agora são oito e um barulho."},
    {Who::Nino,"Se eu desmaiar, me deixa no corredor das fraldas."},
    {Who::Nino,"Esse armário está ocupado. Por mim. Desde que a gente chegou."},
    {Who::Nino,"Eu fiquei. Fechei o olho, mas fiquei."}},
-  {{Who::Lia,"Ele parou para arrumar a prateleira. Temos o tempo de seis latas."},
-   {Who::Lia,"Sem luz ele vê menos. A gente também, mas a gente já sabia."},
-   {Who::Lia,"Barulho no corredor dois, nós no corredor cinco. Joga a panela."},
-   {Who::Lia,"O crachá é de 1996 e a foto não para de mudar. Anota isso."},
-   {Who::Lia,"Meu plano tem três partes. A terceira é correr."}},
-  {{Who::Bolota,"Peguei quatro presuntos. Um é para dividir."},
-   {Who::Bolota,"Não é peso. É jantar em movimento."},
-   {Who::Bolota,"Se eu cair, salvem o queijo. Depois eu. Mas o queijo."},
-   {Who::Bolota,"Eu mastiguei de boca fechada! Isso é ser furtivo!"},
-   {Who::Bolota,"Esse pudim é da Pipoca. Eu só dei uma lambida de segurança."}},
-  {{Who::Celia,"Um, dois, três, quatro. Estamos todos. Vou contar de novo."},
-   {Who::Celia,"Pisa onde eu piso. Aquele molho ainda está fresco."},
-   {Who::Celia,"Nesse armário a gente já entrou. Ele lembra. Escolhe outro."},
-   {Who::Celia,"Falta um. Ninguém sai por essa doca enquanto faltar um."},
-   {Who::Celia,"Trouxe curativo, barbante e um lanche para quem chorar."}},
+  {{Who::Sparky,"Tirei a pilha do relógio e pus na lanterna. Agora são sempre três horas."},
+   {Who::Sparky,"Sem luz ele vê menos. A gente também, mas a gente já sabia."},
+   {Who::Sparky,"Aquele gerador está pedindo socorro em código. Eu entendo gerador."},
+   {Who::Sparky,"O crachá é de 1996 e a foto não para de mudar. Isso não é defeito meu."},
+   {Who::Sparky,"Eu consertei. Se fizer fumaça, é do conserto."}},
+  {{Who::Chonky,"Peguei quatro presuntos. Um é para dividir."},
+   {Who::Chonky,"Não é peso. É jantar em movimento."},
+   {Who::Chonky,"Se eu cair, salvem o queijo. Depois eu. Mas o queijo."},
+   {Who::Chonky,"Eu mastiguei de boca fechada! Isso é ser furtivo!"},
+   {Who::Chonky,"Esse pudim é da Pipoca. Eu só dei uma lambida de segurança."}},
+  {{Who::Sneaky,"Relaxa, eu conheço um atalho. Esse aqui não é, mas eu conheço um."},
+   {Who::Sneaky,"Pisa onde eu piso. Onde eu caio, não pisa."},
+   {Who::Sneaky,"Nesse armário a gente já entrou. Ele lembra. Escolhe outro."},
+   {Who::Sneaky,"Medo? Eu? Isso é charme. Charme treme."},
+   {Who::Sneaky,"Fiz silêncio profissional. Quem derrubou a lata foi a lata."}},
   {{Who::Tropeco,"O carrinho me atacou primeiro."},
    {Who::Tropeco,"Achei o milho! A loja inteira também achou."},
    {Who::Tropeco,"Eu entrei no armário. O armário entrou nas panelas."},

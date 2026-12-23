@@ -89,14 +89,14 @@ private:
     return false;
   }
   void GiveUp() { mark=-1; Begin(EPromoterAct::Stand,Wait); }
-  // The closest one on foot she sees ahead or hears, if she can walk there.
+  // The closest one on foot she sees ahead or hears, if she can walk there without going round a wall.
   int Notice(const Dock::FFloor& floor,const Dock::FFloor& mine,const Point* crew,const bool* prey,const bool* loud,int count) const {
     const auto path=mine.Route(guard);
     int best=-1;
     for (int i=0;i<count;++i) {
       const int cell=CellAt(crew[i]);
       const double far=Gap(body,crew[i]);
-      if (!prey[i] || !path.Valid(cell) || (best>=0 && far>=Gap(body,crew[best]))) continue;
+      if (!prey[i] || !path.Valid(cell) || path.Distance[cell]>Dock::Manhattan(guard,cell)+1 || (best>=0 && far>=Gap(body,crew[best]))) continue;
       const double side=std::remainder(std::atan2(crew[i].y-body.y,crew[i].x-body.x)-heading,2*3.14159265358979);
       if ((loud[i] && far<=Ears) || (far<=Sight && std::abs(side)<=Cone && floor.Clear(guard,cell))) best=i;
     }

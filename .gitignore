@@ -6,3 +6,4 @@ DerivedDataCache/
 *.sln
 *.VC.db
 Modelos/
+__pycache__/

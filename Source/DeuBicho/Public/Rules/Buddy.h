@@ -194,7 +194,7 @@ private:
       waiting[p]=false;
       for (int d=0;d<4;++d) {
         const int n=Dock::Neighbor(p,d);
-        if (!floor.Open(n)) continue;
+        if (!floor.Pass(p,n)) continue;
         int cost=way.Distance[p]+1+(lens[n]?3:0)+(floor.Tile(n)=='M'?1:0)+(now<wall[n]?60:0);
         if (him) { const int far=Dock::Manhattan(n,fiscal.cell); cost+=far<3 ? 12 : far<5 ? 5 : 0; }
         if (butcher && Dock::Manhattan(n,blind.cell)<3) cost+=8;
@@ -280,9 +280,9 @@ private:
     const bool lit=g.Power.powered(C::Lights);
     patient=Patient(g);
     if (patient>=0) { Set(EBuddyTask::Rescue,g.Crew[patient].cell); Say(EBuddySay::Helping); return; }
-    const bool orphan=g.Valid(leader) && g.Crew[leader].state==S::Dead; // no more orders are coming
+    const bool orphan=g.Valid(leader) && !Led(g); // locked up or gone: they manage on their own
     if (orphan && Raise(g,lit)) return;
-    switch (orphan ? EBuddyOrder::Auto : order) {
+    switch (g.Valid(leader) && g.Crew[leader].state==S::Dead ? EBuddyOrder::Auto : order) {
       case EBuddyOrder::Wait: Set(EBuddyTask::Wait,post); return;
       case EBuddyOrder::Hide: if (Burrow(m)) return; Say(EBuddySay::CantReach); break;
       case EBuddyOrder::Leave: if (Reach(HappyMart::Exit)) { Set(EBuddyTask::Leave,HappyMart::Exit); return; } break;
@@ -292,7 +292,9 @@ private:
         if (lit && !g.Evidence && Reach(HappyMart::Security)) { Set(EBuddyTask::Tape,HappyMart::Security); return; }
         break;
       case EBuddyOrder::Auto:
-        if (g.Round.bExitOpen && g.Evidence && lit && Reach(HappyMart::Exit)) {
+        // The dock opens with the power on: one of them sees to it, the others wait there.
+        if (g.Round.bExitOpen && g.Evidence && !lit && Electrician(g) && Reach(HappyMart::Switch)) { Set(EBuddyTask::Power,HappyMart::Switch); return; }
+        if (g.Round.bExitOpen && g.Evidence && Reach(HappyMart::Exit)) {
           Set(EBuddyTask::Leave,HappyMart::Exit);
           Say(EBuddySay::Exit);
           return;
@@ -304,6 +306,12 @@ private:
     if (g.Valid(leader) && m.Hidden(leader) && (order==EBuddyOrder::Follow || Aware(fiscal,400)) && Burrow(m)) return;
     if ((orphan || order==EBuddyOrder::Auto || order==EBuddyOrder::Help) && Fetch(g,true)) return;
     Escort(m,floor);
+  }
+  bool Led(const FHeistSession& g) const { return g.Valid(leader) && g.Crew[leader].state!=S::Dead && !g.Caged(leader); }
+  // First bot still on its feet. Everybody knows everybody's number, so nobody has to ask.
+  bool Electrician(const FHeistSession& g) const {
+    for (int i=0;i<self;++i) if (i!=leader && g.Crew[i].Standing() && g.Crew[i].online) return false;
+    return true;
   }
   // Achados e Perdidos gives back one raccoon a night, for a fuse. The fuse lies in one of two places.
   bool Raise(const FHeistSession& g,bool lit) {
@@ -327,8 +335,14 @@ private:
       const auto& t=g.Crew[i];
       if (i==self || !t.online || !(t.Fallen() || (t.state==S::Captured && t.cell==t.prison)) || !Reach(t.cell)) continue;
       if (t.helper>=0 && t.helper!=self) continue;
+      const bool caged=t.state==S::Captured;
+      // He is in there or right outside: come back later. The cage does not kill, he does.
+      if (caged && Aware(fiscal,200) && Dock::Manhattan(fiscal.cell,t.cell)<=4) continue;
+      // One goes, the rest carry on. Even for the player: he is safe behind bars.
+      if (caged && order!=EBuddyOrder::Help && t.helper!=self && !First(g,t.cell)) continue;
       if (i==leader) return i;
       if (order==EBuddyOrder::Wait || order==EBuddyOrder::Hide) continue;
+      if (caged) { if (best<0) best=i; continue; } // the wounded first
       bool nearer=false;
       for (int k=0;k<g.Humans;++k) nearer|=k!=self && k!=leader && k!=i && g.Crew[k].Standing() &&
         Dock::Manhattan(g.Crew[k].cell,t.cell)<Dock::Manhattan(cell,t.cell);
@@ -336,6 +350,12 @@ private:
       if (best<0 || way.Distance[t.cell]<way.Distance[g.Crew[best].cell]) best=i;
     }
     return best;
+  }
+  bool First(const FHeistSession& g,int c) const {
+    const int mine=Dock::Manhattan(cell,c);
+    for (int k=0;k<g.Humans;++k) if (k!=self && k!=leader && g.Crew[k].Standing())
+      if (const int his=Dock::Manhattan(g.Crew[k].cell,c); his<mine || (his==mine && k<self)) return false;
+    return true;
   }
   bool Burrow(const HappyMart& m) {
     if (m.Locker(self)>=0) { Set(EBuddyTask::Hide,cell); return true; }
@@ -354,7 +374,7 @@ private:
     int held=g.TotalDelivered();
     for (int i=0;i<g.Humans;++i) held+=g.Bags[i].Carried;
     const bool enough=leashed && held>=g.Round.LootTarget,full=bag.bCarryingHeavy || bag.Carried>=Trait().bag;
-    const bool lead=g.Valid(leader) && g.Crew[leader].state!=S::Dead;
+    const bool lead=Led(g);
     const int centre=lead ? g.Crew[leader].cell : cell;
     int best=-1,least=0;
     if (!enough && !full) for (int c=0;c<Dock::Count;++c) {
@@ -383,7 +403,7 @@ private:
   // A place of its own, 1.4 to 3.2 m from the player and in sight of them.
   void Escort(const HappyMart& m,const Dock::FFloor& floor) {
     const auto& g=m.State();
-    if (!g.Valid(leader) || g.Crew[leader].state==S::Dead) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : cell); return; }
+    if (!Led(g)) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : cell); return; }
     const int friendly=g.Crew[leader].cell;
     const Point them=m.Stands(leader);
     int best=-1,least=0;
@@ -393,7 +413,13 @@ private:
       const int cost=4*way.Distance[c]+(c*7+self*5)%4-(c==goal?5:0)-(c==cell?6:0);
       if (best<0 || cost<least) { best=c; least=cost; }
     }
-    if (best<0) best=Reach(friendly) ? friendly : cell;
+    // No room beside him, or a door in between: as close as there is a cell of its own.
+    if (best<0) for (int c=0;c<Dock::Count;++c) {
+      if (!Reach(c) || Taken(g,c)) continue;
+      const int cost=4*Dock::Manhattan(c,friendly)+way.Distance[c]-(c==cell?3:0);
+      if (best<0 || cost<least) { best=c; least=cost; }
+    }
+    if (best<0) best=cell;
     Set(EBuddyTask::Follow,best);
   }
 
@@ -448,7 +474,7 @@ private:
     if (task==EBuddyTask::Evade) return cell==goal ? EStealthMove::Crouch : EStealthMove::Walk;
     if (Aware(fiscal,300) || winded || g.Crew[self].stamina.energy()<40) return EStealthMove::Walk;
     const bool urgent=task==EBuddyTask::Rescue && g.Valid(patient) && way.Distance[goal]>2 &&
-      (kind==EBuddyKind::Brave || g.Crew[patient].expiry<20);
+      (kind==EBuddyKind::Brave || (g.Crew[patient].Fallen() && g.Crew[patient].expiry<20));
     return urgent ? EStealthMove::Run : EStealthMove::Walk;
   }
   void Walk(const Dock::FFloor& floor,FBuddyMove& out) {

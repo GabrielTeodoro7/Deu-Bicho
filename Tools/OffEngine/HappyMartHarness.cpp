@@ -110,8 +110,16 @@ int main() {
     n.Start(5,1);
     assert(m.State().Round.LootTarget==n.State().Round.LootTarget+6 && m.State().Loot.Count>n.State().Loot.Count);
     assert(M::Burden(0)==1 && M::Burden(12)*M::Pace(EStealthMove::Run)<300 && M::Burden(3)<1);
-    m.Start(5,1); // from night 2 on he may cut the power before midnight
-    m.Tick(85); assert(m.State().Power.powered(M::C::Lights) && m.Call()==ECall::None);
+    // Every shift starts in the dark. Midnight only has something to put out if somebody lit the store.
+    const auto sw=M::Centre(M::Switch);
+    n.Start(5,1); assert(!n.State().Power.powered(M::C::Lights));
+    n.Tick(86); assert(n.Call()==ECall::None);
+    m.Start(5,1);
+    m.Tick(60);
+    m.Place(0,sw.x,sw.y,EStealthMove::Walk,false);
+    assert(m.Do(0,A::Use));
+    const auto l=M::Centre(M::LockerAt[2].cell); m.Place(0,l.x,l.y,EStealthMove::Walk,false); assert(m.Do(0,A::Use));
+    m.Tick(25); assert(m.State().Power.powered(M::C::Lights) && m.Call()==ECall::None);
     m.Tick(1);  assert(!m.State().Power.powered(M::C::Lights) && m.Call()==ECall::Midnight && m.Hour()>=24);
     m.Tick(8);  assert(m.Call()==ECall::None);
     const auto at=M::Centre(Dock::Index(13,8));
@@ -141,7 +149,7 @@ int main() {
     }
     printf("armario: %d/64 a salvo calado, %d/64 pego falando\n",safe,caught);
     assert(safe==64 && caught>=60);
-    // With the generator back on after midnight he walks over and kills the lights himself.
+    // Lit after midnight, he gives it a minute, then walks over and kills the lights himself.
     int own=0;
     for (unsigned seed=0;seed<32;++seed) {
       m.Start(seed,1);
@@ -153,7 +161,7 @@ int main() {
       m.Place(0,g.x,g.y,EStealthMove::Walk,false);
       if (!m.Do(0,A::Use) || !m.State().Power.powered(M::C::Lights)) continue; // he is standing in the doorway
       hide();
-      for (int t=0;t<4000 && m.Call()!=ECall::Cut;++t) m.Tick(.05);
+      for (int t=0;t<4000 && m.Call()!=ECall::Cut;++t) { m.Tick(.05); if (t<1190) assert(m.Call()!=ECall::Cut); }
       if (m.Call()==ECall::Cut) { assert(!m.State().Power.powered(M::C::Lights) && m.Guard()==M::Switch); ++own; }
     }
     printf("apagou a luz sozinho em %d/32\n",own);

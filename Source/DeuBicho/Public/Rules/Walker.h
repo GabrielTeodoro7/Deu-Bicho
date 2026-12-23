@@ -29,9 +29,12 @@ struct Walker {
   // Straight line with room for his shoulders.
   static bool Wide(const Dock::FFloor& f,Point a,Point b) {
     const int n=1+int(Gap(a,b)/20);
+    int was[4];
     for (int i=0;i<=n;++i) for (int k=0;k<4;++k) {
       const Point p{a.x+(b.x-a.x)*i/n+(k%2?42:-42),a.y+(b.y-a.y)*i/n+(k/2?42:-42)};
-      if (!f.Open(CellAt(p))) return false;
+      const int c=CellAt(p);
+      if (!f.Open(c) || (i && Dock::FFloor::Walled(was[k],c)) || (k && Dock::FFloor::Walled(was[k-1],c))) return false;
+      was[k]=c;
     }
     return true;
   }

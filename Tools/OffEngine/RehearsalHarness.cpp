@@ -23,11 +23,13 @@ static Night play(unsigned seed,bool flees,int night=1) {
     const auto& me=g.Crew[0];
     Dock::FFloor f;
     if (m.DoorClosed()) f.ClosedDoor=M::Door;
-    if (me.Fallen() || (me.state==S::Captured && me.cell==me.prison)) m.Do(0,A::Self);
+    if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>5)) m.Do(0,A::Self); // his steps have to fade first
     const bool danger=m.Alert()==EFiscalState::Chase;
     int goal=M::Exit;
-    if (!g.Power.powered(M::C::Lights)) goal=M::Switch;
-    else if (!g.Evidence) goal=M::Security;
+    // Light only when it is needed: for the tape, and to open the dock once the food is in.
+    const bool dark=!g.Power.powered(M::C::Lights);
+    if (!g.Evidence) goal=dark ? M::Switch : M::Security;
+    else if (dark && g.Round.bExitOpen && !g.Bags[0].Carried) goal=M::Switch;
     else if (!g.Bags[0].Carried && g.TotalDelivered()<g.Round.LootTarget) {
       const auto far=f.Route(me.cell);
       int best=999;
@@ -73,7 +75,7 @@ static Night play(unsigned seed,bool flees,int night=1) {
     was=now;
     const auto next=m.State().Crew[0].state;
     if (next!=state && (next==S::Wounded || next==S::Downed || next==S::Captured)) {
-      assert(strike>=10 || chop>=11); // never without a readable wind-up
+      assert(strike>=10 || chop>=11 || m.State().Caged(0)); // never without a readable wind-up; the store collecting him off the floor is not a blow
       ++(next==S::Captured ? n.caught : n.blows);
     }
     strike=m.Act()==EFiscalAct::Strike ? strike+1 : 0;
