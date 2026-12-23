@@ -8,14 +8,14 @@ CENA = {
               ('TiMuro', -2.25, 3.75, 0, 8, 1), ('TiCartaz', -1.46, 3.55, 1.66, 8, 1), ('TiCarrinho', .22, 3.5, 0, 78, 1.35), ('TiEngradado', 1.55, 6.8, 0, -12, 1), ('TiCarrinho', 6.9, 11.2, 0, 60, 1.25),
               ('TiCaixote', -.74, 1.32, -.06, 12, 1.1), ('TiPilha', -.72, 1.26, .425, 0, 1.25), ('TiCaixote', 1.10, 1.75, -.16, -14, 1), ('TiChaoLatas', 2.1, 5.0, 0, 30, 1.3)],
     # x, y, z, giro, escala, cor do moletom
-    'bichos': [(-.42, 2.0, .0, 22, 1.0, (1., .08, .06)), (-1.02, 2.45, -.10, 20, 1.0, (.12, .42, .16)), (.07, 2.62, -.10, 26, 1.0, (.95, .55, .06)), (.52, 2.75, -.20, 20, .95, (.42, .16, .70))],
+    'bichos': [(-.42, 2.0, .0, 22, 1.0, (1., .08, .06)), (-1.02, 2.45, -.10, 20, 1.0, (.95, .55, .06)), (.07, 2.62, -.10, 26, 1.0, (.12, .42, .16)), (.52, 2.75, -.20, 20, .95, (.42, .16, .70))],
     # x, y, z, giro, escala, clipe, quadro da foto
     'fiscal': (5.75, 13.6, 0, 80, 1.6, 'Andar', 7),
     # nome, posicao, raio, cor, forca (unidade do tracador; na Unreal vezes 40)
     'luzes': [('Lua', (6, 14, 11), .5, (.35, .55, 1.), 190), ('ContraFrio', (-.2, 4.6, 2.6), .25, (.34, .52, 1.), 9), ('Neon', (6.2, 19.6, 4.6), .5, (1., .05, .04), 60), ('Loja1', (7.6, 18.4, 2.2), .4, (1., .55, .22), 45), ('Loja2', (4.6, 23.5, 2.2), .4, (1., .55, .22), 45), ('Poste', (4.0, 15.9, 5.0), .15, (1., .60, .26), 26),
               ('Rosto', (-.10, 1.15, .42), .10, (1., .66, .34), .42), ('RostoEsq', (-.85, 1.75, .62), .10, (1., .68, .38), .2), ('RostoDir', (.62, 1.75, .70), .10, (1., .62, .34), .26), ('Frente', (.9, .5, 1.5), .35, (.55, .68, 1.), .6), ('Cartaz', (-1.0, 2.6, 2.4), .12, (.75, .80, .9), .55)],
     'lanterna': ((-.323, 1.559, .433), (.511, -.836, -.201)),   # boca e direcao do facho na pose do quadro 0
-    'veste': [[('TiOlhos0', 'cabeca'), ('TiLanterna', 'maoD')], [('TiOlhos1', 'cabeca'), ('TiOculos', 'cabeca'), ('TiLatas', 'peito')], [('TiOlhos2', 'cabeca'), ('TiBone', 'cabeca'), ('TiSalgado', 'peito')], [('TiOlhos3', 'cabeca'), ('TiFones', 'cabeca')]],
+    'veste': [[('TiOlhos0', 'cabeca'), ('TiLanterna', 'maoD')], [('TiOlhos1', 'cabeca'), ('TiBone', 'cabeca'), ('TiLatas', 'peito')], [('TiOlhos2', 'cabeca'), ('TiOculos', 'cabeca'), ('TiSalgado', 'peito')], [('TiOlhos3', 'cabeca'), ('TiFones', 'cabeca')]],
 }
 CENA_ORIGEM = (0, -12000, 0)
 def montar_titulo(_=None):
@@ -23,7 +23,7 @@ def montar_titulo(_=None):
     import unreal, os
     E = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); ML = unreal.MaterialEditingLibrary; P = unreal.MaterialProperty; V = unreal.Vector; A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); X = unreal.MathLibrary
     RAIZ = unreal.SystemLibrary.get_project_directory(); lugar = lambda x, y, z: V(CENA_ORIGEM[0]+x*100, CENA_ORIGEM[1]-y*100, CENA_ORIGEM[2]+z*100); giro = lambda g, p=0: unreal.Rotator(roll=0, pitch=p, yaw=-g)
-    def importar(nome):
+    def importar(nome):                                 # os bichos chegam por mapa.py, que prende os quatro no mesmo esqueleto
         d = '/Game/Modelos/' + nome; f = os.path.join(RAIZ, 'Modelos', nome + '.glb'); datas = [os.path.getmtime(os.path.join(p, x)) for p, _, l in os.walk(os.path.join(RAIZ, 'Content', 'Modelos', nome)) for x in l if x.endswith('.uasset')]
         if not datas or max(datas) < os.path.getmtime(f): t = unreal.AssetImportTask(); t.filename = f; t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = True; T.import_asset_tasks([t])
         return [E.load_asset(a) for a in E.list_assets(d, True)]
@@ -67,7 +67,7 @@ def montar_titulo(_=None):
     gua, fis = importar('Guaxinim'), importar('Fiscal'); equipe = E.load_asset('/Game/Materiais/M_Equipe')
     for q, (x, y, z, g, k, cor) in enumerate(CENA['bichos']):
         n = 'MI_TI_Moletom%d' % q; p = '/Game/Materiais/' + n; mi = E.load_asset(p) if E.does_asset_exist(p) else T.create_asset(n, '/Game/Materiais', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()); ML.set_material_instance_parent(mi, equipe); ML.set_material_instance_vector_parameter_value(mi, 'Tinta', unreal.LinearColor(*cor, 1)); E.save_loaded_asset(mi)
-        a, c = bicho(gua, 'Titulo%d' % q, x, y, z, g, k, mi, 'TituloBicho', 'Heroi%d' % q)
+        a, c = bicho([gua, importar('Chonky'), importar('Sneaky'), importar('Sparky')][q], 'Titulo%d' % q, x, y, z, g, k, mi, 'TituloBicho', 'Heroi%d' % q)
         for n, osso in CENA['veste'][q]:                   # ainda na pose parada: a peca foi desenhada no espaco do modelo
             r = X.make_relative_transform(unreal.Transform(), c.get_socket_transform(osso, unreal.RelativeTransformSpace.RTS_COMPONENT)); m = malha(n); K = unreal.AttachmentRule.KEEP_RELATIVE; m.attach_to_component(c, osso, K, K, K, False); m.set_actor_relative_transform(r, False, False)
         toca(c, gua, 'Titulo%d' % q)

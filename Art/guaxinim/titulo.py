@@ -152,7 +152,7 @@ def salgado():
     p = Peca(); m = (pata(2, 'maoE')[0]+pata(2, 'maoD')[0])/2; q = Peca().prod(0, 0, 0, 0); R = rot('y', -14)@rot('x', -14)*1.35
     for k, l in q.b.items(): p.b[k] = [((V@R.T+A(m[0]+.02, m[1]-.05, m[2]-.09)).astype(np.float32), F, N@(R/1.35).T, C, u) for V, F, N, C, u in l]
     return na_mao(p, 2, 'peito')
-VESTE = dict(TiOlhos0=('cabeca', 0, lambda: olhos(-20)), TiOlhos1=('cabeca', 1, lambda: olhos(-8, .85)), TiOlhos2=('cabeca', 2, lambda: olhos(-22, .9)), TiOlhos3=('cabeca', 3, lambda: olhos(-8, .8)), TiOculos=('cabeca', 1, oculos), TiBone=('cabeca', 2, bone_), TiFones=('cabeca', 3, fones), TiLanterna=('maoD', 0, lanterna_), TiLatas=('peito', 1, latas_abraco), TiSalgado=('peito', 2, salgado))
+VESTE = dict(TiOlhos0=('cabeca', 0, lambda: olhos(-20)), TiOlhos1=('cabeca', 1, lambda: olhos(-8, .85)), TiOlhos2=('cabeca', 2, lambda: olhos(-22, .9)), TiOlhos3=('cabeca', 3, lambda: olhos(-8, .8)), TiOculos=('cabeca', 2, oculos), TiBone=('cabeca', 1, bone_), TiFones=('cabeca', 3, fones), TiLanterna=('maoD', 0, lanterna_), TiLatas=('peito', 1, latas_abraco), TiSalgado=('peito', 2, salgado))
 def pecas(so=None):
     d = dict(TiCeu=lambda: quadro_(Peca(), CEU[0], CEU[1], (0, 0, 1, .5), 0, CEU[2]), TiChao=chao_, TiFaixas=faixas, TiFachada=fachada, TiLetreiro=letreiro_, TiPoste=poste, TiMuro=muro, TiCartaz=cartaz_, TiEngradado=engradado, TiCaixote=caixote, TiCarrinho=L.carrinho, TiPilha=lambda: latas([(2, -.02, 0, 0, 200), (1, .0, .01, .122, 30), (5, .10, .03, 0, 0)]), TiChaoLatas=lambda: latas([(1, 0, 0, 0, 40), (2, .5, .3, 0, 0)]))
     d.update({n: f for n, (_, _, f) in VESTE.items()}); return {n: f() for n, f in d.items()}

@@ -3,12 +3,14 @@ import unreal, os, re, random, zipfile, json, sys, importlib
 E = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); ML = unreal.MaterialEditingLibrary; P = unreal.MaterialProperty
 L = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); V = unreal.Vector
 RAIZ = unreal.SystemLibrary.get_project_directory(); MAPA = '/Game/Mapas/HappyMart'; R = lambda y=0, p=0, r=0: unreal.Rotator(roll=r, pitch=p, yaw=y); g = random.Random(7)
-def importar(nome, ext='glb'):
+def importar(nome, ext='glb', ossos=None):
     """reimporta quando o arquivo em Modelos/ e mais novo que os assets"""
     d = '/Game/Modelos/' + nome; f = os.path.join(RAIZ, 'Modelos', nome + '.' + ext); disco = os.path.join(RAIZ, 'Content', 'Modelos', nome)
     datas = [os.path.getmtime(os.path.join(p, x)) for p, _, l in os.walk(disco) for x in l if x.endswith('.uasset')]
     if not datas or max(datas) < os.path.getmtime(f):
-        t = unreal.AssetImportTask(); t.filename = f; t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = True; T.import_asset_tasks([t])
+        t = unreal.AssetImportTask(); t.filename = f; t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = True
+        if ossos: k = unreal.InterchangeGenericAssetsPipeline(); k.common_skeletal_meshes_and_animations_properties.set_editor_property('skeleton', ossos); o = unreal.InterchangePipelineStackOverride(); o.add_pipeline(k); t.options = o   # outro corpo, mesmo esqueleto: os clipes servem
+        T.import_asset_tasks([t])
     return [E.load_asset(a) for a in E.list_assets(d, True)]
 def material(nome, base, rugo, brilho=0, molhado=False):
     """base: textura, cor (r,g,b) ou None para cor de vertice"""
@@ -34,6 +36,8 @@ def montar():
     for z in (os.path.join(RAIZ, 'Modelos', n) for n in ('Sons.zip', 'Sons4.zip', 'Sons5.zip', 'Falas.zip')):   # muitos arquivos pequenos viajam juntos
         if os.path.exists(z): zipfile.ZipFile(z).extractall(os.path.dirname(z)); os.remove(z)
     loja, fis, gua, aco, man = importar('Loja'), importar('Fiscal'), importar('Guaxinim'), importar('Acougueiro'), importar('Manequim')
+    pe_ = lambda l: next(m for m in l if isinstance(m, unreal.SkeletalMesh)); ossos = pe_(gua).skeleton; bichos = [gua] + [importar(n, ossos=ossos) for n in ('Chonky', 'Sneaky', 'Sparky')]
+    for l in bichos: unreal.log('BICHO %s esqueleto %s' % (pe_(l).get_name(), 'certo' if pe_(l).skeleton == ossos else 'ERRADO ' + str(pe_(l).skeleton)))
     tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
     ach = lambda s: next(t for n, t in tex.items() if s in n)
     mats = {'cor': material('M_HM_Cor', None, .55), 'rotulo': material('M_HM_Rotulo', ach('Rotulo'), .38), 'placa': material('M_HM_Placa', ach('Placa'), .5, .6), 'luz': material('M_HM_Luz', None, .5, 14)}
@@ -47,7 +51,7 @@ def montar():
         cu.set_editor_property('inputs', ent); cu.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3); cu.set_editor_property('code', 'float m = saturate((C.r*.38 - max(C.g, C.b))*45); return lerp(C, T*C.r*1.15, m);')
         ML.connect_material_expressions(vc, '', cu, 'C'); ML.connect_material_expressions(tin, '', cu, 'T'); ML.connect_material_property(cu, '', P.MP_BASE_COLOR)
         ru = no(unreal.MaterialExpressionConstant, 500); ru.set_editor_property('r', .55); ML.connect_material_property(ru, '', P.MP_ROUGHNESS); pelo.set_editor_property('used_with_skeletal_mesh', True); ML.recompile_material(pelo); E.save_loaded_asset(pelo)
-    pend = importar('Pendurado'); promo = importar('Promotora'); pe_ = lambda l: next(m for m in l if isinstance(m, unreal.SkeletalMesh))
+    pend = importar('Pendurado'); promo = importar('Promotora')
     S = {}
     for a in loja + importar('Lanterna') + importar('Corrente'):
         if not isinstance(a, unreal.StaticMesh): continue
@@ -210,7 +214,7 @@ def montar():
             E.save_loaded_asset(m); FS[n] = m
     unreal.log('FILME pecas %s' % sorted(FS))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage'); a.set_editor_property('pieces', list(FS.values())); a.set_editor_property('piece_names', list(FS))
-    for k, v in dict(noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiOculos', 'SM_TiBone', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
+    for k, v in dict(breeds=[pe_(l) for l in bichos], noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiBone', 'SM_TiOculos', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)
     f = A.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); f.component.set_fog_density(.03); f.component.set_volumetric_fog(True)
     pp = A.spawn_actor_from_class(unreal.PostProcessVolume, V(0, 0, 0)); pp.set_editor_property('unbound', True); s = pp.get_editor_property('settings')
@@ -237,7 +241,7 @@ def montar():
                 q = pas(A.spawn_actor_from_object(TS['SM_PortaAutVidro'], em(p['pos'])), 'VidroDaPorta'); q.set_actor_rotation(R(p['yaw']), False); q.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE); q.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); q.attach_to_actor(a, '', unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
             if p['peca'] in ('SM_PatioCeu', 'SM_RuaFundo'): a.static_mesh_component.set_cast_shadow(False)
         for p in c['personagens']:
-            q = quem[p['quem']]; q = 1 if nome == 'Dom' and q == 7 else q; a = pas(A.spawn_actor_from_object(pe(dom if q == 6 else gua), em(p['pos'])), p['quem']); a.set_actor_rotation(R(p['yaw']), False); a.set_actor_scale3d(V(p['escala'], p['escala'], p['escala'])); a.set_editor_property('tags', ['Elenco'] + (['DomGuaxin'] if q == 6 else []) + [str(q)])
+            q = quem[p['quem']]; q = 1 if nome == 'Dom' and q == 7 else q; a = pas(A.spawn_actor_from_object(pe(dom if q == 6 else bichos[1] if p['quem'] == 'Filhote1' else gua), em(p['pos'])), p['quem']); a.set_actor_rotation(R(p['yaw']), False); a.set_actor_scale3d(V(p['escala'], p['escala'], p['escala'])); a.set_editor_property('tags', ['Elenco'] + (['DomGuaxin'] if q == 6 else []) + [str(q)])
         for p in c['luzes']: a = pas(ponto(*em(p['pos']).to_tuple(), p['cor'], p['forca_relativa']*(400 if nome in ('Rua', 'Patio') else 40), 2400 if nome in ('Rua', 'Patio') else 700, p['nome'] in ('PreenchimentoCamera', 'ChaveDom', 'Vela')), p['nome']); a.point_light_component.set_editor_property('source_radius', p['raio'])
         k = c['camera']; a = pas(A.spawn_actor_from_class(unreal.CameraActor, em(k['pos'])), 'Cam_' + nome); a.set_actor_rotation(R(k['yaw'], k['pitch']), False); a.camera_component.set_field_of_view(k['fov_horizontal_16x9']); a.set_editor_property('tags', [nome]); vista.append((nome, a))
     chao_ = caixa(3000, 6060, -6, 520, 420, 10, viga, 'ChaoDoDom'); chao_.set_folder_path('Historia/Dom')
@@ -245,7 +249,7 @@ def montar():
     for n, p, r in (('Entrada', (-150, 1540, 175), R(-74, -2)), ('Acougue', (-560, -560, 150), R(-118, 2)), ('Sala', (-1322, -722, 175), R(-128, -8)), ('SalaFora', (-760, -780, 150), R(-174, 1)), ('Corredor', (-1470, 1050, 120), R(-83, 2)), ('CamaraFria', (1120, 640, 95), R(-28, 2)), ('Dentro', (1350, 640, 85), R(-62, 2)), ('Planta', (0, 2050, 1500), R(-90, -47))): a = A.spawn_actor_from_class(unreal.CameraActor, V(*p)); a.set_actor_rotation(r, False); a.set_actor_label('Cam_' + n); a.camera_component.set_field_of_view(78); a.set_folder_path('Cameras'); cams.append((n, a))
     # versoes leves dos personagens para longe da camera (so refaz quando o modelo muda)
     SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
-    for l in (gua, fis, aco, man, promo, dom, pend):
+    for l in (*bichos, fis, aco, man, promo, dom, pend):
         m = pe(l)
         if SK.get_lod_count(m) < 3: unreal.log('LOD %s %s' % (m.get_name(), SK.regenerate_lod(m, 3, False, False))); E.save_loaded_asset(m)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(V(30, 1290, 150), R(-91, -3)); A.set_selected_level_actors([]); L.editor_set_game_view(True); L.save_current_level(); unreal.log('MAPA OK atores=%d' % len(A.get_all_level_actors())); fotos(cams)

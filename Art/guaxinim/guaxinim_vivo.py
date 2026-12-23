@@ -155,7 +155,7 @@ def clipes(B):
     laco = lambda g, n: [g(k % n) for k in range(n+1)]; o = [('Parado', FPS, laco(lambda f: parado(B, f, 90), 90), 'LINEAR'), ('FurtivoParado', FPS, laco(lambda f: parado(B, f, 60, True), 60), 'LINEAR')]
     o += [(k, FPS, laco(lambda f, k=k: marcha(B, k, f), CICLO[k][0]), 'LINEAR') for k in ('Andar', 'Correr', 'Furtivo')]+[('Mancar', FPS, laco(lambda f: mancar(B, f), 14), 'LINEAR'), ('Tremer', FPS, laco(lambda f: tremer(B, f), 48), 'LINEAR'), ('Ofegar', FPS, laco(lambda f: ofegar(B, f), 24), 'LINEAR'), ('Puxado', FPS, laco(lambda f: puxado(B, f), 24), 'LINEAR'), ('Segurar', FPS, [segurar(B, 0)]*2, 'LINEAR'), ('Ar', FPS, laco(lambda f: no_ar(B, f), 30), 'LINEAR'), ('Caido', FPS, laco(lambda f: chao_(B, f, 60, False), 60), 'LINEAR'), ('Rastejar', FPS, laco(lambda f: chao_(B, f, 30, True), 30), 'LINEAR')]
     return o+[(k, FPS, [g(B, f) for f in range(n+1)], 'LINEAR') for k, g, n in (('Cocar', cocar, 75), ('PegarPrateleira', prateleira, 22), ('Cair', cair, 24), ('Levantar', levantar, 30), ('Pegar', pegar, 16), ('Apanhar', apanhar, 16))]+clipes_titulo(B)
-def modelo(q, frac, dens=.5):
+def modelo(q, frac, dens=.5, molda=None):
     import escultura as E
     E.Q = q; rng = np.random.default_rng(1); c = guaxinim(rng, dens); B0 = ossos_(); W = [pesos_(p[0], p[1], B0) for p in c.p]; pecas = list(c.p)
     i = next(i for i, p in enumerate(pecas) if p[0] == 'Dentes'); q = W[i][:, list(B0).index('queixo')][pecas[i][2]]; pecas[i] = (*pecas[i][:2], pecas[i][2][np.ptp(q, 1) == 0], *pecas[i][3:])   # separa as duas fileiras
@@ -163,6 +163,7 @@ def modelo(q, frac, dens=.5):
         if frac <= 0: break
         V, F, N, C = mechas(H, seg, frac*k, rng); m = len(V)//(2*seg+1); raiz_ = (V[:m]+V[m:2*m])/2; pecas.append(('Pelo'+nome, V, F, N, C, 'pelo')); W.append(np.tile(pesos_(nome, raiz_, B0), (2*seg+1, 1)))
     V, F = join([tube([b[:3], b[3:6]], b[6]*1.3, 4) for b in c.h[-1]]); pecas.append(('Bigodes', V, F, normals(V, F), np.broadcast_to(srgb('d8d0c8'), V.shape), 'pelo')); W.append(pesos_('Bigodes', V, B0))
+    if molda: pecas = molda(pecas, W)                  # depois dos pesos: a mandibula e a manga continuam no lugar certo
     pecas = [(n, np.c_[V[:, :2], estica(V[:, 2])].astype(np.float32), F, N, np.clip(C, 0, 1)*np.ones_like(V), m) for n, V, F, N, C, m in pecas]
     B = {n: (p, (*a[:2], float(estica(np.float64(a[2])))), (*b[:2], float(estica(np.float64(b[2]))))) for n, (p, a, b) in B0.items()}; c.p = pecas; c.h = []; return c, W, B
 def confere(B):

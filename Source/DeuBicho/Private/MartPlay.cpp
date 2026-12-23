@@ -917,7 +917,10 @@ void AMartStage::ShowEvent(const AHappyMartState& State, float Dt) {
     if (bDouble) {
         if (!Double->IsVisible()) {
             DoublePos = V.DoubleAt;
-            if (auto* Real = Body(GetWorld(), V.EventTarget)) for (int32 m = 0; m < Double->GetNumMaterials(); ++m) Double->SetMaterial(m, Real->GetMesh()->GetMaterial(m)); // same hoodie
+            if (auto* Real = Body(GetWorld(), V.EventTarget)) { // same animal, same hoodie
+                Double->SetSkeletalMesh(Real->GetMesh()->GetSkeletalMeshAsset());
+                for (int32 m = 0; m < Double->GetNumMaterials(); ++m) Double->SetMaterial(m, Real->GetMesh()->GetMaterial(m));
+            }
         }
         const FVector Was = DoublePos;
         DoublePos = FMath::VInterpTo(DoublePos, V.DoubleAt, Dt, 9);
@@ -2194,7 +2197,7 @@ void AMartHUD::DrawHUD() {
             using namespace deubicho;
             static const TCHAR* Won[] = {TEXT("Roubo concluído. Dignidade não encontrada."), TEXT("O jantar está salvo. A reputação, não."), TEXT("Plano A falhou. Plano B também. O C era correr."), TEXT("Tudo sob controle, menos tudo.")};
             static const TCHAR* Fell[] = {TEXT("A comida continua na loja. Vocês também."), TEXT("Tecnicamente, foi um passeio noturno."), TEXT("O plano era bom. Faltou o resto."), TEXT("Dom Guaxin pediu para não comentar.")};
-            static const FLinearColor Hoods[] = {FLinearColor(.75f, .05f, .04f), FLinearColor(.12f, .5f, .16f), FLinearColor(.95f, .6f, .05f), FLinearColor(.42f, .16f, .75f)};
+            static const FLinearColor Hoods[] = {FLinearColor(.75f, .05f, .04f), FLinearColor(.95f, .6f, .05f), FLinearColor(.12f, .5f, .16f), FLinearColor(.42f, .16f, .75f)};
             const float Age = PC->Stage->EndAge;
             DrawRect(FLinearColor(.012f, .01f, .012f, .94f), 0, 0, W, H);
             Text(TEXT("RELATÓRIO DO DESASTRE"), W / 2, H * .07f, (E > 3) ? Red : Gold, 62, true);
@@ -2285,7 +2288,7 @@ void AMartHUD::DrawHUD() {
         DrawRect(C, 0, O, W, B); DrawRect(C, 0, H - O - B, W, B); DrawRect(C, O, 0, B, H); DrawRect(C, W - O - B, 0, B, H);
     }
     // One voice at a time, in one place. Whoever matters most gets the line.
-    static const FLinearColor Hoods[] = {FLinearColor(1, .32f, .27f), FLinearColor(.42f, .9f, .45f), FLinearColor(1, .75f, .2f), FLinearColor(.75f, .52f, 1)};
+    static const FLinearColor Hoods[] = {FLinearColor(1, .32f, .27f), FLinearColor(1, .75f, .2f), FLinearColor(.42f, .9f, .45f), FLinearColor(.75f, .52f, 1)};
     const auto Named = [&](int32 Role4) { return FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[Role4 % 4]])); };
     const auto Tone = [&](int32 Which) { for (int32 i = 0; i < 4; ++i) if (deubicho::Heroes[i] == Which) return Hoods[i]; return White; };
     FString Heard;

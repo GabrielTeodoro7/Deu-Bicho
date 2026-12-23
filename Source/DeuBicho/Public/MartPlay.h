@@ -78,6 +78,7 @@ public:
     void Scare(); // points the stage camera at his face
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USkeletalMesh>> Breeds; // by hero, all on the raccoon's skeleton
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Butcher;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Whistle;
@@ -125,7 +126,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Shine; // an animal's eye giving the light back
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Logo;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Studio;
-    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Wardrobe; // glasses, cap, headphones
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Wardrobe; // cap, glasses, headphones: heroes 1 to 3
     UPROPERTY() TObjectPtr<AActor> Stars[4]; // the four of them on the title
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Cards; // one per deubicho::EMode
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Icons; // the title's strip, in order

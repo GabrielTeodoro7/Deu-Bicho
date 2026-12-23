@@ -531,9 +531,10 @@ void AMartRaccoon::MoveBlockedBy(const FHitResult& Impact) {
 }
 
 void AMartRaccoon::Tailor(USkeletalMeshComponent* Body, int32 Hero, const AMartStage* From, TArray<TObjectPtr<UStaticMeshComponent>>* Out) {
-    static const FLinearColor Hood[] = {{1, .08f, .06f}, {.12f, .42f, .16f}, {.95f, .55f, .06f}, {.42f, .16f, .7f}};
-    static const FVector Build[] = {{1.05, 1.02, 1.05}, {1.18, 1.2, .97}, {.95, .95, 1.01}, {.94, .94, .94}};
+    static const FLinearColor Hood[] = {{1, .08f, .06f}, {.95f, .55f, .06f}, {.12f, .42f, .16f}, {.42f, .16f, .7f}};
+    static const FVector Build[] = {{1.05, 1.02, 1.05}, {1.16, 1.18, .97}, {.97, .97, 1.06}, {.90, .90, .87}};
     const int32 h = FMath::Clamp(Hero, 0, 3);
+    if (From->Breeds.IsValidIndex(h) && From->Breeds[h] && Body->GetSkeletalMeshAsset() != From->Breeds[h]) Body->SetSkeletalMesh(From->Breeds[h]); // four raccoons, four faces, the same bones
     Body->SetRelativeScale3D(Build[h] * .85);
     for (int32 i = 0; i < Body->GetNumMaterials(); ++i) {
         if (!Cast<UMaterialInstanceDynamic>(Body->GetMaterial(i)) && From->Coat) Body->SetMaterial(i, From->Coat);
@@ -561,7 +562,7 @@ void AMartRaccoon::Tick(float Dt) {
         if (Talker) { Talker->Settings.ComponentToAttachTo = GetMesh(); Talker->Settings.AttenuationSettings = Stage->GetNear(); }
     }
     Wheel(Dt);
-    if (Dressed != Hero) { // the four of the poster: red, green and glasses, yellow and the cap, purple and the headphones
+    if (Dressed != Hero) { // red and the plan, yellow, round and the cap, green, lean and glasses, purple, small and the headphones
         Dressed = Hero;
         for (auto& W : Worn) if (W) W->DestroyComponent();
         Worn.Empty();
