@@ -140,6 +140,7 @@ private:
     float LitAt = 0, DarkSince = 0;
     void Dress(int32 Hardness);
 public:
+    bool Soft() const; // the player asked for few flashes
     float EndAge = 0; // since the night was over
     float ShiftAge = 0; // since this shift opened here
     bool Frighten(deubicho::EScare What, const AHappyMartState& State); // false when the place will not do
@@ -270,6 +271,7 @@ class DEUBICHO_API AMartHUD : public AHUD {
 public:
     virtual void DrawHUD() override;
 private:
+    int32 Trophies = -1;
     float Unroll = 0; // the receipt in the corner
     double OutUntil = 0, HintAt = 0, FaceAt[4] = {-9, -9, -9, -9};
     int32 Known = -1, Faces[4] = {0, 0, 0, 0};

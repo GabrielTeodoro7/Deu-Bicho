@@ -189,6 +189,22 @@ struct FHeistSession {
     Crew[m].cell=Crew[m].prison=Cage;
     ++Crew[m].jailed;
   }
+  // The Fiscal puts something from the dock back on its shelf. False when there is nothing of theirs left there.
+  bool Reclaim() {
+    if (!Running()) return false;
+    for (int i=Loot.Count-1;i>=0;--i) {
+      auto& item=Loot.Items[i];
+      if (item.State!=ELootState::Delivered) continue;
+      for (auto& bag:Bags) if (bag.Delivered>=item.Value) {
+        bag.Delivered-=item.Value;
+        item.State=ELootState::World;
+        item.Cell=item.Id;
+        Round.bExitOpen=TotalDelivered()>=Round.LootTarget;
+        return true;
+      }
+    }
+    return false;
+  }
   bool Rescue(int m,int target) {
     if (!Free(m) || !Valid(target) || Bags[m].bCarryingHeavy) return false;
     auto& t=Crew[target];

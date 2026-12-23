@@ -109,6 +109,6 @@ int main() {
   for (unsigned seed=0;seed<256;++seed) third+=play(seed,true,3).won;
   std::printf("night 3, with the butcher: %d/256 wins\n",third);
   assert(third>=90 && third<wins[1]); // harder, never hopeless, even for a player who does not know his rule
-  assert(wins[1]>wins[0]);          // running has to matter
+  assert(wins[0]*5<=256*3 && wins[1]>=wins[0]*3/2); // whoever never runs loses about half the nights
   assert(wins[1]>=205); // a careful player can always make it out
 }

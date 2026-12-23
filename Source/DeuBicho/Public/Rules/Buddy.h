@@ -240,7 +240,7 @@ private:
       Set(EBuddyTask::Freeze,Sidestep(g,floor));
       return true;
     }
-    if (chased || spotted) calmAt=now+Trait().nerve;
+    if (chased || spotted) calmAt=now+(Locked(g)>=0 ? std::min(Trait().nerve,40) : Trait().nerve); // somebody is waiting for them
     else if (!running || now>=calmAt) return false;
     if (now-stoodAt>(m.Hidden(self) ? 400 : 180) && !chased) return false; // 9 s behind a shelf is long enough, 20 in a locker
     if (m.Locker(self)>=0) { Set(EBuddyTask::Evade,cell); return true; }
@@ -284,8 +284,10 @@ private:
     lure=locked>=0 && patient<0 && Aware(fiscal,60) && !fiscal.angry && m.Tosses(self)>0 && Dock::Manhattan(fiscal.cell,locked)<=4 ? Decoy(floor,locked) : -1;
     // The cage does not kill. What he has on his back gets home first, unless the way there is the long one.
     if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && g.Bags[self].Carried>0 && Reach(HappyMart::Exit) &&
-        (patient<0 || way.Distance[HappyMart::Exit]<=way.Distance[locked]+4)) { patient=-1; Set(EBuddyTask::Deliver,HappyMart::Exit); return; }
+        (patient<0 || way.Distance[HappyMart::Exit]<=way.Distance[locked])) { patient=-1; Set(EBuddyTask::Deliver,HappyMart::Exit); return; }
     if (patient>=0) { Set(EBuddyTask::Rescue,g.Crew[patient].cell); Say(EBuddySay::Helping); return; }
+    if (locked>=0 && lure<0 && order!=EBuddyOrder::Wait && order!=EBuddyOrder::Hide && Aware(fiscal,40) && Dock::Manhattan(fiscal.cell,locked)<=4 && First(g,locked))
+      if (const int c=Lurk(floor,locked); c>=0) { Set(EBuddyTask::Follow,c); return; }
     const bool orphan=g.Valid(leader) && !Led(g); // locked up or gone: they manage on their own
     if (orphan && Raise(g,lit)) return;
     switch (g.Valid(leader) && g.Crew[leader].state==S::Dead ? EBuddyOrder::Auto : order) {
@@ -343,7 +345,7 @@ private:
       if (t.helper>=0 && t.helper!=self) continue;
       const bool caged=t.state==S::Captured;
       // He is in there or right outside: come back later. The cage does not kill, he does.
-      if (caged && Aware(fiscal,80) && Dock::Manhattan(fiscal.cell,t.cell)<=4) continue;
+      if (caged && Aware(fiscal,40) && Dock::Manhattan(fiscal.cell,t.cell)<=4) continue;
       // One goes, the rest carry on. Even for the player: he is safe behind bars.
       if (caged && order!=EBuddyOrder::Help && t.helper!=self && !First(g,t.cell)) continue;
       if (i==leader) return i;
@@ -358,6 +360,13 @@ private:
     return best;
   }
   int Locked(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Caged(i)) return g.Crew[i].cell; return -1; }
+  // As close to the room as it can be without him seeing it: the moment he leaves, it is there.
+  int Lurk(const Dock::FFloor& floor,int room) const {
+    int best=-1,least=999;
+    for (int c=0;c<Dock::Count;++c) if (Reach(c) && !Dock::FFloor::Den(c) && Dock::Manhattan(c,fiscal.cell)>=4 && !floor.Clear(fiscal.cell,c))
+      if (const int cost=2*Dock::Manhattan(c,room)+way.Distance[c]/2-(c==goal?3:0); cost<least) { least=cost; best=c; }
+    return best;
+  }
   // Something to throw at, away from the room and from here: he goes to look, the way is clear.
   int Decoy(const Dock::FFloor& floor,int room) const {
     int best=-1,top=5;
@@ -485,6 +494,7 @@ private:
     if (Aware(blind,200) && Walker::Gap(here,blind.at)<700) return EStealthMove::Crouch;
     if (him && gap<(Trait().sneaks ? 900 : 500)) return EStealthMove::Crouch;
     if (task==EBuddyTask::Evade) return cell==goal ? EStealthMove::Crouch : EStealthMove::Walk;
+    if (task==EBuddyTask::Rescue && !Aware(fiscal,120) && !winded && g.Crew[self].stamina.energy()>15 && Dock::Manhattan(cell,goal)>3) return EStealthMove::Run; // out of his hearing, every second counts
     if (Aware(fiscal,300) || winded || g.Crew[self].stamina.energy()<40) return EStealthMove::Walk;
     const bool urgent=task==EBuddyTask::Rescue && g.Valid(patient) && way.Distance[goal]>2 &&
       (kind==EBuddyKind::Brave || (g.Crew[patient].Fallen() && g.Crew[patient].expiry<20));

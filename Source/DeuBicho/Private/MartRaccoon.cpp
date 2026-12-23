@@ -700,7 +700,7 @@ void AMartRaccoon::Shine(float Dt) {
     const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
     float Gap = bNear ? Wall.Distance : 520;
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
-    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(.16f, FMath::Square(Gap / 520)), Dt, 7)) * ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f) ? .3f : 1);
+    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(.26f, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left);
     Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.2f, .02f, Squeeze) * Left);
 }

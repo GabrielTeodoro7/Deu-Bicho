@@ -26,25 +26,33 @@ int main() {
   h.Lamp(0,false,true);
   assert(!h.Narrow(0));
   h.Lamp(-1,true,true); h.Lamp(9,true,true); h.Glare(9); h.Glare(-1); // nobody
-  // On his face, once he is awake.
+  // On his face, once he is awake. A quarter of the light is four times slower, and he only squints at first.
   Run(h,8);
+  h.Lamp(0,true);
+  h.Glare(0,.25);
+  Run(h,1); assert(!h.Annoyed() && h.Exposure()>.2);
+  Run(h,.6); assert(h.Annoyed() && h.Act()!=EFiscalAct::Dazzled);
+  h.Glare(-1,0);
+  Run(h,1); assert(!h.Annoyed());
+  Run(h,1); assert(h.Exposure()==0);
+  h.Lamp(0,false); h.Glare(0,1); Run(h,2); assert(h.Exposure()==0); // a torch that is off is not light
   h.Lamp(0,true,true);
-  h.Glare(0);
-  Run(h,.3);
-  assert(h.Act()!=EFiscalAct::Dazzled);
-  Run(h,.2);
-  assert(h.Act()==EFiscalAct::Dazzled);
+  h.Glare(0,1);
+  Run(h,.6);
+  assert(h.Act()!=EFiscalAct::Dazzled && h.Annoyed());
+  Run(h,.4);
+  assert(h.Act()==EFiscalAct::Dazzled && h.Resist()>0);
   const Point was=h.Body();
-  Run(h,1.3);
+  Run(h,1.2);
   assert(h.Act()==EFiscalAct::Dazzled && Walker::Gap(was,h.Body())==0);
-  Run(h,.3);
+  Run(h,.4);
   assert(h.Act()!=EFiscalAct::Dazzled && h.Alert()!=EFiscalState::Patrol); // he comes to where it shone from
-  // Not twice in a row, whatever the battery says, and three times a night at most.
-  int stings=0;
+  // With his arm up the light only annoys. It never stops working for good, and never keeps him still.
+  Run(h,4);
+  assert(h.Resist()>0 && h.Annoyed() && h.Exposure()==0);
+  int stings=0,blind=0;
   EFiscalAct last=h.Act();
-  for (int i=0;i<20*13;++i) { h.Lamp(0,true,h.Charge(0)>.5); h.Tick(.0500001); stings+=h.Act()==EFiscalAct::Dazzled && last!=h.Act(); last=h.Act(); }
-  assert(stings==0);
-  for (int i=0;i<20*120;++i) { h.Lamp(0,true,h.Charge(0)>.5); h.Tick(.0500001); stings+=h.Act()==EFiscalAct::Dazzled && last!=h.Act(); last=h.Act(); }
-  assert(stings<=2);
+  for (int i=0;i<20*120;++i) { h.Glare(0,1); h.Tick(.0500001); stings+=h.Act()==EFiscalAct::Dazzled && last!=h.Act(); blind+=h.Act()==EFiscalAct::Dazzled; last=h.Act(); }
+  assert(stings>=5 && stings<=14 && blind<20*120/6);
   std::printf("torch OK\n");
 }

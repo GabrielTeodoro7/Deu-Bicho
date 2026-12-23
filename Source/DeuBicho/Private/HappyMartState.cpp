@@ -255,15 +255,20 @@ void AHappyMartState::Settle() {
     if (bWon && G.Evidence) for (int32 Bit=1;Bit<=int32(deubicho::EClue::Door);Bit<<=1) // every tape shows one more thing
         if (C.Find(static_cast<deubicho::EClue>(Bit))) { View.Clue=Bit; break; }
     Remember();
-    deubicho::FDisaster::FAward Awards[4];
-    Ledger.Judge(G.Humans,Awards);
-    for (int32 i=0;i<G.Humans;++i) { View.Report.Add(int32(Awards[i].title)); View.Report.Add(Awards[i].value); }
-    View.Feats=int32(Ledger.Earned(G,Mission.Hour()));
+    Audit();
     Save->Feats|=View.Feats;
     C.Night(G.TotalDelivered(),G.Round.LootTarget,bWon,bLeft);
     if (bWon && C.debt>0) C.debt=std::max(0,C.debt+Mission.Favour()); // what the contract gave back
     if (C.debt==0) View.Supper=int32(C.Split(0)); // nobody to share with
     Write(C);
+}
+void AHappyMartState::Audit() {
+    const auto& G=Mission.State();
+    deubicho::FDisaster::FAward Awards[4];
+    Ledger.Judge(G.Humans,Awards);
+    View.Report.Reset();
+    for (int32 i=0;i<G.Humans;++i) { View.Report.Add(int32(Awards[i].title)); View.Report.Add(Awards[i].value); }
+    View.Feats=int32(Ledger.Earned(G,Mission.Hour()));
 }
 void AHappyMartState::Mark(int32 Index,deubicho::EScar What) {
     const auto P=Mission.Stands(Index);
@@ -412,6 +417,7 @@ void AHappyMartState::Finish(int32 Food) {
     if (!HasAuthority() || !Save || !Mission.State().Running()) return;
     const int32 Need=Mission.State().Round.LootTarget;
     const_cast<FHeistSession&>(Mission.State()).ExpireMission();
+    Audit();
     Publish();
     auto C=UMartSave::Open(Save->Book);
     for (int32 Bit=1;Bit<=int32(deubicho::EClue::Door);Bit<<=1) if (C.Find(static_cast<deubicho::EClue>(Bit))) { View.Clue=Bit; break; }

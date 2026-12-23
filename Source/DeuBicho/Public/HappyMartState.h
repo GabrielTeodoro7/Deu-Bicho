@@ -174,6 +174,12 @@ private:
     friend class AHappyMartState;
     UPROPERTY(Replicated) int32 Slot = -1; // which crew member this player drives
     double NextInputTime = 0;
+    bool Home(float Dt);
+    void Arrive();
+    void Touch();
+    int32 Tale = 0;
+    FVector Feet = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<class ACameraActor> Eyes;
     void Watch(const struct FMartMemberView& Self, const struct FMartView& View);
     int32 Seen = 0, Shut = -1;
     struct FScene { FName Where; const deubicho::FLine* Lines; int32 Count; };
@@ -206,6 +212,10 @@ public:
     UPROPERTY(Config) float Sensitivity = 1;
     UPROPERTY(Config) float ViewAngle = 82;
     UPROPERTY(Config) bool bCalmCamera = false;
+    UPROPERTY(Config) bool bFewFlashes = false; // no strobing: lightning, lamps, torch
+    UPROPERTY(Config) int32 Captions = 0; // 0 small, 2 large
+    static constexpr int32 MenuRows = 11;
+    virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     UPROPERTY(Config) bool bMicOpen = true;
     UPROPERTY(Config) int32 Buddies = 2; // computer raccoons in a solo game, 0 to 3
     UPROPERTY(Config) FString LastRoom; // the address typed last time
@@ -225,6 +235,12 @@ public:
     bool bDialing = false;
     static FString Addresses();
     bool bReady = false; // left the title screen
+    // Between nights they are at home: walk about, look at things, leave when ready.
+    bool bHome = false;
+    int32 Look4 = -1; // the thing in front of the eyes, see GThings
+    FString Told; // what it answered
+    FLinearColor ToldIn = FLinearColor::White;
+    double ToldAt = -99;
     int32 LastOrder = 0, Cut = 0; // what goes to Dom Guaxin
     static TArray<deubicho::EChoice> Options(const deubicho::Campaign& C);
     void Table(const struct FMartView& View);
@@ -289,6 +305,7 @@ private:
     EBuddyOrder Errand = EBuddyOrder::Auto;
     TWeakObjectPtr<class AMartRaccoon> Bots[4];
     void Settle();
+    void Audit(); // the disaster report
     void Write(const deubicho::Campaign& C);
     UPROPERTY() TObjectPtr<UMartSave> Save;
     deubicho::Memory Tonight;
