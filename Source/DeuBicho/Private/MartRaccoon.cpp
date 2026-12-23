@@ -208,8 +208,8 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Glow->SetVisibility(false);
 }
 
-void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const {
-    Super::GetLifetimeReplicatedProps(Out);
+void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AMartRaccoon, Slot);
     DOREPLIFETIME_CONDITION(AMartRaccoon, Voice, COND_SkipOwner);
 }
@@ -288,8 +288,8 @@ void AMartRaccoon::MoveBlockedBy(const FHitResult& Impact) {
     ShelfReady = Now + 2.5f;
     const FVector Out = Impact.ImpactNormal, Side = FVector::CrossProduct(Out, FVector::UpVector);
     for (int32 i = 0; i < 6; ++i)
-        AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(FRotator(FMath::FRandRange(-40, 40), FMath::FRandRange(0, 360), 0),
-            Impact.ImpactPoint + Out * 14 + Side * FMath::FRandRange(-70, 70) + FVector(0, 0, FMath::FRandRange(20, 110))), Out * FMath::FRandRange(60, 190) + FVector(0, 0, 60));
+        AMartProp::Spawn(GetWorld(), FMath::RandRange(0, 15), FTransform(FRotator(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(0.f, 360.f), 0),
+            Impact.ImpactPoint + Out * 14 + Side * FMath::FRandRange(-70.f, 70.f) + FVector(0, 0, FMath::FRandRange(20.f, 110.f))), Out * FMath::FRandRange(60.f, 190.f) + FVector(0, 0, 60));
     if (auto* State = GetWorld()->GetGameState<AHappyMartState>()) {
         State->Clatter(GetActorLocation());
         State->Spill(GetActorLocation());
@@ -368,8 +368,8 @@ AMartProp::AMartProp() {
     Look->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
-void AMartProp::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const {
-    Super::GetLifetimeReplicatedProps(Out);
+void AMartProp::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME_CONDITION(AMartProp, Kind, COND_InitialOnly);
 }
 

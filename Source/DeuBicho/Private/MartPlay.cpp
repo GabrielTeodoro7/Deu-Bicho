@@ -424,13 +424,13 @@ void AMartController::PlayerTick(float Dt) {
     Look.Pitch = FMath::Clamp(Look.Pitch + MY * 2.2f * Sensitivity, -58., 28.);
     SetControlRotation(Look);
     Listen(Dt);
-    const float Was = Sensitivity + Fov + bCalmCamera;
+    const float Was = Sensitivity + ViewAngle + bCalmCamera;
     if (WasInputKeyJustPressed(EKeys::LeftBracket)) Sensitivity = FMath::Max(.2f, Sensitivity - .1f);
     if (WasInputKeyJustPressed(EKeys::RightBracket)) Sensitivity = FMath::Min(3.f, Sensitivity + .1f);
-    if (WasInputKeyJustPressed(EKeys::Hyphen)) Fov = FMath::Max(65.f, Fov - 5);
-    if (WasInputKeyJustPressed(EKeys::Equals)) Fov = FMath::Min(105.f, Fov + 5);
+    if (WasInputKeyJustPressed(EKeys::Hyphen)) ViewAngle = FMath::Max(65.f, ViewAngle - 5);
+    if (WasInputKeyJustPressed(EKeys::Equals)) ViewAngle = FMath::Min(105.f, ViewAngle + 5);
     if (WasInputKeyJustPressed(EKeys::M)) bCalmCamera = !bCalmCamera;
-    if (Was != Sensitivity + Fov + bCalmCamera) SaveConfig();
+    if (Was != Sensitivity + ViewAngle + bCalmCamera) SaveConfig();
     const auto& V = State->View;
     if (!V.Crew.IsValidIndex(Slot)) return;
     Watch(V.Crew[Slot], V);
@@ -444,7 +444,7 @@ void AMartController::PlayerTick(float Dt) {
         const FVector Stick = Flat.RotateVector(FVector(
             int32(IsInputKeyDown(EKeys::W)) - int32(IsInputKeyDown(EKeys::S)),
             int32(IsInputKeyDown(EKeys::D)) - int32(IsInputKeyDown(EKeys::A)), 0));
-        R->Drive(Stick, IsInputKeyDown(EKeys::LeftShift), IsInputKeyDown(EKeys::C) || IsInputKeyDown(EKeys::LeftControl), Fov, bCalmCamera, Stage->Fear);
+        R->Drive(Stick, IsInputKeyDown(EKeys::LeftShift), IsInputKeyDown(EKeys::C) || IsInputKeyDown(EKeys::LeftControl), ViewAngle, bCalmCamera, Stage->Fear);
         if (WasInputKeyJustPressed(EKeys::SpaceBar)) R->Jump(); else if (!IsInputKeyDown(EKeys::SpaceBar)) R->StopJumping();
     }
     const int32 Cell = V.Crew[Slot].Cell;
@@ -608,9 +608,9 @@ void AMartGameMode::OpenShift() {
     // Loose things to shove, hide behind and trip over, against the shelves so no route starts blocked.
     const auto Put = [&](int32 Kind, int32 X, int32 Y, FVector Off, float Yaw) { AMartProp::Spawn(GetWorld(), Kind, FTransform(FRotator(0, Yaw, 0), AMartStage::At(Dock::Index(X, Y)) + Off)); };
     const FIntPoint Carts[] = {{5, 5}, {10, 4}, {3, 8}, {13, 8}, {9, 2}};
-    for (const auto& C : Carts) Put(AMartProp::Cart, C.X, C.Y, FVector(FMath::FRandRange(-30, 30), 45, 56), FMath::FRandRange(0, 360));
+    for (const auto& C : Carts) Put(AMartProp::Cart, C.X, C.Y, FVector(FMath::FRandRange(-30.f, 30.f), 45, 56), FMath::FRandRange(0.f, 360.f));
     const FIntPoint Piles[] = {{1, 4}, {15, 4}, {5, 9}, {11, 9}, {3, 0}, {13, 0}, {6, 5}};
-    for (const auto& C : Piles) for (int32 i = 0; i < 3; ++i) Put(AMartProp::Carton, C.X, C.Y, FVector(i < 2 ? i * 50 - 60 : -35, -62, i < 2 ? 23 : 68), FMath::FRandRange(-8, 8));
+    for (const auto& C : Piles) for (int32 i = 0; i < 3; ++i) Put(AMartProp::Carton, C.X, C.Y, FVector(i < 2 ? i * 50 - 60 : -35, -62, i < 2 ? 23 : 68), FMath::FRandRange(-8.f, 8.f));
     const bool bOpen = GetGameState<AHappyMartState>()->BeginShift(Players, Seed);
     UE_LOG(LogTemp, Display, TEXT("DEU BICHO!: turno %s, %d jogador(es), semente %d"), bOpen ? TEXT("aberto") : TEXT("recusado"), Players.Num(), Seed);
 }

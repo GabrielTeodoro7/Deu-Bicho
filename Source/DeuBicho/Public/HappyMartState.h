@@ -118,7 +118,7 @@ private:
 public:
     // Comfort settings, saved per machine.
     UPROPERTY(Config) float Sensitivity = 1;
-    UPROPERTY(Config) float Fov = 82;
+    UPROPERTY(Config) float ViewAngle = 82;
     UPROPERTY(Config) bool bCalmCamera = false;
     UPROPERTY(Config) bool bMicOpen = true;
 };

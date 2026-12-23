@@ -58,7 +58,7 @@ public:
     AMartRaccoon(const FObjectInitializer& Init);
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void MoveBlockedBy(const FHitResult& Impact) override;
 
     bool IsRunning() const;
@@ -92,9 +92,10 @@ class DEUBICHO_API AMartProp : public AActor {
 public:
     AMartProp();
     virtual void BeginPlay() override;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     static AMartProp* Spawn(UWorld* World, int32 What, const FTransform& At, const FVector& Velocity = FVector::ZeroVector);
-    static constexpr int32 Cart = -1, Carton = -2; // 0 and up are store products
+    static constexpr int32 Cart = -1;
+    static constexpr int32 Carton = -2; // 0 and up are store products
     UPROPERTY(ReplicatedUsing=OnRep_Kind) int32 Kind = -100;
 private:
     UPROPERTY() TObjectPtr<UBoxComponent> Box;
