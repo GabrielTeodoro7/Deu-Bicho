@@ -13,7 +13,7 @@ enum class EPlace : std::uint8_t { Kitchen, Street, Yard, Store, Burrow, Office,
 namespace Role { enum : int { Bandit, Chonky, Sneaky, Sparky, Fiscal, Kid, Voice, Dom, All }; }
 enum class EMood : std::uint8_t { Says, Asks, Shouts, Mutters, Laughs };
 struct FSpot { float x=0,y=0,z=0; };
-struct FCut { float start,length; EPlace place; FSpot from,to,look,look2; float fov,fov2,roll=0,shake=0; bool dark=false; };
+struct FCut { float start,length; EPlace place; FSpot from,to,look,look2; float fov,fov2,roll=0,shake=0; bool dark=false, bolted=false; }; // bolted: only the aim follows the face, there is a shelf over the lens
 struct FAct { float at; int who; const char* clip; float x,y,z,face; float x2,y2; float over; };        // over 0: stands there
 struct FSay { float at; int who; const char* text; EMood mood; };
 struct FPut { float at; const char* prop; FSpot from; float yaw; FSpot to; float yaw2; float over,arc; bool gone=false; };
@@ -73,9 +73,9 @@ inline FFilm EpisodeZero() {
   f.Walk(0,Chonky,"PassoDramatico",-15,70,-62,-8,3.2f,-110);
   f.Dolly(P::Kitchen,1.5f,{-72,-52,90},{-70,-46,92},{-64,-8,90},{-64,-8,92},36); f.Act(0,Chonky,"FurtivoParado",-64,-8,-100);
   f.Cut(P::Kitchen,1.9f,{-158,-10,92},{-92,-58,82},42); f.Act(0,Chonky,"AbrirPorta",-66,-18,-100); f.Move(.6f,"GeladeiraPorta",{-111,-72,0},0,{-111,-72,0},112,1.0f); f.Hear(.5f,"GeladeiraAbre");
-  f.Cut(P::Kitchen,1.7f,{-80,-88,96},{-68,-8,90},48); f.Act(0,Chonky,"Encantado",-68,-14,-95); f.Hear(0,"GeladeiraZumbido",.4f);
+  f.Cut(P::Kitchen,1.7f,{-80,-88,96},{-68,-8,90},46).bolted=true; f.Act(0,Chonky,"Encantado",-68,-14,-95); f.Hear(0,"GeladeiraZumbido",.4f);
   f.Dolly(P::Kitchen,2.1f,{-46,22,120},{-72,-34,100},{-80,-88,92},{-80,-88,91},44,26); f.Music(1.3f,""); f.Hear(1.3f,"Corte");
-  f.Cut(P::Kitchen,2.9f,{-80,-90,96},{-68,-8,88},50); f.Act(0,Chonky,"Parado",-68,-16,-95); f.Act(.3f,Chonky,"OlharTras",-68,-16,-95); f.Act(1.5f,Chonky,"Beliscar",-70,-24,-95);
+  f.Cut(P::Kitchen,2.9f,{-80,-90,96},{-68,-8,88},46).bolted=true; f.Act(0,Chonky,"Parado",-68,-16,-95); f.Act(.3f,Chonky,"OlharTras",-68,-16,-95); f.Act(1.5f,Chonky,"Beliscar",-70,-24,-95);
   f.Cut(P::Kitchen,1.9f,{-8,-20,16},{-78,-72,12},40); f.Move(0,"Ervilha",{-76,-60,80},0,{-58,-46,2},400,.55f); f.Move(.55f,"Ervilha",{-58,-46,2},0,{-92,-84,2},900,1.3f,9); f.Hear(.45f,"ErvilhaQuica");
   f.Dolly(P::Kitchen,1.0f,{-52,46,70},{0,170,168},{-68,-20,70},{-68,-30,40},52,58).roll=6; f.Act(0,Chonky,"Joelhos",-68,-18,80); f.Say(.1f,Chonky,"NÃÃÃÃO!",M::Shouts); f.Till(.3f); f.Music(0,"TemaErvilha",.7f);
   f.Cut(P::Kitchen,1.0f,{-20,150,92},{-40,0,62},44); f.Act(0,Chonky,"JoelhosGrito",-72,-26,-100); f.Music(.1f,""); f.Walk(0,Sneaky,"Andar",50,48,2,14,.5f,-150); f.Act(.5f,Sneaky,"CruzarBracos",2,14,-158);
@@ -155,7 +155,7 @@ inline FFilm EpisodeZero() {
   f.Cut(P::Yard,1.6f,{vx-290,vy+150,80},{vx-90,vy+60,84},44); f.Music(0,""); f.Hear(.02f,"CidadeLonge",.35f); f.Put(0,"Van",{vx,vy,0},Yard::VanYaw); f.Hear(.1f,"VanPorta",.5f); f.Act(0,Chonky,"Apontar",vx-105,vy+95,-15); f.Hear(.9f,"VanBuzina",.8f);
   f.Cut(P::Yard,1.0f,{vx-250,vy+290,96},{vx-10,vy+190,76},44); f.Act(0,Bandit,"FalarBravo",vx+90,vy+250,218); f.Act(0,Sneaky,"CruzarBracos",vx+20,vy+235,228); f.Act(0,Sparky,"Parado",vx-60,vy+215,249); f.Then(.05f,Bandit,"Quer avisar o mercado inteiro?",M::Asks);
   q=f.Quiet(); f.Act(q,Chonky,"Apontar",vx-105,vy+95,-15); f.Hear(q+.02f,"VanBuzina",.7f); f.Then(.48f,Sneaky,"De novo. Mais alto. Acho que na lua não ouviram."); f.Till(.1f);
-  f.Cut(P::Yard,1.0f,{vx-150,vy+370,88},{vx-85,vy+160,74},46); f.Act(0,Sparky,"Negar",vx-60,vy+215,249); f.Then(.05f,Sparky,"Era pra ser uma missão silenciosa.",M::Mutters); q=f.Then(.1f,Chonky,"(riso)",M::Laughs); f.Act(q-.05f,Chonky,"Rir",vx-105,vy+95,70); f.Till(.1f);
+  f.Cut(P::Yard,1.0f,{vx-60,vy+400,88},{vx-85,vy+160,74},46); f.Act(0,Sparky,"Negar",vx-60,vy+215,249); f.Then(.05f,Sparky,"Era pra ser uma missão silenciosa.",M::Mutters); q=f.Then(.1f,Chonky,"(riso)",M::Laughs); f.Act(q-.05f,Chonky,"Rir",vx-105,vy+95,70); f.Till(.1f);
   f.Cut(P::Yard,1.0f,{vx-250,vy+290,96},{vx-10,vy+190,76},44); f.Act(0,Sparky,"Espiar",vx-60,vy+215,-60); f.Act(0,Sneaky,"Alongar",vx+20,vy+235,150); f.Act(0,Bandit,"Parado",vx+90,vy+250,-70); f.Act(0,Chonky,"Parado",vx-130,vy+150,-60);
   f.Then(.4f,Sparky,"Vocês têm certeza de que esse mercado tá fechado?",M::Asks); f.Then(.15f,Sneaky,"Melhor ainda. Não tem ninguém."); f.Till(.15f);
   f.Cut(P::Yard,1.0f,{vx+165,vy+200,90},{vx+275,vy-50,66},44); f.Act(0,Chonky,"LevantarMao",vx+285,vy-70,93); f.Act(0,Sneaky,"CruzarBracos",vx+277,vy+64,-86); f.Then(.3f,Chonky,"Posso levar um carrinho pra dentro?",M::Asks); q=f.Then(.12f,Sneaky,"Pode levar o mercado inteiro, se conseguir."); f.Act(q,Chonky,"Encantado",vx+285,vy-70,93); f.Till(.15f);
@@ -166,7 +166,7 @@ inline FFilm EpisodeZero() {
   f.Cut(P::Yard,1.0f,{vx-250,vy+290,96},{vx-10,vy+190,76},44); f.Hear(0,"CidadeLonge",.3f); f.Music(0,"Tensao1",.5f); f.Act(0,Sparky,"Congelar",vx-60,vy+215,-60); f.Act(0,Bandit,"Parado",vx+90,vy+250,200); f.Act(0,Sneaky,"Parado",vx+20,vy+235,-60); f.Act(0,Chonky,"Congelar",vx-110,vy+160,-60);
   f.Then(.1f,Sparky,"Vocês viram isso?",M::Asks); f.Then(.15f,Bandit,"Isso o quê?",M::Asks); f.Till(.1f);
   f.Cut(P::Yard,1.0f,{vx-45,vy+400,90},{vx-45,vy+200,76},44); f.Act(0,Chonky,"OlharTras",vx-110,vy+160,60); f.Act(0,Sneaky,"CruzarBracos",vx+20,vy+235,195); f.Then(.2f,Chonky,"Tinha alguém ali.",M::Mutters); f.Then(.15f,Sneaky,"Era o seu reflexo."); f.Till(.4f);
-  f.Dolly(P::Yard,1.0f,{vx-170,vy+330,92},{vx-155,vy+320,92},{vx-20,vy+225,78},{vx-20,vy+225,80},46); f.Act(0,Sneaky,"OlharTras",vx+20,vy+235,150); f.Act(0,Sparky,"Parado",vx-60,vy+215,-60); f.Then(.5f,Sneaky,"Aquela luz tava acesa.",M::Mutters); f.Then(.45f,Sparky,"Estava.",M::Mutters); q=f.Quiet(); f.Hear(q+.2f,"CorrenteTilinta2",.5f); f.Music(q+.2f,""); f.Till(1.3f);
+  f.Dolly(P::Yard,1.0f,{vx-72,vy+372,92},{vx-62,vy+356,92},{vx-20,vy+225,78},{vx-20,vy+225,80},46); f.Act(0,Sneaky,"OlharTras",vx+20,vy+235,150); f.Act(0,Sparky,"Parado",vx-60,vy+215,-60); f.Then(.5f,Sneaky,"Aquela luz tava acesa.",M::Mutters); f.Then(.45f,Sparky,"Estava.",M::Mutters); q=f.Quiet(); f.Hear(q+.2f,"CorrenteTilinta2",.5f); f.Music(q+.2f,""); f.Till(1.3f);
   f.Cut(P::Yard,1.0f,{vx-250,vy+290,96},{vx-10,vy+190,76},44); f.Hear(0,"CidadeLonge",.3f); f.Act(0,Sparky,"Digitar",vx-60,vy+215,150); f.Act(0,Sneaky,"Alongar",vx+20,vy+235,150); f.Act(0,Bandit,"Parado",vx+90,vy+250,190); f.Act(0,Chonky,"Parado",vx-130,vy+150,70); f.Then(.3f,Sparky,"Quatro minutos. Eu cronometrei."); f.Then(.15f,Sneaky,"Eu envelheci aqui fora."); f.Till(.15f);
   f.Cut(P::Yard,1.0f,{vx+20,vy+360,84},{vx+90,vy+250,82},38); f.Act(0,Bandit,"AjustarMochila",vx+90,vy+250,85); f.Hear(.05f,"VanPorta",.6f); f.Then(.35f,Bandit,"Chegou a hora."); f.Till(.1f);
   f.Cut(P::Yard,1.0f,{vx-190,vy+250,60},{vx-130,vy+150,90},40); f.Act(0,Chonky,"LevantarMao",vx-130,vy+150,140); f.Then(.2f,Chonky,"Só mais uma coisa: eu tô com fome."); f.Till(.1f);

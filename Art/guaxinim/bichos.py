@@ -25,7 +25,7 @@ def tronco(gordo):                          # barriga ou magreza em volta da col
         V = V.copy(); x, y, z = V.T; b = sm(.16, .33, z)*sm(.66, .50, z); c = sm(.70, .60, z)*sm(.10, .2, z); V[:, 0] += np.sign(x)*np.minimum(np.abs(x), .15)*gordo*b*c; V[:, 1] += np.clip(y-.02, -.17, .17)*gordo*1.15*b*c; return V
     return f
 NA_CARA = ('Cabeca', 'PeloCabeca', 'Nariz', 'Dentes', 'Bigodes', 'Incisivos')
-def molda_(bc, tr, extra=None):
+def molda_(bc, tr, extra=None, tira=()):
     def f(pecas, W):
         o = []
         for i, (n, V, F, N, C, m) in enumerate(pecas):
@@ -34,6 +34,8 @@ def molda_(bc, tr, extra=None):
             else: U = tr(V)
             o.append((n, U, F, N if m == 'pelo' else normals(U, F) if n != 'Olho' else N, C, m))
         if extra: extra(o, W)
+        if tira:
+            for i in reversed([i for i, p in enumerate(o) if p[0] in tira]): del o[i], W[i]
         return o
     return f
 def olho_pinta(p): q = mir(p); return ln(q-A(*G.EYE))
@@ -58,7 +60,7 @@ redonda = (lambda q: ell(q, (.137, .0, .925), (.035, .020, .037), rot('y', 28)),
 pontuda = (lambda q: smin(ell(q, (.112, .012, .955), (.046, .022, .062), rot('y', 24)), cone(q, (.130, .012, .985), (.163, .014, 1.058), .022, .003), .03), lambda q: smin(ell(q, (.114, -.010, .958), (.030, .018, .050), rot('y', 24)), cone(q, (.130, -.004, .985), (.156, .003, 1.036), .011, .003), .02))
 orelhao = (lambda q: smin(ell(q, (.132, -.004, .982), (.062, .015, .064), rot('y', 24)), cone(q, (.112, .0, .92), (.122, -.002, .95), .022, .016), .02), lambda q: ell(q, (.133, -.019, .982), (.050, .014, .052), rot('y', 24)))
 BICHOS = dict(
-    Chonky=dict(cab=cabeca(1.34, -.010, *redonda, 1.45, True), concha=redonda[1], cara=cara_chonky, CORES=('9a6440', '5e3a24', 'ecd2a8', '1d100b'), ANEIS=3.3, bico=bico(.92, 1.42, 1.22, -.004), tronco=tronco(.34), IRIS=('6b3f1c', '2a1508'), FUCA='1c1210', RABO=1.15, CARA=1.15, TR=[.040, .072, .100, .112, .100, .046], PALPEBRA=.012, extra=dentoes),
+    Chonky=dict(cab=cabeca(1.34, -.010, *redonda, 1.45, True), concha=redonda[1], cara=cara_chonky, CORES=('9a6440', '5e3a24', 'ecd2a8', '1d100b'), ANEIS=3.3, bico=bico(.92, 1.42, 1.22, -.004), tronco=tronco(.34), IRIS=('6b3f1c', '2a1508'), FUCA='1c1210', RABO=1.15, CARA=1.15, TR=[.040, .072, .100, .112, .100, .046], PALPEBRA=.012, extra=dentoes, tira=('Bone', 'Fivela')),     # o bone amarelo e TiBone; o de baixo so abre a clareira no pelo
     Sneaky=dict(cab=cabeca(.80, .005, *pontuda, .80), concha=pontuda[1], cara=cara_sneaky, CORES=('4a4e58', '24262d', 'c3c8d0', '0a0a0d'), ANEIS=6.2, bico=bico(1.42, .66, .76, -.004), tronco=tronco(-.16), IRIS=('9fb02c', '3f5a10'), FUCA='0c0b0c', RABO=.8, CARA=.75, TR=[.030, .046, .058, .062, .054, .024], BONE=False, CAB_HI=1.09, PALPEBRA=.010),
     Sparky=dict(cab=cabeca(.98, .012, *orelhao, .84), concha=orelhao[1], cara=cara_sparky, CORES=('b9a07c', '8b7355', 'f4e9d2', '24160e'), ANEIS=4.3, bico=bico(.80, .84, .86, .002), tronco=tronco(-.14), IRIS=('3f86a8', '123a52'), FUCA='2a1d1b', RABO=.85, CARA=.95, TR=[.030, .048, .062, .070, .064, .028], BONE=False, CAB_HI=1.08, RE=.0475, PALPEBRA=-.006))
 CONCHA, ANEIS = redonda[1], 4.3
@@ -69,7 +71,7 @@ def cria(nome, q, frac, dens=.5):
     G.orelha_dentro = lambda p: CONCHA(mir(p)) < .004
     for k in ('IRIS', 'FUCA', 'RABO', 'BONE', 'CAB_HI', 'CARA', 'RE'):
         if k in b: setattr(G, k, b[k])
-    return GV.modelo(q, frac, dens, molda_(b['bico'], b['tronco'], b.get('extra')))
+    return GV.modelo(q, frac, dens, molda_(b['bico'], b['tronco'], b.get('extra'), b.get('tira', ())))
 def ficha(saida, spp, arqs, giro=0):                        # os quatro lado a lado, vestidos, na pose de respirar: a malha que a Unreal recebe
     import titulo as T, cv2
     d, ps = Cena(), T.pecas(); d.add('Chao', *box_mesh_(), S_('3a3e46'), 'piso'); TIN = [(1, .08, .06), (.95, .55, .06), (.12, .42, .16), (.42, .16, .7)]; EXT = [None, 'TiBone', 'TiOculos', 'TiFones']; ESC = [(1.05, 1.02, 1.05), (1.16, 1.18, .97), (.97, .97, 1.08), (.88, .88, .84)]

@@ -56,6 +56,7 @@ AMartFilm* AMartFilm::Roll(UWorld* World, AMartStage* InStage, int32 Which, int3
             Hand->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Hand->SetupAttachment(Model, TEXT("maoD"));
             Hand->RegisterComponent();
+            F->Grips[i] = Hand;
             auto* Light = NewObject<USpotLightComponent>(F);
             Light->SetupAttachment(F->GetRootComponent());
             Light->SetMobility(EComponentMobility::Movable);
@@ -150,11 +151,32 @@ void AMartFilm::Frame(const FCut& Cut, float In) {
     const auto* PC = Cast<AMartController>(GetWorld()->GetFirstPlayerController());
     const float Shake = PC && PC->bCalmCamera ? 0 : Cut.shake;
     const FVector Hand(.35 * FMath::Sin(T * .9) + Shake * 1.1 * FMath::Sin(T * 17), .3 * FMath::Sin(T * 1.3 + 2) + Shake * .8 * FMath::Sin(T * 13 + 1), .3 * FMath::Sin(T * 1.1 + 4) + Shake * 1.5 * FMath::Sin(T * 21));
-    const FVector At = FMath::Lerp(To(Cut.from), To(Cut.to), Soft) + Hand, Aim = FMath::Lerp(To(Cut.look), To(Cut.look2), Soft) + Hand * .4;
+    FVector At = FMath::Lerp(To(Cut.from), To(Cut.to), Soft) + Hand, Aim = FMath::Lerp(To(Cut.look), To(Cut.look2), Soft) + Hand * .4;
+    // Whoever the cut was aimed at may be bending, kneeling or shorter than drawn: a close shot goes to where the eyes are.
+    if (In <= 0) { Subject = -1; Reframe = FVector::ZeroVector; }
+    float Near = 34;
+    if (In <= 0 && Cut.fov <= 46 && Cut.look.z > 58) for (int32 i = 0; i < 4; ++i) {
+        if (Troupe[i]->bHiddenInGame) continue;
+        Troupe[i]->TickAnimation(.02f, false);
+        Troupe[i]->RefreshBoneTransforms(); // this cut's pose, not the last one's
+        const float D = FVector::Dist2D(Eyes(i) - Origin(Cut.place), To(Cut.look));
+        if (D < Near) { Near = D; Subject = i; }
+    }
+    if (Subject >= 0) {
+        const FVector Off = Eyes(Subject) - Origin(Cut.place) - FVector(0, 0, 3) - To(Cut.look);
+        const FVector Want(FMath::Clamp(Off.X, -30., 30.), FMath::Clamp(Off.Y, -30., 30.), FMath::Clamp(Off.Z, -45., 20.));
+        Reframe = In <= 0 ? Want : FMath::VInterpTo(Reframe, Want, GetWorld()->GetDeltaSeconds(), 1.6f);
+        Aim += Reframe;
+        At.Z = FMath::Max(12., At.Z + Reframe.Z * (Cut.bolted ? 0 : .85));
+    }
     FRotator Turn = (Aim - At).Rotation();
     Turn.Roll = Cut.roll;
     Lens->SetActorLocationAndRotation(Origin(Cut.place) + At, Turn);
     Lens->GetCameraComponent()->SetFieldOfView(FMath::Lerp(Cut.fov, Cut.fov2, Soft));
+}
+
+FVector AMartFilm::Eyes(int32 Who) const { // 17 cm over the head bone and in front of it, in the model's own size
+    return Troupe[Who]->GetSocketLocation(TEXT("cabeca")) + (FVector(0, 0, 17) + Troupe[Who]->GetRightVector() * 9) * Troupe[Who]->GetComponentScale().Z;
 }
 
 void AMartFilm::Move(int32 Who, EPlace Place, float Dt) {
@@ -165,8 +187,9 @@ void AMartFilm::Move(int32 Who, EPlace Place, float Dt) {
     const bool bHere = Now >= 0 && Reel.cuts[FMath::Max(0, Reel.At(Reel.acts[Now].at + .001f))].place == Place;
     if (Model->bHiddenInGame == bHere) Model->SetHiddenInGame(!bHere, true);
     if (Who < 4) {
-        bool bLit = false;
-        for (const auto& L : Reel.lamps) if (L.who == Who && L.at <= Clock) bLit = L.on;
+        bool bLit = false, bOut = false; // the torch stays in the bag until its first use
+        for (const auto& L : Reel.lamps) if (L.who == Who && L.at <= Clock) { bLit = L.on; bOut = Place != EPlace::Street; }
+        Grips[Who]->SetVisibility(bOut);
         const FVector Hand = Model->GetSocketLocation(TEXT("maoD")), Nose = Model->GetRightVector();
         Torches[Who]->SetWorldLocationAndRotation(Hand + Nose * 14 + FVector(0, 0, 4), (Nose + FVector(0, 0, -.12)).Rotation() + FRotator(1.5 * FMath::Sin(Clock * 1.7 + Who), 2.5 * FMath::Sin(Clock * 1.1 + Who * 2), 0));
         Torches[Who]->SetVisibility(bLit && bHere);
@@ -284,14 +307,15 @@ void AMartFilm::Tick(float Dt) {
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (PC && PC->GetViewTarget() != Lens) PC->SetViewTarget(Lens);
     const auto& Cut = Reel.cuts[C];
-    if (C != Shown) {
+    const bool bFresh = C != Shown;
+    if (bFresh) {
         if (Shown < 0 || Reel.cuts[Shown].place != Cut.place) { Hush(); Stage->Power(Cut.place != EPlace::Store); }
         Shown = C;
         if (PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
     }
     if (!Cut.dark) {
-        Frame(Cut, Clock - Cut.start);
         for (int32 i = 0; i < 5; ++i) Move(i, Cut.place, Dt);
+        Frame(Cut, bFresh ? 0 : FMath::Max(.001f, Clock - Cut.start));
         Arrange(Cut.place);
         if (Cut.place == EPlace::Burrow || Cut.place == EPlace::Office) { const FSay* S = Line(); Stage->Perform(!S ? -1 : S->who == deubicho::Role::Kid ? int32(deubicho::Who::Juca) : S->who == deubicho::Role::Dom ? int32(deubicho::Who::Dom) : -1); }
     }

@@ -57,7 +57,7 @@ def chao():
     return p
 def parede():
     p, g = Peca(), np.random.default_rng(8); X, Y0, Y1, Z = 1.70, -2.0, 1.20, 2.30; uv = tuple(c/S for c in UV['papel'])
-    for o, u, comp in ((A(-X, Y1, 0), A(1, 0, 0), 2*X), (A(-X, Y0, 0), A(0, 1, 0), Y1-Y0), (A(X, Y1, 0), A(0, -1, 0), Y1-Y0)):
+    for o, u, comp in ((A(-X, Y1, 0), A(1, 0, 0), 2*X), (A(-X, Y0, 0), A(0, 1, 0), Y1-Y0), (A(X, Y1, 0), A(0, -1, 0), Y1-Y0), (A(X, Y0, 0), A(-1, 0, 0), 2*X)):
         n = np.cross(u, A(0, 0, 1)); m = round(comp/.6)
         for i in range(m):
             for j in range(3): a, b = i*comp/m, (i+1)*comp/m; z0, z1 = .66+j*.55, .66+(j+1)*.55; pano(p, uv, np.float32([[o+u*a+A(0, 0, z1), o+u*b+A(0, 0, z1)], [o+u*a+A(0, 0, z0), o+u*b+A(0, 0, z0)]]))
@@ -111,7 +111,7 @@ def tv():
     f = lambda q: smax(smin(box(q, (0, -.02, .62), (.255, .165, .215), .035), box(q, (0, .17, .62), (.16, .07, .14), .04), .05), -box(q, (-.0, -.22, .62), (.212, .045, .162), .03), .012); V, F = sculpt(f, (-.28, -.24, .38), (.28, .27, .86), .016); p.add(V, F, C_['tv']*(1+.25*np.sin(V[:, 2:]*160+4*noise(V, 4)[:, None])*.5), N=grad(f, V, 2e-3))
     bl(p, (0, -.178, .62), (.42, .012, .32), 'preto', None, .004); [tr_(p, [(.015, 0), (.013, .014), (0, .016)], (.232, -.184, z), 'latao', 12, R=rot('x', 90)) for z in (.70, .64)]; [bl(p, (.232, -.187, .50+i*.014), (.026, .004, .006), 'preto', None, .001) for i in range(5)]
     [fio(p, [(s*.02, .02, .835), (s*.13, .04, 1.03+.03*s), (s*.19, .05, 1.13+.05*s)], .004, 'cromo', 5) for s in (-1, 1)]; bl(p, (.19, .05, 1.185), (.05, .006, .06), 'cromo', rot('y', 20), .002); tr_(p, [(.035, 0), (.03, .02), (0, .025)], (0, .02, .832), 'preto', 16); return p      # bombril virou papel aluminio na antena
-def tela(): p = Peca(); a, b = np.meshgrid(np.linspace(-.5, .5, 2), np.linspace(.5, -.5, 2)); return pano(p, (0., 0., 1., 1.), np.stack([a*.40, 0*a, b*.30], -1))
+def tela(): p = Peca(); a, b = np.meshgrid(np.linspace(-.5, .5, 2), np.linspace(.5, -.5, 2)); return pano(p, 'tela', np.stack([a*.40, 0*a, b*.30], -1))
 def despensa():
     p = Peca(); w, h, e = .40, .50, .16; M = C_['pinho']*.8; bl(p, (0, .075, .25), (w, .012, h), M*.55, None, .002); [bl(p, (s*w/2, 0, .25), (.018, e, h), M, None, .004) for s in (-1, 1)]; [bl(p, (0, 0, z), (w+.02 if z in (.0, .5) else w-.02, e, .016), M, None, .004) for z in (.0, .25, .5)]
     [leva_(p, (s*w/2, -e/2, .25), s) for s in (-1, 1)]
@@ -142,7 +142,7 @@ def banquinho(): p = Peca(); tr_(p, [(0, .250), (.125, .250), (.138, .258), (.13
 def pecas(): L.placas = atlas_; return dict(CozChao=chao(), CozParede=parede(), Geladeira=geladeira(), GeladeiraPorta=geladeira_porta(), Ervilha=bola(.019, 'casca'), CozMesa=mesa(), Moeda=moeda(), Calculadora=calculadora(), TvVelha=tv(), TvTela=tela(), CozDespensa=despensa(), Retratos=retratos(), Plano=papel('plano'), PlanoVerso=papel('verso'), Lista=lista(), Frigideira=frigideira(), Mochila=mochila(), Biscoito=biscoito(), Banquinho=banquinho())
 _g = lambda o, c, yaw: tuple(float(v) for v in rot('z', yaw)@A(*o)+A(*c))
 COZ = dict(pecas=[('CozChao', 0, 0, 0, 0), ('CozParede', 0, 0, 0, 0), ('Geladeira', -.80, .92, 0, 0), ('GeladeiraPorta', *_g(GDOB, (-.80, .92, 0), 0), 0), ('Ervilha', -.80, .86, .90, 0), ('CozMesa', .45, .15, 0, 0), ('Moeda', .36, .02, .465, 0), ('Calculadora', .56, .04, .463, -12), ('TvVelha', 1.28, .70, 0, -40), ('TvTela', *_g(TELA_O, (1.28, .70, 0), -40), -40), ('CozDespensa', .25, 1.12, .70, 0), ('Retratos', .80, 1.195, .95, 0), *[('Banquinho', x, y, 0, g) for x, y, g in ((.45, .68, 0), (.45, -.40, 30), (-.25, .15, 60), (1.15, .15, 10))]],
-    camera=((.12, -1.92, 1.12), (.08, .55, .60), 47), luzes=[('Lampada', (.45, .15, 1.66), .03, (1, .72, .38), 2.4), ('Geladeira', (-.80, .72, 1.30), .06, (1, .93, .76), .5), ('Tv', (1.10, .48, .62), .10, (.45, .75, 1), .45), ('Janela', (-.16, 1.05, 1.40), .15, (.3, .46, 1), .6), ('PreenchimentoCamera', (-.8, -1.7, 1.8), .30, (1, .74, .5), 1.6)])
+    camera=((.12, -1.92, 1.12), (.08, .55, .60), 47), luzes=[('Lampada', (.45, .15, 1.66), .03, (1, .72, .38), 2.4), ('Geladeira', (-.80, .72, 1.30), .06, (1, .93, .76), .5), ('Tv', (.92, .28, .80), .10, (.45, .75, 1), .16), ('Janela', (-.16, 1.05, 1.40), .15, (.3, .46, 1), .6), ('PreenchimentoCamera', (-.8, -1.7, 1.8), .30, (1, .74, .5), 1.6)])
 def montagem():
     cm = lambda v: [round(float(a), 1)+0. for a in (v[0]*100, -v[1]*100, v[2]*100)]; e, a, f = COZ['camera']; d = np.array(cm(a))-np.array(cm(e))
     return dict(pecas=[dict(peca='SM_'+n, pos=cm((x, y, z)), yaw=round(-g, 1)+0) for n, x, y, z, g in COZ['pecas']], personagens=[], camera=dict(pos=cm(e), alvo=cm(a), pitch=round(math.degrees(math.atan2(d[2], math.hypot(d[0], d[1]))), 1), yaw=round(math.degrees(math.atan2(d[1], d[0])), 1), fov_horizontal_16x9=round(2*math.degrees(math.atan(math.tan(math.radians(f)/2)*16/9)), 1)), luzes=[dict(nome=n, pos=cm(p), raio=round(r*100, 1), cor=list(k), forca_relativa=i) for n, p, r, k, i in COZ['luzes']])

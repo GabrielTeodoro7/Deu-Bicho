@@ -37,6 +37,7 @@ private:
     UPROPERTY() TObjectPtr<class ACameraActor> Lens;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Troupe[5]; // the four and the Fiscal
     UPROPERTY() TObjectPtr<USpotLightComponent> Torches[4];
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Grips[4];
     UPROPERTY() TMap<FName, TObjectPtr<UStaticMeshComponent>> Props;
     UPROPERTY() TArray<TObjectPtr<AActor>> Hidden; // what the title had standing there
     UPROPERTY() TArray<TObjectPtr<AActor>> Road; // slides under the van
@@ -45,6 +46,9 @@ private:
     UPROPERTY() TObjectPtr<UAudioComponent> Tune;
     int32 Doing[5] = {-1, -1, -1, -1, -1};
     bool bStill[5] = {};
+    int32 Subject = -1; // the face this cut is about
+    FVector Reframe = FVector::ZeroVector;
+    FVector Eyes(int32 Who) const;
     static FVector Origin(deubicho::EPlace Place);
     static FVector To(const deubicho::FSpot& S) { return FVector(S.x, S.y, S.z); }
     static UStaticMeshComponent* Piece(AActor* Owner, const AMartStage* From, FName Name, USceneComponent* Parent);
