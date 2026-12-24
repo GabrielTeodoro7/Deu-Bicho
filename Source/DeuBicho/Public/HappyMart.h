@@ -94,6 +94,7 @@ public:
   double GuardClimb() const { return double(climb)/Walker::Climbing; } // the same for the Fiscal
   // The cage.
   int LockWays() const { return ways; }                          // EWay bits
+  bool Spent(int way) const { return burnt&way; }                // panel and breaker open it once a night: he pulls the wires out after
   int CardHolder() const { return game.Card; }                   // -1: still in the cold room
   bool HatchOpen() const { return !floor.bHatchShut; }           // the panel's shortcut into his office
   double Heat(int sector) const { return heat[sector]; }         // how much he wants to look there
@@ -354,7 +355,7 @@ public:
 private:
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
-  int up[4]={},span[4]={1,1,1,1},ways=0,lonely=0;
+  int up[4]={},span[4]={1,1,1,1},ways=0,burnt=0,lonely=0;
   float heat[Dock::Sectors]={};
   Point trail; // which way the quarry was going
   // Inventory: five seconds after a shelf loses something, he comes to count it.
@@ -432,12 +433,15 @@ private:
     if (p==Card && game.Card<0) { game.Card=m; ways|=WayCard; Stir(p,3); return true; }
     if (p!=Panel && p!=Breaker) return false;
     const bool shut=p==Panel && floor.bHatchShut;
-    if (!Inside(true) && !shut) return false;
+    const int way=p==Panel ? WayPanel : WayBreaker;
+    const bool opens=Inside(true) && !Spent(way);
+    if (!opens && !shut) return false;
     if (p==Panel) floor.bHatchShut=false; else { game.Power.setGenerator(false); cutting=false; }
-    ways|=p==Panel ? WayPanel : WayBreaker;
+    ways|=way;
+    if (opens) burnt|=way;
     Stir(p,3);
     Sound(p);
-    for (int i=0;i<game.Humans;++i) if (game.Caged(i) && game.Crew[i].online) game.Escape(i);
+    for (int i=0;opens && i<game.Humans;++i) if (game.Caged(i) && game.Crew[i].online) game.Escape(i);
     return true;
   }
   void Stir(int cell,double much) { if (const int s=Dock::SectorOf(cell); s>=0) heat[s]=float(std::min(12.,heat[s]+much)); }

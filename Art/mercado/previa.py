@@ -4,12 +4,12 @@ from pathlib import Path
 a = sys.argv; sys.argv = a[:1]; sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).resolve().parents[2]/'Content/Python')]
 import pecas as PC, mercado as K
 from pecas import *
-pl = K.Plano(str(Path(__file__).resolve().parents[2])); print(pl.confere()); cru = L.placas; P0 = L.pecas(); P1 = pecas(); at = np.ascontiguousarray(np.concatenate([cv2.resize(atlas(), (2048, 4096)), placas()], 1)); im = []
+pl = K.Plano(str(Path(__file__).resolve().parents[2])); print(pl.confere()); cru = L.placas; P0 = L.pecas(); P1 = pecas(); at = np.ascontiguousarray(np.concatenate([cv2.resize(atlas(), (2048, 4096)), cv2.resize(placas(), (2048, 4096))], 1)); im = []
 CORES = dict(Teto=(.014, .016, .018), Parede0=(.060, .066, .062), Parede1=(.050, .060, .064), Parede2=(.045, .060, .058), Rodape=(.10, .012, .012), Viga=(.035, .038, .042), Muro=(.05, .05, .052), Agua=(.006, .01, .01))
 for v in a[5:]:
     x, y, z, g, mira, r = map(float, v.split(',')); d = np.radians(g); e = A(x, -y, z); f = A(np.cos(d)*np.cos(np.radians(mira)), -np.sin(d)*np.cos(np.radians(mira)), np.sin(np.radians(mira))); c = Cena(); Cena.tex = at
     ve = lambda X, Y, Z, s=0: ln(A(X, -Y, Z)-e) < r+s and (A(X, -Y, Z)-e)@f > -3-s
-    for n, X, Y, Z, G, sx, sy, sz in [*pl.pecas, ('Planeta', 60, 40, 4.62, 0, 1, 1, 1)]:
+    for n, X, Y, Z, G, sx, sy, sz in [*pl.pecas, ('Planeta', 60, 40, 4.62, 0, 1, 1, 1), ('PlanetaAnel', 60, 40, 4.62, 0, 1, 1, 1)]:
         if not ve(X, Y, Z, 4): continue
         p = P1.get(n) or P0.get(n); R = rot('z', -G)@np.diag([sx, sy, sz]); loja_ = n not in P1
         for m, l in p.b.items():

@@ -62,7 +62,7 @@ public:
     if (now>=plan || cell!=planned) {
       Flood(m,floor);
       if (!Reflex(m,floor)) Choose(m,floor);
-      plan=now+10;
+      plan=now+10-(now+10-2*self)%10; // never two of them on the same tick, unless they cross into a cell together
       planned=cell;
     }
     if (m.Climbing(self)>0) still=now; else Act(m,floor,out);
@@ -91,6 +91,7 @@ private:
   }
   static constexpr double Sight=1800,Dim=1100,Steps=800,Whistle=1500;
   static constexpr int Bolt=28;    // cells: far enough to run
+  static constexpr int Loud=10;    // cells it would rather walk than ring the panel or black out the store
   static constexpr int Refresh=60; // 3 s out of touch and he has to be noticed all over again
 
   int self=1,leader=0;
@@ -198,6 +199,10 @@ private:
     }
     const bool him=Aware(fiscal,200),butcher=Aware(blind,200);
     way=Dock::FRoute{};
+    static thread_local short toll[Dock::Count]; // what stepping into a cell costs besides the step
+    for (int c=0;c<Dock::Count;++c) toll[c]=short(1+(lens[c]?3:0)+(Dock::FFloor::Ways(c).grate?1:0)+(now<wall[c]?60:0));
+    if (him) Around(fiscal.cell,4,[&](int c) { const int gap=Dock::Manhattan(c,fiscal.cell); toll[c]+=gap<3 ? 12 : gap<5 ? 5 : 0; });
+    if (butcher) Around(blind.cell,2,[&](int c) { if (Dock::Manhattan(c,blind.cell)<3) toll[c]+=8; });
     static thread_local std::vector<int> ring[128]; // one for each cost still open; the dearest step is under 128
     for (auto& q:ring) q.clear();
     ring[0].push_back(cell);
@@ -211,9 +216,7 @@ private:
         if (way.Distance[p]!=far) continue;
         for (const short* n=Dock::FFloor::Ways(p).to;*n>=0;++n) {
           if (!floor.Step(p,*n)) continue;
-          int cost=1+(Dock::Floor(*n)!=Dock::Floor(p) ? Dock::LinkCost-1 : 0)+(lens[*n]?3:0)+(floor.Tile(*n)=='M'?1:0)+(now<wall[*n]?60:0);
-          if (him) { const int gap=Dock::Manhattan(*n,fiscal.cell); cost+=gap<3 ? 12 : gap<5 ? 5 : 0; }
-          if (butcher && Dock::Manhattan(*n,blind.cell)<3) cost+=8;
+          const int cost=toll[*n]+(Dock::FFloor::Ladder(p,*n) ? Dock::LinkCost-1 : 0);
           if (way.Distance[*n]>=0 && way.Distance[*n]<=far+cost) continue;
           way.Distance[*n]=short(far+cost);
           way.Next[*n]=short(p);
@@ -341,8 +344,8 @@ private:
     if (g.Card==self) return best;
     const auto weigh=[&](int c,int more) { if (Reach(c) && way.Distance[c]+more-(c==goal ? 6 : 0)<least) { least=way.Distance[c]+more; best=c; } };
     if (g.Card<0) weigh(HappyMart::Card,m.Map().Route(locked).Distance[HappyMart::Card]+3);
-    weigh(HappyMart::Panel,2);
-    weigh(HappyMart::Breaker,2);
+    if (!m.Spent(HappyMart::WayPanel)) weigh(HappyMart::Panel,Loud);
+    if (!m.Spent(HappyMart::WayBreaker)) weigh(HappyMart::Breaker,Loud);
     return best;
   }
   // They spread out: the first bot takes the basement, the second the mezzanine, the third the shop floor.
@@ -407,10 +410,15 @@ private:
     Around(cell,4,[&](int c) { if (floor.Open(c) && Dock::Manhattan(cell,c)==4 && floor.Clear(cell,c) && Dock::Manhattan(c,room)>top) { top=Dock::Manhattan(c,room); best=c; } });
     return best;
   }
+  // How far somebody standing there is from opening the cage, whichever way.
+  static int Errand(int from,int c) {
+    const Dock::FFloor plan;
+    return std::min({plan.Route(c).Distance[from]+24,plan.Route(HappyMart::Panel).Distance[from]+Loud,plan.Route(HappyMart::Breaker).Distance[from]+Loud});
+  }
   bool First(const FHeistSession& g,int c) const {
-    const int mine=Dock::Manhattan(cell,c);
+    const int mine=Errand(cell,c);
     for (int k=0;k<g.Humans;++k) if (k!=self && k!=leader && g.Crew[k].Standing())
-      if (const int his=Dock::Manhattan(g.Crew[k].cell,c); his<mine || (his==mine && k<self)) return false;
+      if (const int his=Errand(g.Crew[k].cell,c); his<mine || (his==mine && k<self)) return false;
     return true;
   }
   bool Burrow(const HappyMart& m) {

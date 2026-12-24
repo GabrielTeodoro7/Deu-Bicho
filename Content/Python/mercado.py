@@ -12,7 +12,8 @@ def ler(raiz):
     return dict(G=G, M=M, J=json.load(open(j, encoding='utf-8')), S=[(n, *map(int, r), int(c, 16)) for n, *r, c in re.findall(r'\{"([^"]+)",(\d),(\d+),(\d+),(\d+),(\d+),0x(\w+)\}', t)], L=[(int(a), int(b), n) for a, b, n in re.findall(r'\{(\d+),(\d+),"([^"]+)"\}', t)], A={k: int(v) for k, v in re.findall(r'(Card|Panel|Breaker|Cage|Van)=(\d+)', t)})
 # passagens que nao estao no mapa da parede. So cobrem celulas que a grade ja deixa livres: cortina nao barra ninguem, e o Fiscal cabe por baixo dos 3 m
 # nome, andar, celulas, bordas com cortina (celula, 'N' 'S' 'L' 'O'), onde fica o ninho e o giro dele, o que esta escrito na parede
-MIUDEZA = ('Grade', 'Luminaria', 'Guarda', 'Ninho', 'Cortina', 'Rodape', 'CafeMesas', 'PostoPainel', 'PostoChave')      # some de longe
+LUAR = 1.6                                             # quanto da propria cor aparece no escuro total (branco da camera fica perto de 10)
+MIUDEZA = ('Sacos', 'Cesto', 'CestoFruta', 'Caixotes', 'Guirlanda', 'Presuntos', 'GeloParede', 'Estalactites', 'CanoParede', 'Rolo', 'Presentes', 'Cabos', 'LuzPrateleira', 'Placar', 'Grade', 'Luminaria', 'Guarda', 'Ninho', 'Cortina', 'Rodape', 'CafeMesas', 'PostoPainel', 'PostoChave')      # some de longe
 SEGREDOS = [
     ('Forno', 0, [(1, 15), (1, 16)], [((1, 15), 'N'), ((1, 16), 'S')], (1, 15), 90, 'AQUI É QUENTE.\nELE NÃO SENTE CALOR.'),
     ('Fliperama', 0, [(58, 18), (58, 19)], [((58, 18), 'N'), ((58, 19), 'S')], (58, 19), 90, 'FICHA 1: EU\nFICHA 2: MEU IRMÃO'),
@@ -145,10 +146,39 @@ class Plano:
             x, y = q; lado = next(((dx, dy, yaw) for dx, dy, yaw in ((-1, 0, 0), (1, 0, 180), (0, -1, 90), (0, 1, -90)) if s.t(f, x+dx, y+dy) == '#' or s.fecha(f, (x, y), (x+dx, y+dy))), None); assert lado, n
             p('Ninho', x*C+1+lado[0]*.35, y*C+1+lado[1]*.35, z, g); s.escritos.append((frase, x*C+1+lado[0]*.80, y*C+1+lado[1]*.80, z+1.25, lado[2])); s.luzes.append(('Segredo%d' % i, x*C+1, y*C+1, z+.55, (1., .52, .20), 130, 340, False, False))
         for k, n, nome in (('Panel', 'PostoPainel', 'painel'), ('Breaker', 'PostoChave', 'chave')): f, x, y = onde(s.d['A'][k]); s.pecas.append((n, x*C+1+.72, y*C+1-.72, ALT[f], 0, 1, 1, 1))
+        s.encher()
+    # o que encosta na parede e o que pende do teto, por setor; avisos: indices de AVISOS em Art/mercado/pecas.py
+    TEMA = {'Padaria': (('Sacos', 'Cesto', 'Caixotes', 'Cesto'), 'Guirlanda', (1, 10, 16)), 'Hortifrúti': (('CestoFruta', 'Caixotes', 'Sacos', 'CestoFruta'), 'Guirlanda', (23, 5, 18)), 'Câmara fria': (('GeloParede', 'GeloParede', 'Caixotes'), 'Estalactites', (22, 7)), 'Açougue': (('Caixotes', 'Rolo'), 'Presuntos', (6, 17)), 'Sala do Fiscal': (('Caixotes', 'Rolo'), 'Cabos', (25, 31, 24)), 'Caixa 07': (('Presentes', 'Caixotes', 'Cesto'), 'Pendura', (12, 13, 0, 11)), 'Mercearia': (('Caixotes', 'Sacos'), 'Pendura', (15, 20, 2, 9)), 'Planeta Ervilha': (('Caixotes', 'Presentes'), 'Guirlanda', (5, 13)), 'Bebidas': (('Caixotes', 'Presentes'), 'Pendura', (16, 3, 19, 21)), 'Fliperama': (('Presentes', 'Rolo'), 'Cabos', (27, 11)), 'Brinquedos': (('Presentes', 'Presentes', 'Caixotes'), 'Guirlanda', (28, 0)), 'Cafeteria': (('Sacos', 'Cesto', 'Caixotes'), 'Guirlanda', (14, 1)), 'Devoluções': (('Caixotes', 'Rolo'), 'Cabos', (26,)), 'Corredor de serviço': (('Rolo', 'Caixotes', 'Sacos'), 'Cabos', (8, 9, 14, 31)), 'Docas': (('Caixotes', 'Sacos', 'Rolo'), 'Cabos', (31, 14)), 'Estoque': (('Caixotes', 'Caixotes', 'Rolo'), 'Cabos', (30, 4))}
+    MEZ, SUB = (('Rolo', 'Caixotes'), 'Cabos', (30, 8, 11, 25)), (('CanoParede', 'CanoParede', 'Rolo'), 'Cabos', (29, 8, 30, 4))
+    def encher(s):
+        """nada disto barra: ou encosta (28 cm), ou esta em cima de um movel, ou pende acima dos 2,9 m, onde nem o Fiscal alcanca"""
+        s.encostados = 0; reserva = {onde(c) for l in s.d['L'] for c in l[:2]} | {onde(c) for c in s.d['A'].values()} | {(f, *c) for _, f, cel, *_ in SEGREDOS for c in cel}
+        for i, (n, f, x1, y1, x2, y2, _) in enumerate(s.d['S']):
+            if n == 'Estacionamento': continue
+            chao, teto, avisos = s.TEMA.get(n) or (s.MEZ if f == 1 else s.SUB); z = ALT[f]; k = i*3
+            for y in range(y1, y2):
+                for x in range(x1, x2):
+                    X, Y = x*C+1, y*C+1; livre = s.t(f, x, y) != '#'
+                    if livre and (f, x, y) not in reserva:
+                        for dx, dy, g in ((0, -1, 0), (0, 1, 180), (-1, 0, -90), (1, 0, 90)):       # a frente da peca olha para dentro da sala
+                            q = (f, x+dx, y+dy)
+                            if not (0 <= x+dx < W and 0 <= y+dy < H) or not s.fecha(f, (x, y), (x+dx, y+dy)) or s.tipo(f, min((x, y), q[1:]), max((x, y), q[1:])) != 'parede': continue
+                            k += 1; px, py = X+dx*(1-PAREDE-.015), Y+dy*(1-PAREDE-.015)
+                            if k % 4: s.peca(chao[(k*5+x) % len(chao)], px, py, z, g); s.encostados += 1
+                            if k % 3 == 0: s.peca('Aviso%02d' % avisos[k//3 % len(avisos)], px, py, z+(1.62 if k % 4 else .75), g)
+                    if (x+2*y+i) % dict(Cabos=13, Pendura=5, Guirlanda=5).get(teto, 4) == 0 and x1 < x < x2-1 and y1 < y < y2-1:
+                        if teto == 'Pendura': (y-y1) % 3 == 1 and s.peca('Pendura%02d' % avisos[(x+y) % len(avisos)], X, Y, z+3.7)
+                        elif teto in ('Cabos', 'Estalactites'): s.peca(teto, X, Y, (ALT[1]-LAJE if f == 0 else z+TETO[f]), 90*(y % 2), k=1 if f == 0 else .45)
+                        else: s.peca(teto, X, Y, z+(.35 if teto == 'Guirlanda' else 0), 90*(y % 2))
+        for tp, f, cel in s.objetos:                       # placa de preco em cima do movel, e luz nas gondolas
+            x, y = cel[len(cel)//2]; h = dict(fruit=1.05, toys=.8, crate=0, meat=1.25, ice=1.0, plant=.75, returns=.95).get(tp)
+            if h: s.peca('Placar', x*C+1, y*C+1+(1.1 if tp == 'toys' else 0), ALT[f]+h, 0)
+            if tp == 'shelf': [s.peca('LuzPrateleira', q[0]*C+1, q[1]*C+1, ALT[f]+(0 if s.t(f, *q) == '#' else .95), 90) for q in cel if s.t(f, *q) == '#']
+            if tp == 'till': [s.peca('Pendura%02d' % (32-32+(12, 0, 13, 20)[q[0] % 4]), q[0]*C+1, q[1]*C+1, ALT[f]+3.1) for q in cel[:1]]
     def iluminar(s):
-        marco = {'Planeta Ervilha': (4600, 1500, 1.6), 'Padaria': (3000, 1300, 2.6), 'Hortifrúti': (1900, 1200, 4), 'Câmara fria': (2800, 1300, 4.5), 'Fliperama': (2600, 1200, 4), 'Sala do Fiscal': (2400, 1200, 4), 'Segurança': (1600, 1000, 2.4), 'Gerador': (2000, 1100, 3), 'Caixa 07': (3200, 1500, 4.2)}
+        marco = {'Planeta Ervilha': (9000, 2200, 1.8), 'Padaria': (6500, 1900, 2.8), 'Hortifrúti': (5200, 1800, 4.6), 'Câmara fria': (6000, 1900, 4.8), 'Fliperama': (5600, 1800, 4.4), 'Sala do Fiscal': (4600, 1700, 4.2), 'Segurança': (3600, 1400, 2.6), 'Gerador': (4600, 1500, 3), 'Caixa 07': (7600, 2300, 4.6), 'Corredor de serviço': (3200, 1700, 4.8), 'Mirante': (3000, 1500, 3)}
         for n, f, x1, y1, x2, y2, c in s.d['S']:
-            cor = [((c >> k & 255)/255)**2.2 for k in (16, 8, 0)]; m = max(cor); cor = tuple(round(.25+.75*v/m if n not in marco else v/m, 3) for v in cor); w, d = x2-x1, y2-y1; g = 1 if w*d < 110 else 2; F, r, z = marco.get(n, (1900 if f == 0 else 1250, 1250 if f == 0 else 1000, 5.2 if f == 0 else 3.2))
+            cor = [((c >> k & 255)/255)**2.2 for k in (16, 8, 0)]; m = max(cor); cor = tuple(round(.25+.75*v/m if n not in marco else v/m, 3) for v in cor); w, d = x2-x1, y2-y1; g = 1 if w*d < 110 else 2; F, r, z = marco.get(n, (7000 if f == 0 else 4400, 2000 if f == 0 else 1500, 5.2 if f == 0 else 3.2))
             for k in range(g+(n == 'Corredor de serviço')*2): t = (k+.5)/(g+(n == 'Corredor de serviço')*2); x, y = (x1+w*t, (y1+y2)/2) if w >= d else ((x1+x2)/2, y1+d*t); s.luzes.append(('%s%d' % (n.replace(' ', ''), k), x*C, y*C+(3.6 if n == 'Planeta Ervilha' else 0), ALT[f]+z, cor, F, r, n in ('Planeta Ervilha', 'Padaria', 'Sala do Fiscal', 'Câmara fria') and k == 0, n not in marco))
             if n not in marco: [s.peca('Luminaria', q[1], q[2], q[3]+.1) for q in s.luzes[-(g+(n == 'Corredor de serviço')*2):]]
         assert len(s.luzes) <= 60, len(s.luzes)
@@ -177,47 +207,65 @@ class Plano:
                         else: assert any(caminho) and any(bate(X+dx*k*.1, Y+dy*k*.1, z+1.3, z+1.5, .02) for k in range(21)), ('atravessa', f, a, b); n['fechadas'] += 1
         for _, x, y, z in s.tampas: assert not bate(x, y, z-LAJE, z-.02, BURACO-.02), 'buraco tapado'
         for _, x, y, z in s.tampas: assert all(bate(x+i, y+j, z-.1, z-.02, .01) for i, j in ((-.8, 0), (.8, 0), (0, -.8), (0, .8))), 'falta piso em volta do buraco'
-        return n
+        assert all(z >= ALT[f_]+2.9 for n_, x, y, z, *_ in s.pecas for f_ in [0 if 0 <= z < 8.4 else 1 if z > 8 else 2] if n_[:7] == 'Pendura'); return n
 def montar_mercado(importar, material):
     """monta a loja no nivel aberto; devolve cameras (nome, ator). importar e material sao os de mapa.py"""
     import unreal, random
     E = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); ML = unreal.MaterialEditingLibrary; P = unreal.MaterialProperty; V = unreal.Vector; A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); RAIZ = unreal.SystemLibrary.get_project_directory(); mundo = lambda x, y, z: V(20000+x*100, y*100, z*100); giro = lambda g, p=0: unreal.Rotator(roll=0, pitch=p, yaw=g)
     pl = Plano(RAIZ); unreal.log('MERCADO grade confere %s' % pl.confere()); A.destroy_actors([a for a in A.get_all_level_actors() if str(a.get_folder_path()).split('/')[0] == 'Mercado'])
-    M_ = lambda n: E.load_asset('/Game/Materiais/' + n); me = importar('Mercado'); placa = next(a for a in me if isinstance(a, unreal.Texture2D) and 'laca' in a.get_name()); mats = {'cor': M_('M_HM_Cor'), 'rotulo': M_('M_HM_Rotulo'), 'placa': material('M_ME_Placa', placa, .5, .9), 'luz': M_('M_HM_Luz')}; [(m.set_editor_property('used_with_instanced_static_meshes', True), ML.recompile_material(m), E.save_loaded_asset(m)) for m in mats.values() if not m.get_editor_property('used_with_instanced_static_meshes')]; S = {a.get_name().replace('SM_', ''): a for a in importar('Loja') if isinstance(a, unreal.StaticMesh)}
+    M_ = lambda n: E.load_asset('/Game/Materiais/' + n); me = importar('Mercado'); placa, rot = (next(a for a in me if isinstance(a, unreal.Texture2D) and k in a.get_name()) for k in ('laca', 'otulo')); AMB = 'float3(.55, .74, 1.)*(.75 + .45*saturate(N.z))'
+    def custom(m, no, cod, tipo, prop, y, **e):
+        x = no(unreal.MaterialExpressionCustom, y, -400); l = []
+        for q in e: i = unreal.CustomInput(); i.set_editor_property('input_name', q); l.append(i)
+        x.set_editor_property('inputs', l); x.set_editor_property('output_type', getattr(unreal.CustomMaterialOutputType, tipo)); x.set_editor_property('code', cod)
+        for q, (a, s) in e.items():
+            if not ML.connect_material_expressions(a, s, x, q): unreal.log_warning('MERCADO %s: %s nao ligou' % (m.get_name(), q))
+        if not ML.connect_material_property(x, '', prop): unreal.log_warning('MERCADO %s: %s nao ligou' % (m.get_name(), prop))
+    def fecha_(m): [m.set_editor_property(k, True) for k in ('used_with_nanite', 'used_with_instanced_static_meshes')]; ML.recompile_material(m); E.save_loaded_asset(m); return m
+    def ambiente(nome, tex, rugo, acesa=0.):           # so do mercado: a propria cor acende um fio de luar. Sem energia e sem lanterna ainda se ve a silhueta, e nao custa lampada
+        p = '/Game/Materiais/' + nome
+        if E.does_asset_exist(p): return E.load_asset(p)
+        m = T.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); b, s = no(unreal.MaterialExpressionTextureSample if tex else unreal.MaterialExpressionVertexColor, 0), 'RGB' if tex else ''
+        if tex: b.set_editor_property('texture', tex)
+        ML.connect_material_property(b, s, P.MP_BASE_COLOR); r = no(unreal.MaterialExpressionConstant, 500); r.set_editor_property('r', rugo); ML.connect_material_property(r, '', P.MP_ROUGHNESS); custom(m, no, 'return B*(%s*%.2f + %.2f);' % (AMB, LUAR, acesa), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 250, B=(b, s), N=(no(unreal.MaterialExpressionVertexNormalWS, 350), '')); return fecha_(m)
+    mats = {'cor': ambiente('M_ME_Cor', None, .5), 'rotulo': ambiente('M_ME_Rotulo', rot, .4, .25), 'placa': ambiente('M_ME_Placa2', placa, .5, 4.5), 'luz': M_('M_HM_Luz')}; [(m.set_editor_property('used_with_instanced_static_meshes', True), ML.recompile_material(m), E.save_loaded_asset(m)) for m in mats.values() if not m.get_editor_property('used_with_instanced_static_meshes')]; loja = importar('Loja'); S = {a.get_name().replace('SM_', ''): a for a in loja if isinstance(a, unreal.StaticMesh)}; troca = {'M_HM_Cor': mats['cor'], 'M_HM_Rotulo': mats['rotulo'], 'M_HM_Placa': ambiente('M_ME_PlacaLoja', next(a for a in loja if isinstance(a, unreal.Texture2D) and 'laca' in a.get_name()), .5, 3.)}
     for a in me:
         if not isinstance(a, unreal.StaticMesh): continue
         for i, sm in enumerate(a.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); a.set_material(i, next((m for k, m in mats.items() if k in s), mats['cor']))
         E.save_loaded_asset(a); S[a.get_name().replace('SM_', '')] = a
+    LADRILHO = 'float3 a = abs(N); float2 q = (a.z > .5 ? W.xy : a.x > .5 ? W.yz : W.xz)/100.; float2 f = frac(q); float j = smoothstep(.004, .014, min(min(f.x, f.y), min(1 - f.x, 1 - f.y))); float x = fmod(abs(floor(q.x) + floor(q.y)), 2.); return C.rgb*(N.z > .5 ? lerp(.85, 1.12, x) : 1.)*lerp(.55, 1., j)*lerp(1.05, .82, smoothstep(.5, .95, R));'
     def predio():                                      # ladrilho de 1 m pelo mundo, junta escura, umidade em mancha; a cor vem de cada setor
-        p = '/Game/Materiais/M_ME_Predio'
+        p = '/Game/Materiais/M_ME_Predio2'
         if E.does_asset_exist(p): return E.load_asset(p)
-        m = T.create_asset('M_ME_Predio', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); w = no(unreal.MaterialExpressionWorldPosition, 0); c = no(unreal.MaterialExpressionVectorParameter, 200); c.set_editor_property('parameter_name', 'Tinta'); c.set_editor_property('default_value', unreal.LinearColor(.05, .055, .06, 1)); n = no(unreal.MaterialExpressionVertexNormalWS, 400); r = no(unreal.MaterialExpressionNoise, 600)
-        for k, v in (('scale', .008), ('levels', 4), ('output_min', .0), ('output_max', 1.)): r.set_editor_property(k, v)
+        m = T.create_asset('M_ME_Predio2', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); w = no(unreal.MaterialExpressionWorldPosition, 0); c = no(unreal.MaterialExpressionVectorParameter, 200); c.set_editor_property('parameter_name', 'Tinta'); c.set_editor_property('default_value', unreal.LinearColor(.05, .055, .06, 1)); n = no(unreal.MaterialExpressionVertexNormalWS, 400); r = no(unreal.MaterialExpressionNoise, 600)
+        for k, v in (('scale', .004), ('levels', 3), ('output_min', .0), ('output_max', 1.), ('turbulence', False)): r.set_editor_property(k, v)
         def conta(cod, tipo, prop, y, **e):
             x = no(unreal.MaterialExpressionCustom, y, -400); l = []
             for q in e: i = unreal.CustomInput(); i.set_editor_property('input_name', q); l.append(i)
             x.set_editor_property('inputs', l); x.set_editor_property('output_type', getattr(unreal.CustomMaterialOutputType, tipo)); x.set_editor_property('code', cod); [ML.connect_material_expressions(a, '', x, q) for q, a in e.items()]
             if not ML.connect_material_property(x, '', prop): unreal.log_warning('MERCADO material %s' % prop)
-        conta('float3 a = abs(N); float2 q = (a.z > .5 ? W.xy : a.x > .5 ? W.yz : W.xz)/100.; float2 f = frac(q); float j = step(.012, min(min(f.x, f.y), min(1 - f.x, 1 - f.y))); float x = fmod(abs(floor(q.x) + floor(q.y)), 2.); return C.rgb*(a.z > .5 ? lerp(.8, 1.15, x) : 1.)*lerp(.45, 1., j)*lerp(.7, 1.1, R);', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=w, N=n, C=c, R=r); conta('return abs(N.z) > .5 ? lerp(.10, .55, smoothstep(.35, .62, R)) : lerp(.55, .8, R);', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 400, N=n, R=r)
-        m.set_editor_property('used_with_nanite', True); m.set_editor_property('used_with_instanced_static_meshes', True); ML.recompile_material(m); E.save_loaded_asset(m); return m
+        conta(LADRILHO, 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=w, N=n, C=c, R=r); conta('return N.z > .5 ? lerp(.62, .20, smoothstep(.56, .92, R)) : .85;', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 400, N=n, R=r)
+        custom(m, no, LADRILHO.replace('return ', 'return %s*%.2f*' % (AMB, LUAR*1.3)), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 800, W=(w, ''), N=(n, ''), C=(c, ''), R=(r, '')); return fecha_(m)
     base = predio()
     def tinta(n, cor):
         p = '/Game/Materiais/MI_ME_' + n; mi = E.load_asset(p) if E.does_asset_exist(p) else T.create_asset('MI_ME_' + n, '/Game/Materiais', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()); ML.set_material_instance_parent(mi, base); ML.set_material_instance_vector_parameter_value(mi, 'Tinta', unreal.LinearColor(*cor, 1)); E.save_loaded_asset(mi); return mi
-    cores = dict(Teto=(.014, .016, .018), Parede0=(.060, .066, .062), Parede1=(.050, .060, .064), Parede2=(.045, .060, .058), Rodape=(.10, .012, .012), Viga=(.035, .038, .042), Muro=(.05, .05, .052)); cores.update({'Piso%02d' % i: tuple(.030+.055*((q[6] >> k & 255)/255)**2.2 for k in (16, 8, 0)) for i, q in enumerate(pl.d['S'])}); cm = {n: tinta(n, c) for n, c in cores.items()}; cm['Agua'] = M_('M_HM_Agua') if E.does_asset_exist('/Game/Materiais/M_HM_Agua') else M_('M_HM_PisoMolhado')
+    cores = dict(Teto=(.030, .034, .040), Parede0=(.115, .125, .115), Parede1=(.095, .115, .120), Parede2=(.080, .110, .105), Rodape=(.10, .012, .012), Viga=(.035, .038, .042), Muro=(.05, .05, .052)); cores.update({'Piso%02d' % i: tuple(.030+.055*((q[6] >> k & 255)/255)**2.2 for k in (16, 8, 0)) for i, q in enumerate(pl.d['S'])}); cm = {n: tinta(n, c) for n, c in cores.items()}; cm['Agua'] = M_('M_HM_Agua') if E.does_asset_exist('/Game/Materiais/M_HM_Agua') else M_('M_HM_PisoMolhado')
     sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem); FL = unreal.SubobjectDataBlueprintFunctionLibrary; cubo = E.load_asset('/Engine/BasicShapes/Cube'); falhas = []
     def guarda(a, nome, pasta, *tags): a.set_folder_path('Mercado/' + pasta); a.set_actor_label(nome); a.set_editor_property('tags', list(tags)); return a
     def muitos(nome, malha, l, pasta, mat=None, colide=False, *tags):    # l = [Transform]: uma peca, muitas copias, um ator
-        a = guarda(A.spawn_actor_from_class(unreal.Actor, mundo(60, 40, 0)), 'ME_' + nome, pasta, *tags); c = None
+        a = guarda(A.spawn_actor_from_class(unreal.Actor, mundo(60, 40, 0)), 'ME_' + nome, pasta, *tags); c = None; a.root_component.set_mobility(unreal.ComponentMobility.STATIC)      # raiz movel nao segura copia fixa: no Play tudo se solta
         try: h = sds.k2_gather_subobject_data_for_instance(a)[0]; q, porque = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=h, new_class=unreal.HierarchicalInstancedStaticMeshComponent)); c = FL.get_object(sds.k2_find_subobject_data_from_handle(q))
         except Exception as e: porque = e
         if not c: falhas.append('%s: %s' % (nome, porque)); A.destroy_actor(a); c = None
         if c:
             c.set_mobility(unreal.ComponentMobility.STATIC); c.set_static_mesh(malha); c.add_instances(l, False, True)
-            if nome in MIUDEZA: c.set_cull_distances(3500, 4500)
+            if nome in MIUDEZA or nome.startswith('Aviso'): c.set_cull_distances(3500, 4500)
             return ajusta(c, mat, colide)
         for t in l: b = guarda(A.spawn_actor_from_object(malha, t.translation), 'ME_' + nome, pasta, *tags); b.set_actor_transform(t, False, False); ajusta(b.static_mesh_component, mat, colide)
     def ajusta(c, mat, colide):
         if mat: c.set_material(0, mat)
+        else:                                          # peca da loja antiga: a malha e dos filmes, entao a troca de material e so nesta copia
+            for i in range(c.get_num_materials()): k = c.get_material(i); k and k.get_name() in troca and c.set_material(i, troca[k.get_name()])
         if colide: c.set_collision_profile_name('BlockAll'); c.set_hidden_in_game(True); c.set_visibility(False); c.set_cast_shadow(False)
         else: c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     tr = lambda p, g=0, s=(1, 1, 1): unreal.Transform(location=mundo(*p), rotation=giro(g), scale=V(*s)); por = {}
@@ -232,9 +280,9 @@ def montar_mercado(importar, material):
     def solto(malha, p, g, nome, *tags): a = guarda(A.spawn_actor_from_object(malha, mundo(*p)), nome, 'Marcos', *tags); a.set_actor_rotation(giro(g), False); c = a.static_mesh_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); return a, c
     for i, (n, x, y, z) in enumerate(pl.tampas):       # invisivel: segura quem so passa por cima do buraco. Quem sobe ou desce desliga a colisao desta
         a, c = solto(cubo, (x, y, z-.05), 0, 'Tampa_' + n, 'Tampa', 'Tampa%d' % i); a.set_actor_scale3d(V(2*BURACO, 2*BURACO, .1)); c.set_collision_enabled(unreal.CollisionEnabled.QUERY_AND_PHYSICS); c.set_collision_profile_name('BlockAll'); c.set_hidden_in_game(True); c.set_visibility(False)
-    a, c = solto(S['Planeta'], (60, 40, 4.62), 0, 'PlanetaErvilha', 'Planeta')
-    try:                                               # gira sozinho e devagar: uma volta em 90 s
-        h = sds.k2_gather_subobject_data_for_instance(a)[0]; q, _ = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=h, new_class=unreal.RotatingMovementComponent)); FL.get_object(sds.k2_find_subobject_data_from_handle(q)).set_editor_property('rotation_rate', unreal.Rotator(roll=0, pitch=0, yaw=4))
+    solto(S['Planeta'], (60, 40, 4.62), 0, 'PlanetaErvilha', 'Planeta'); a, c = solto(S['PlanetaAnel'], (60, 40, 4.62), 0, 'PlanetaAnel', 'Planeta')
+    try:                                               # so o anel gira, uma volta em 45 s: o rosto fica virado para a entrada
+        h = sds.k2_gather_subobject_data_for_instance(a)[0]; q, _ = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=h, new_class=unreal.RotatingMovementComponent)); FL.get_object(sds.k2_find_subobject_data_from_handle(q)).set_editor_property('rotation_rate', unreal.Rotator(roll=0, pitch=0, yaw=8))
     except Exception as e: unreal.log_warning('MERCADO planeta parado: %s' % e)
     vm = {q.get_name(): q for q in importar('Van') if isinstance(q, unreal.StaticMesh)}      # dobradicas e rodas em MEDIDAS.txt; de lado na vaga, nariz para oeste
     for n, x, y, z, g in (('VanCasco', 0, 0, 0, 0), ('VanVidros', 0, 0, 0, 0), ('VanPortaE', .834, -.92, .36, 0), ('VanPortaD', -.834, -.92, .36, 0), ('VanMala', 0, 1.8, 1.62, 0), ('VanVolante', .38, -.745, .815, 0), ('VanRoda', .7, -1.3, .29, 0), ('VanRoda', -.7, -1.3, .29, 180), ('VanRoda', .7, 1.12, .29, 0), ('VanRoda', -.7, 1.12, .29, 180)):

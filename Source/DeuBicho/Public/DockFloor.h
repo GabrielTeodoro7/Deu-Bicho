@@ -125,7 +125,7 @@ struct FFloor {
         return kept[old] = Flood(goal);
     }
     // Everything one step away on the drawing, walls already taken out. -1 ends the list; the ladder has LinkCost.
-    struct FWays { short to[6]; };
+    struct FWays { short to[6]; bool low, grate; }; // low: only they fit. grate: it rings
     static const FWays& Ways(int p) {
         static const auto all = [] {
             std::vector<FWays> v(Count);
@@ -134,12 +134,15 @@ struct FFloor {
                 for (int d = 0; d < 4; ++d) if (const int n = Neighbor(c, d); FFloor{}.Pass(c, n)) v[c].to[k++] = short(n);
                 if (const int n = LinkOf(c); n >= 0) v[c].to[k++] = short(n);
                 v[c].to[k] = -1;
+                v[c].low = FFloor{}.Tile(c) == 'H';
+                v[c].grate = FFloor{}.Tile(c) == 'M';
             }
             return v;
         }();
         return all[p];
     }
-    bool Step(int p, int n) const { return Open(n) && !(bHatchShut && Hatch(p) && Hatch(n)); } // n out of Ways(p)
+    bool Step(int p, int n) const { return n != ClosedDoor && !(bTables && Ways(n).low) && !(bHatchShut && Ladder(p, n) && Hatch(n)); } // n out of Ways(p)
+    static constexpr bool Ladder(int p, int n) { return AbsDelta(n - p) > Width; } // the same, and it changes floor
     FRoute Flood(int goal) const {
         FRoute r;
         if (!Open(goal)) return r;
@@ -161,7 +164,7 @@ struct FFloor {
             for (std::size_t i = 0; i < now.size(); ++i) {
                 const int p = now[i];
                 if (r.Distance[p] != far) continue;
-                for (const short* n = Ways(p).to; *n >= 0; ++n) if (Step(p, *n)) reach(p, *n, Floor(*n) == Floor(p) ? 1 : LinkCost);
+                for (const short* n = Ways(p).to; *n >= 0; ++n) if (Step(p, *n)) reach(p, *n, Ladder(p, *n) ? LinkCost : 1);
             }
             now.clear();
         }

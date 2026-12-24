@@ -10,7 +10,7 @@ int main() {
   { // Someone who never moves is warned for 3.5 s, then grabbed. Every seed.
     for (unsigned seed=0;seed<10;++seed) {
       D d; d.Arrive(seed);
-      const Point p[]={{D::Centre(Dock::Index(8,4)).x+90,D::Centre(Dock::Index(8,4)).y}};
+      const Point p[]={{D::Centre(D::Spots[seed%5]).x+90,D::Centre(D::Spots[seed%5]).y}};
       int warned=0,n=0; bool got=false;
       for (;n<6000 && !got;++n) { warned+=d.act==A::Lower; const Point was=d.body; got=d.Tick(p,yes,false,1,who); assert(D::Gap(was,d.body)<=D::Dash*D::Step+1e-9); }
       assert(got && who==0 && warned==D::Drop && d.act==A::Snatch);
@@ -29,12 +29,18 @@ int main() {
   }
   { // A flicker does not scare him, hidden people are left alone, and he picks the one with nobody near.
     D d; d.Arrive(2);
-    Point p[]={{1500,800},{1560,800},{2000,900}};
+    Point p[]={{3500,4300},{3560,4300},{4000,4400}};
     for (int i=0;i<D::Rest-1;++i) d.Tick(p,yes,i%4<2,3,who);
     assert(d.act==A::Perch);
     d.Tick(p,yes,false,3,who); assert(d.act==A::Crawl && d.mark==2);
     d.Tick(p,no,false,3,who); assert(d.act==A::Perch);
     for (int i=0;i<4000;++i) { assert(!d.Tick(p,no,false,3,who)); assert(d.act==A::Perch || d.act==A::Flee); }
+  }
+  { // He does not take ladders: whoever goes up while he is after them is gone.
+    D d; d.Arrive(2);
+    Point p[]={{d.body.x+300,d.body.y}};
+    while (d.act!=A::Crawl) d.Tick(p,yes,false,1,who);
+    p[0]=D::Centre(Dock::At(1,20,10)); d.Tick(p,yes,false,1,who); assert(d.act==A::Perch && Dock::Floor(D::CellAt(d.body))==0);
   }
   { // In the store: he only comes from night 5, costs a wound and the bag, and what falls makes noise.
     HappyMart m;

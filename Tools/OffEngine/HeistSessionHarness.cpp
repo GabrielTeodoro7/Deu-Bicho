@@ -100,9 +100,14 @@ int main() {
     s.Crew[1].cell=9;s.OnCaught(1,5);s.Connect(1,false);advance(s,400);CHECK(s.Crew[1].state==S::Captured && s.Crew[1].jailed==1); // already on his way there
     CHECK(s.Slip(1));advance(s,301);CHECK(s.Caged(1) && s.Crew[1].jailed==2);
   }
+  { // the lock: with the card in hand it is quick, forced it is slow, and the card only counts in the paw that has it
+    s.Start(8,3);s.Force=3;s.Crew[0].cell=s.Crew[2].cell=2;s.OnCaught(1,2);s.Crew[1].cell=2;
+    CHECK(s.Need(1)==9 && s.Rescue(0,1));advance(s,179);CHECK(s.Caged(1));advance(s,1);CHECK(!s.Caged(1));advance(s,20);
+    s.OnCaught(1,2);s.Card=2;CHECK(s.Rescue(0,1) && s.Need(1)==9);s.Interrupt(0);CHECK(s.Rescue(2,1));advance(s,23);CHECK(s.Caged(1));advance(s,1);CHECK(!s.Caged(1));
+  }
   { // through the bars, never through a wall
-    s.Start(8,2);const int c=Dock::Index(1,0);s.OnCaught(1,c);s.Crew[1].cell=c;
-    s.Crew[0].cell=Dock::Index(2,0);CHECK(!s.Rescue(0,1));s.Crew[0].cell=Dock::Index(0,0);CHECK(s.Rescue(0,1));
+    s.Start(8,2);const int c=Dock::At(0,10,3);s.OnCaught(1,c);s.Crew[1].cell=c;
+    s.Crew[0].cell=Dock::At(0,12,3);CHECK(Dock::FFloor::Walled(Dock::At(0,11,2),Dock::At(0,12,2)));s.Crew[1].cell=s.Crew[1].prison=Dock::At(0,11,2);s.Crew[0].cell=Dock::At(0,12,2);CHECK(!s.Rescue(0,1));s.Crew[0].cell=Dock::At(0,11,3);CHECK(s.Rescue(0,1));
   }
   s=ready();s.Rules.bleed=3;
   s.PickUp(1,2,0);s.OnDowned(1);CHECK(s.Rescue(0,1));advance(s,60);

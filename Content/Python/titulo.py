@@ -27,7 +27,7 @@ MENU = {
     'fiscal': (.82, 3.40, 0, 4, 1.105, 'Menu'),
     'luzes': [('Lua', (.6, 8.5, 6.5), .5, (.35, .55, 1.), 95), ('ContraFrio', (-1.0, 4.3, 2.3), .25, (.34, .52, 1.), 17), ('ContraVerm', (2.7, 5.7, 3.1), .3, (1., .05, .035), 34), ('Neon', (8.6, 21.8, 4.2), .6, (1., .05, .04), 46), ('Loja', (9.0, 24.4, 1.9), .4, (1., .55, .22), 55), ('Poste', (-1.0, 15.7, 5.0), .15, (1., .56, .22), 26),
               ('Poca', (.04, 1.72, .16), .10, (1., .62, .28), .62), ('Frente', (-.7, .5, 1.35), .35, (1., .86, .74), 5.)],
-    'rosto': .9,                                       # luz que o rosto do Fiscal recebe no meio da volta; lugar e alcance em titulo_medidas.json
+    'rosto': 1.9,                                       # luz que o rosto do Fiscal recebe no meio da volta; lugar e alcance em titulo_medidas.json
     'mao': (.05, 'LuzMao', (1., .66, .32), .15),       # luz da boca da lanterna: raio, nome, cor, forca
     'lanterna': ((-.18, 2.03, .10), (.25, -.40, -.88)),
     'veste': [[('TiOlhos0', 'cabeca'), ('TiLanterna', 'maoD'), ('TiDedo', 'maoE')], [('TiOlhos1', 'cabeca'), ('TiBone', 'cabeca'), ('TiBiscoito', 'maoD')], [('TiOlhos2', 'cabeca'), ('TiOculos', 'cabeca')], [('TiOlhos3', 'cabeca'), ('TiFones', 'cabeca')]],
@@ -132,9 +132,9 @@ return float3(.62, .80, 1.)*o*(1 - a)*3.2;""", 'CMOT_FLOAT3', P.MP_EMISSIVE_COLO
             if not any(ML.connect_material_expressions(p, '', n, q) for q in ('Position', '', 'World Position')): aviso('TITULO pele do Fiscal: ruido sem posicao')
             return n
         ruga, poro = ruido(.28, 3, 500), ruido(2.4, 2, 800)
-        conta(m, no, 'return C.rgb*lerp(.45, .85, G);', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, C=(vc, ''), G=(ruga, '')); conta(m, no, 'return lerp(.25, .40, saturate(G*.6 + O*.4));', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 300, G=(ruga, ''), O=(poro, ''))
-        conta(m, no, """float h = G*.55 + O*.07; float3 x = ddx(W), y = ddy(W), a = cross(y, N), b = cross(N, x); float d = dot(x, a);
-float3 g = sign(d)*(ddx(h)*a + ddy(h)*b); return normalize(abs(d)*N - g*.8);""", 'CMOT_FLOAT3', P.MP_NORMAL, 700, G=(ruga, ''), O=(poro, ''), W=(w, ''), N=(no(unreal.MaterialExpressionVertexNormalWS, 1050, -900), ''))
+        conta(m, no, 'float3 c = pow(max(C.rgb, .0001), .80); return lerp(c, dot(c, float3(.3, .5, .2))*float3(.92, 1., 1.02), .35)*lerp(.95, 1.35, G);', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, C=(vc, ''), G=(ruga, '')); conta(m, no, 'return lerp(.25, .40, saturate(G*.6 + O*.4));', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 300, G=(ruga, ''), O=(poro, ''))
+        conta(m, no, """float h = G*.05 + O*.012; float3 x = ddx(W), y = ddy(W), a = cross(y, N), b = cross(N, x); float d = dot(x, a);
+float3 g = sign(d)*(ddx(h)*a + ddy(h)*b); return normalize(max(abs(d), 1e-6)*N - g);""", 'CMOT_FLOAT3', P.MP_NORMAL, 700, G=(ruga, ''), O=(poro, ''), W=(w, ''), N=(no(unreal.MaterialExpressionVertexNormalWS, 1050, -900), ''))
     def olho_fiscal(m, no): m.set_editor_property('used_with_skeletal_mesh', True); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT); conta(m, no, 'return C.rgb/max(.05, max(C.r, max(C.g, C.b)))*float3(5., 8.5, 12.);', 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 0, C=(no(unreal.MaterialExpressionVertexColor, 0, -900), ''))
     def cor_lisa(rugo): return lambda m, no: (ML.connect_material_property(no(unreal.MaterialExpressionVertexColor, 0), '', P.MP_BASE_COLOR), num(m, no, rugo, P.MP_ROUGHNESS, 400))
     def fio(m, no):                                # o mesmo material de pelo da Prova
@@ -195,7 +195,7 @@ float3 g = sign(d)*(ddx(h)*a + ddy(h)*b); return normalize(abs(d)*N - g*.8);""",
         if q == 0: (bx, by, bz), d = ME['boca']; mao = (c, X.make_relative_transform(unreal.Transform(location=V(bx*100, -by*100, bz*100), rotation=X.make_rot_from_x(V(d[0], -d[1], d[2]))), solto(c, 'maoD')))
         veste_pelo(c, NOMES[q]); toca(c, gua, 'Menu%d' % q, 'Titulo%d' % q)
     x, y, z, g, k, clipe = MENU['fiscal']; M_ = lambda n: E.load_asset('/Game/Materiais/'+n); a, c = bicho(fis, 'Fiscal', x, y, z, g, k, M_('M_Pele'), 'TituloFiscal'); religa_fiscal(fis); toca(c, fis, clipe, 'MenuEspreita', 'Espiar')
-    veste_f = {'carne': material('M_TI_FiscalPele', pele_fiscal), 'luz': material('M_TI_FiscalOlho', olho_fiscal), 'olho': so['TiOlhos0'], 'dente': molhado, 'molhado': molhado}
+    veste_f = {'carne': material('M_TI_FiscalPele2', pele_fiscal), 'luz': material('M_TI_FiscalOlho', olho_fiscal), 'olho': so['TiOlhos0'], 'dente': molhado, 'molhado': molhado}
     for i, nome in enumerate(c.get_material_slot_names()): c.set_material(i, next((m for n, m in veste_f.items() if str(nome).lower().endswith(n)), M_('M_Pele')))
     canal = lambda c, *q: c.set_lighting_channels(*q); canal(c, False, False, True)   # so as luzes do canal 3 tocam nele: a da turma nao pode entregar o rosto antes da hora
     def luz(classe, nome, p, raio, cor, i, *tags, forca=40):
@@ -204,6 +204,8 @@ float3 g = sign(d)*(ddx(h)*a + ddy(h)*b); return normalize(abs(d)*N - g*.8);""",
     onde[0] = CENA_ORIGEM; [luz(unreal.PointLight, 'Patio'+n, p, r, cor, i, *(['TituloLuz'] if n == 'Neon' else [])) for n, p, r, cor, i in CENA['luzes']]; onde[0] = MENU_ORIGEM
     for nome, p, raio, cor, i in MENU['luzes']: _, c = luz(unreal.PointLight, nome, p, raio, cor, i, *(['TituloLuz'] if nome in ('Neon', 'ContraVerm') else []), forca=F); canal(c, True, False, nome in ('Lua', 'ContraFrio', 'ContraVerm', 'Neon'))
     p, alcance, i = ME['rosto']; _, c = luz(unreal.PointLight, 'RostoFiscal', p, .06, (1., .80, .60), i*MENU['rosto'], forca=F); c.set_editor_property('attenuation_radius', alcance*100); canal(c, False, False, True)
+    _, c = luz(unreal.PointLight, 'FrioFiscal', (-.35, 1.0, 1.75), .3, (.60, .76, 1.), 1.5, forca=F); canal(c, False, False, True)      # preenchimento frio e parado: a silhueta palida nunca some
+    _, c = luz(unreal.PointLight, 'RecorteFiscal', (2.15, 4.3, 2.3), .15, (1., .07, .05), 9, forca=F); canal(c, False, False, True)      # contorno vermelho so dele
     p, d = MENU['lanterna']; feixe, c = luz(unreal.SpotLight, 'Lanterna', p, .03, (1., .74, .40), 4.5, 'TituloLanterna', forca=F); r, nome, cor, i = MENU['mao']; brilho, _ = luz(unreal.PointLight, nome, p, r, cor, i, 'TituloLuzMao', forca=F)
     for k, v in (('outer_cone_angle', 34.), ('inner_cone_angle', 10.), ('volumetric_scattering_intensity', 3.)): c.set_editor_property(k, v)
     feixe.set_actor_rotation(X.make_rot_from_x(V(d[0], -d[1], d[2])), False)   # o jogo gira o facho a partir desta direcao, entao ele nao vai preso na mao; o brilho vai

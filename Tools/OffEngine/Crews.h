@@ -26,15 +26,6 @@ template struct Pry<ActTag,&M::act>;
 static deubicho::Walker& body(M& m) { return (deubicho::Walker&)m; }
 static FHeistSession& session(M& m) { return const_cast<FHeistSession&>(m.State()); }
 
-// The simulated player asks for the same routes every tick, so they are worked out once.
-static const Dock::FRoute& route(int goal,bool shut) {
-  static const auto all=[] {
-    std::vector<Dock::FRoute> v;
-    for (int door:{-1,M::Door}) for (int c=0;c<Dock::Count;++c) { Dock::FFloor f; f.ClosedDoor=door; v.push_back(f.Route(c)); }
-    return v;
-  }();
-  return all[std::size_t(goal+(shut ? Dock::Count : 0))];
-}
 enum class Human { Plays, Idle, Parked, Errands }; // Parked waits on the dock. Errands does power and tape but never carries food.
 struct Player {
   int refuge=-1,since=0,known=-1;
@@ -43,9 +34,10 @@ struct Player {
     const auto& g=m.State();
     const auto& me=g.Crew[0];
     if (how==Human::Idle) return;
-    Dock::FFloor f;
-    if (m.DoorClosed()) f.ClosedDoor=M::Door;
-    if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>5)) m.Do(0,A::Self); // with friends about he keeps quiet in there
+    const Dock::FFloor f=m.Map();
+    const auto route=[&](int c) -> const Dock::FRoute& { return f.Route(c); };
+    if (m.Climbing(0)>0) return;
+    if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8)) m.Do(0,A::Self); // with friends about he keeps quiet in there
     const bool danger=m.Alert()==EFiscalState::Chase;
     if (known<0) known=m.Guard();
     int goal=M::Exit,friendly=-1;
@@ -54,16 +46,19 @@ struct Player {
       if (!g.Evidence) goal=dark ? M::Switch : M::Security;
       else if (dark && how==Human::Errands) goal=M::Switch; // he looks after the light
       else if (dark && g.Round.bExitOpen && !g.Bags[0].Carried) goal=M::Switch;
-      else if (how==Human::Plays && !g.Bags[0].Carried && g.TotalDelivered()<g.Round.LootTarget) {
-        const auto& far=route(me.cell,m.DoorClosed());
+      else if (how==Human::Plays && g.Bags[0].Carried<5 && g.TotalDelivered()+g.Bags[0].Carried<g.Round.LootTarget) { // a trip is long: the pack comes back full
+        const auto& far=route(me.cell);
         int best=999;
         for (int i=0;i<g.Loot.Count;++i) {
           const int c=g.Loot.Items[i].Cell;
           if (c>=0 && !g.Loot.Items[i].bHeavy && far.Valid(c) && far.Distance[c]<best) { best=far.Distance[c]; goal=c; }
         }
       }
-      for (int i=1;i<g.Humans;++i) if (g.Crew[i].Fallen() && (g.Crew[i].helper<=0) && Dock::Manhattan(me.cell,g.Crew[i].cell)<8) { friendly=i; goal=g.Crew[i].cell; }
-      for (int i=1;i<g.Humans;++i) if (friendly<0 && g.Caged(i) && g.Crew[i].online && g.Crew[i].helper<=0 && Dock::Manhattan(me.cell,m.Cage())<8 && Dock::Manhattan(known,m.Cage())>4) { friendly=i; goal=Dock::Neighbor(m.Cage(),Dock::Down); }
+      for (int i=1;i<g.Humans;++i) if (g.Crew[i].Fallen() && (g.Crew[i].helper<=0) && Dock::Manhattan(me.cell,g.Crew[i].cell)<12) { friendly=i; goal=g.Crew[i].cell; }
+      for (int i=1;i<g.Humans;++i) if (friendly<0 && g.Caged(i) && g.Crew[i].online && g.Crew[i].helper<=0) { // whichever way to open it is on hand
+        for (int c:{M::Panel,M::Breaker}) if (!m.Spent(c==M::Panel ? M::WayPanel : M::WayBreaker) && route(c).Distance[me.cell]<14) goal=c;
+        if (route(m.Cage()).Distance[me.cell]<14 && Dock::Manhattan(known,m.Cage())>4) { friendly=i; goal=Dock::Neighbor(m.Cage(),Dock::Down); }
+      }
     }
     // Same human limits as the rehearsal: .8 s to react, no sight through shelves, one bad turn in four.
     since=danger ? since+1 : 0;
@@ -72,18 +67,20 @@ struct Player {
     else if (since>16 && t%12==0) {
       luck=luck*1664525u+1013904223u;
       const bool panic=(luck>>16)%4==0;
-      const auto &his=route(known,m.DoorClosed()),&mine=route(me.cell,m.DoorClosed());
+      const auto &his=route(known),&mine=route(me.cell);
       int best=-999;
-      for (int c=0;c<Dock::Count;++c) if (his.Valid(c) && mine.Valid(c) && (panic || mine.Distance[c]<his.Distance[c])) {
-        const int score=3*his.Distance[c]-2*mine.Distance[c]+(f.Clear(known,c)?0:9)+(c==refuge?3:0)+(panic?int((luck>>20)+c*37)%23:0);
+      for (int c=0;c<Dock::Count;++c) if (his.Valid(c) && mine.Valid(c) && mine.Distance[c]<=28 && (panic || mine.Distance[c]<his.Distance[c])) {
+        const int score=3*std::min(his.Distance[c]+0,28)-2*mine.Distance[c]+(f.Clear(known,c)?0:9)+(c==refuge?3:0)+(panic?int((luck>>20)+c*37)%23:0);
         if (score>best) { best=score; refuge=c; }
       }
     }
     if (refuge>=0) goal=refuge;
     if (!me.Standing() && !me.Fallen()) return;
-    const auto& path=route(goal,m.DoorClosed());
+    const auto& path=route(goal);
     const P here=m.Stands(0);
-    const P to=M::Centre(me.cell==goal ? goal : path.Valid(me.cell) ? path.Step(me.cell) : me.cell);
+    if (me.Standing() && me.cell!=goal && Dock::Floor(path.Step(me.cell))!=Dock::Floor(me.cell) && deubicho::Walker::Gap(here,M::Centre(me.cell))<2) { m.Do(0,A::Climb); return; }
+    const int next=me.cell==goal ? goal : path.Valid(me.cell) ? path.Step(me.cell) : me.cell;
+    const P to=M::Centre(Dock::Floor(next)==Dock::Floor(me.cell) ? next : me.cell);
     const double left=std::hypot(to.x-here.x,to.y-here.y);
     const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
     const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
@@ -99,7 +96,7 @@ struct Player {
 static void obey(M& m,int b,const FBuddyMove& d,int cart=-1) {
   const auto& a=m.State().Crew[b];
   m.Lamp(b,d.lamp);
-  if (a.Standing()) {
+  if (a.Standing() && !(m.Climbing(b)>0)) {
     const P here=m.Stands(b);
     const int to=M::CellAt({d.x,d.y});
     if (d.move) assert(Dock::FFloor{}.Open(to) && Dock::Manhattan(a.cell,to)<=1); // always within one straight step
@@ -123,9 +120,8 @@ static int ghost(const M& real,const B& bot,int b,unsigned dice) {
   const auto& me=real.State().Crew[b];
   if (!me.Standing()) return 0;
   M other=real;
-  Dock::FFloor f;
-  if (real.DoorClosed()) f.ClosedDoor=M::Door;
-  const auto out=[&](int c,P at,double ears) { const P h=real.Stands(b); return !f.Clear(me.cell,c) && std::hypot(h.x-at.x,h.y-at.y)>ears; };
+  const Dock::FFloor f=real.Map();
+  const auto out=[&](int c,P at,double ears) { const P h=real.Stands(b); return !f.Clear(me.cell,c) && deubicho::Walker::Gap(h,at)>ears; };
   const auto place=[&](double ears) {
     for (int i=0;i<Dock::Count;++i) { const int c=int((dice+unsigned(i)*31u)%unsigned(Dock::Count)); if (f.Open(c) && out(c,M::Centre(c),ears)) return c; }
     return -1;
@@ -172,7 +168,7 @@ static Night play(unsigned seed,const Setup& s) {
   P rest[4];
   int since[4]={},cover[4]={},watch[4]={},helped[4]={-1,-1,-1,-1};
   S was[4]={},before[4]={};
-  for (int t=1;t<13000 && m.State().Running();++t) {
+  for (int t=1;t<20000 && m.State().Running();++t) {
     player.Turn(m,s.human,t);
     for (int b=1;b<=s.bots && !s.absent;++b) {
       if (s.fairness && t%120==b) n.fair+=ghost(m,bots[b],b,seed*977u+unsigned(t));

@@ -13,9 +13,9 @@ int main() {
   assert(a>24 && a<26 && b>99 && b<101 && alone>4);
   Frost f;
   for (int i=0;i<200;++i) assert(f.Tick(Frost::Shelf,false)==Frost::None); // ten quiet seconds: in, grab, out
-  while (f.warmth<100) assert(f.Tick(Dock::Index(15,3),false)==Frost::None);
-  assert(!Frost::Cold(-1) && !Frost::Cold(Dock::Index(14,6)) && Frost::Cold(Dock::Index(15,8)) && !Frost::Cold(Dock::Index(16,9)));
-  assert(Frost::Veiled(Dock::Index(15,8),Dock::Index(15,9)) && !Frost::Veiled(Dock::Index(15,8),Dock::Index(16,5)));
+  while (f.warmth<100) assert(f.Tick(Dock::At(0,5,16),false)==Frost::None);
+  assert(!Frost::Cold(-1) && !Frost::Cold(Dock::At(0,22,5)) && Frost::Cold(Dock::At(0,23,5)) && !Frost::Cold(Dock::At(1,24,8)) && Frost::Cold(HappyMart::Card));
+  assert(Frost::Veiled(Dock::At(0,27,8),Dock::At(0,27,10)) && !Frost::Veiled(Dock::At(0,27,8),Dock::At(0,30,5)));
   for (unsigned s=0;s<64;++s) { // the meat is there every night and somebody can reach it
     HappyMart m; m.Start(s,2,{},1);
     int found=0; for (int i=0;i<m.State().Loot.Count;++i) found+=m.State().Loot.Items[i].Id==Frost::Shelf && m.State().Loot.Items[i].Value==5;

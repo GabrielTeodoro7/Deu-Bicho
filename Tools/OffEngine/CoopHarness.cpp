@@ -54,7 +54,7 @@ int main() {
       const int i=r()%4;
       if (r()%65==0) m.Connect(i,!m.State().Crew[i].online);
       if (r()%2) m.Do(i,A(r()%4),-1,EStealthMove(r()%3));
-      else m.Do(i,A(4+r()%10),int(r()%6)-1);
+      else m.Do(i,A(4+r()%11),int(r()%6)-1);
       m.Tick(.15);
       check(m);
       ++checks;
@@ -71,14 +71,13 @@ int main() {
   bool contested=false;
   for (int seed=0;seed<64 && !contested;seed++) {
     m.Start(seed,2);
-    Dock::FFloor f;
-    if (m.DoorClosed()) f.ClosedDoor=M::Door;
-    const auto path=f.Route(M::Switch);
-    for(int j=0;j<60 && m.State().Running();j++) {
+    const auto path=m.Map().Route(M::Switch);
+    for(int j=0;j<400 && m.State().Running();j++) {
       for(int i=0;i<2;i++) {
         int p=m.State().Crew[i].cell;
         if (p==M::Switch) continue;
-        for(int d=0;d<4;d++) if (Dock::Neighbor(p,d)==path.Step(p))
+        if (Dock::Floor(path.Step(p))!=Dock::Floor(p)) m.Do(i,A::Climb);
+        else for(int d=0;d<4;d++) if (Dock::Neighbor(p,d)==path.Step(p))
           m.Do(i,A(d),-1,EStealthMove::Crouch);
       }
       if (m.State().Crew[0].cell==M::Switch && m.State().Crew[1].cell==M::Switch &&
