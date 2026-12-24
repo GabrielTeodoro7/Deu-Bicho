@@ -32,7 +32,7 @@ def molas(chaves, n, laco=False, calma=1.):          # n+1 poses; em laco, roda 
     else: ch, N = chaves, n
     t = np.array([k for k, _ in ch], float); H = 1/FPS/6; o = [dict() for _ in range(N+1)]
     for nome in B:
-        if nome == 'raiz' or nome[:2] in ('pe',) and nome[2:] in 'ED' or nome[:4] in ('coxa', 'cane'): continue
+        if nome not in MOLA and nome.rstrip('ED') not in MOLA: continue   # raiz, pernas (membro) e rosto (UMartAnim)
         q = [p.get(nome, (np.eye(3), O)) for _, p in ch]; S = Slerp(t, R_.from_matrix(np.stack([a for a, _ in q]))); T = np.array([A(*b) for _, b in q], float); hz, z, at = MOLA.get(nome) or MOLA[nome.rstrip('ED')]; hz *= calma
         def alvo(f): f = float(np.clip(f-at+1.6*7/hz, t[0], t[-1])); i = min(np.searchsorted(t, f, 'right')-1, len(t)-2); u = (f-t[i])/(t[i+1]-t[i]); u = u*u*(3-2*u); return S(t[i]+u*(t[i+1]-t[i])), T[i]*(1-u)+T[i+1]*u
         w2 = (2*np.pi*hz)**2; c = 2*z*2*np.pi*hz; r, p = R_.from_matrix(q[0][0]), T[0].copy(); w, v = np.zeros(3), np.zeros(3)

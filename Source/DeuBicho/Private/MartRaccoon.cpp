@@ -26,6 +26,7 @@
 #include "Net/VoiceConfig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
 using FMart = deubicho::HappyMart;
@@ -39,7 +40,64 @@ static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32
 struct FMartAnimProxy : public FAnimInstanceProxy {
     explicit FMartAnimProxy(UAnimInstance* Owner) : FAnimInstanceProxy(Owner) {}
     TArray<UMartAnim::FLayer> Layers;
-    float Tail = 0, Mouth = 0, ArmsWeight = 0, ArmsAt = 0, Gaze = 0, GazeUp = 0;
+    float ArmsWeight = 0, ArmsAt = 0, Gaze = 0, GazeUp = 0;
+    UMartAnim::FLively Lively;
+    // The bones of a face, found once per model. E is his left.
+    enum EPart { EyeE, EyeD, LidE, LidD, BrowE, BrowD, EarE, EarD, CornerE, CornerD, LipE, LipD, ArmE, ArmD, Hips, Parts };
+    int32 Spot[Parts];
+    FQuat Rest[Parts]; // how each stands in the bind pose, in the space of the body
+    FTransform Above[Parts]; // and its parent
+    float Half[Parts]; // which half of the face, by where the bone really is
+    const void* Known = nullptr;
+    int32 KnownBones = -1;
+    float LidShut = 65;
+    bool bFace = false;
+    void Learn(const FBoneContainer& Container) {
+        if (Known == Container.GetAsset() && KnownBones == Container.GetCompactPoseNumBones()) return;
+        Known = Container.GetAsset();
+        KnownBones = Container.GetCompactPoseNumBones();
+        bFace = false;
+        static const FName Names[Parts] = {TEXT("olhoE"), TEXT("olhoD"), TEXT("palpE"), TEXT("palpD"), TEXT("sobrE"), TEXT("sobrD"), TEXT("orelhaE"), TEXT("orelhaD"), TEXT("cantoE"), TEXT("cantoD"), TEXT("bocaE"), TEXT("bocaD"), TEXT("bracoE"), TEXT("bracoD"), TEXT("quadril")};
+        for (int32 i = 0; i < Parts; ++i) {
+            Spot[i] = INDEX_NONE;
+            const int32 Index = Container.GetPoseBoneIndexForBoneName(Names[i]);
+            if (Index == INDEX_NONE) continue;
+            const FCompactPoseBoneIndex B = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+            if (B.GetInt() == INDEX_NONE) continue;
+            Above[i] = FTransform::Identity;
+            for (FCompactPoseBoneIndex P = Container.GetParentBoneIndex(B); P.GetInt() != INDEX_NONE; P = Container.GetParentBoneIndex(P)) Above[i] = Above[i] * Container.GetRefPoseTransform(P);
+            const FTransform Whole = Container.GetRefPoseTransform(B) * Above[i];
+            Rest[i] = Whole.GetRotation();
+            Half[i] = Whole.GetLocation().X < 0 ? -1.f : 1.f;
+            Spot[i] = B.GetInt();
+            bFace = true;
+        }
+    }
+    // Axes and distances of the body at rest: they turn with the head.
+    void Twist(FPoseContext& Out, int32 Part, const FVector& Axis, float Degrees) const {
+        if (Spot[Part] == INDEX_NONE || FMath::Abs(Degrees) < .05f) return;
+        FTransform& T = Out.Pose[FCompactPoseBoneIndex(Spot[Part])];
+        T.SetRotation(T.GetRotation() * FQuat(Rest[Part].UnrotateVector(Axis), FMath::DegreesToRadians(Degrees)));
+    }
+    void Slide(FPoseContext& Out, int32 Part, const FVector& By) const {
+        if (Spot[Part] != INDEX_NONE && !By.IsZero()) Out.Pose[FCompactPoseBoneIndex(Spot[Part])].AddToTranslation(Above[Part].InverseTransformVector(By));
+    }
+    void Express(FPoseContext& Out) const {
+        const auto& M = Lively.Mask;
+        const FVector X = FVector::ForwardVector, Y = FVector::RightVector, Z = FVector::UpVector; // the model looks along +Y
+        for (int32 s = 0; s < 2; ++s) {
+            Twist(Out, EyeE + s, Z, Lively.EyeX);
+            Twist(Out, EyeE + s, X, Lively.EyeY - M.down);
+            Twist(Out, LidE + s, X, -LidShut * Lively.Lid[s]);
+            Slide(Out, BrowE + s, Z * M.brow[s]);
+            Twist(Out, BrowE + s, Y, M.tilt[s] * Half[BrowE + s]);
+            Twist(Out, EarE + s, X, M.ear[s] + Lively.Flop);
+            Slide(Out, CornerE + s, Z * M.corner[s] + X * ((FMath::Max(0.f, M.corner[s]) * .4f + .4f * Lively.Wide - 2.2f * Lively.Pucker) * Half[CornerE + s]) + Y * (.5f * Lively.Pucker));
+            Slide(Out, LipE + s, X * (-1.2f * Lively.Pucker * Half[LipE + s]) + Y * (.8f * Lively.Pucker));
+            Slide(Out, ArmE + s, Z * Lively.Shrug);
+        }
+        Slide(Out, Hips, Z * Lively.Rise);
+    }
     const UAnimSequence* Arms = nullptr;
     // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
     static void Bend(FPoseContext& Out, FCSPose<FCompactPose>& World, FName Name, const FVector& Axis, float Degrees) {
@@ -55,8 +113,8 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         FAnimInstanceProxy::PreUpdate(Owner, Dt);
         const auto* A = CastChecked<UMartAnim>(Owner);
         Layers = A->Layers;
-        Tail = A->Tail;
-        Mouth = A->Mouth;
+        Lively = A->Lively;
+        LidShut = A->LidShut;
         Gaze = A->Gaze;
         GazeUp = A->GazeUp;
         Arms = A->Arms;
@@ -85,14 +143,23 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
                 if (Name.StartsWith(TEXT("braco")) || Name.StartsWith(TEXT("antebraco")) || Name.StartsWith(TEXT("mao"))) Out.Pose[B].BlendWith(Held.Pose[B], ArmsWeight);
             }
         }
-        if (FMath::Abs(Tail) > .1f || Mouth > .01f || FMath::Abs(Gaze) + FMath::Abs(GazeUp) > .5f) {
+        const float* Tail = Lively.Tail;
+        const float* Lift = Lively.Lift;
+        if (FMath::Abs(Tail[0]) + FMath::Abs(Tail[3]) + FMath::Abs(Lift[0]) + FMath::Abs(Lift[3]) > .1f || Lively.Jaw > .01f || FMath::Abs(Lively.Chest) > .05f || FMath::Abs(Gaze) + FMath::Abs(GazeUp) + FMath::Abs(Lively.Tip) + FMath::Abs(Lively.ChestTurn) + FMath::Abs(Lively.ChestNod) + FMath::Abs(Lively.HipsTurn) > .5f) {
             FCSPose<FCompactPose> World;
             World.InitPose(Out.Pose);
-            Bend(Out, World, TEXT("cabeca"), FVector::ForwardVector, GazeUp);
-            Bend(Out, World, TEXT("cabeca"), FVector::UpVector, Gaze);
-            for (const TCHAR* Name : {TEXT("rabo1"), TEXT("rabo2"), TEXT("rabo3"), TEXT("rabo4")}) Bend(Out, World, Name, FVector::UpVector, Tail);
-            Bend(Out, World, TEXT("queixo"), FVector::ForwardVector, -26 * Mouth); // the model looks along +Y
+            Bend(Out, World, TEXT("cabeca"), FVector::UpVector, Gaze); // the turn outside the nod, or a turned head would nod sideways
+            Bend(Out, World, TEXT("cabeca"), FVector::ForwardVector, GazeUp - Lively.Chest); // it stays level over a chest that breathes
+            Bend(Out, World, TEXT("cabeca"), FVector::RightVector, Lively.Tip);
+            Bend(Out, World, TEXT("peito"), FVector::UpVector, Lively.ChestTurn);
+            Bend(Out, World, TEXT("peito"), FVector::ForwardVector, Lively.Chest + Lively.ChestNod);
+            Bend(Out, World, TEXT("quadril"), FVector::UpVector, Lively.HipsTurn);
+            static const FName Tails[] = {TEXT("rabo1"), TEXT("rabo2"), TEXT("rabo3"), TEXT("rabo4")};
+            for (int32 i = 0; i < 4; ++i) { Bend(Out, World, Tails[i], FVector::UpVector, Tail[i]); Bend(Out, World, Tails[i], FVector::ForwardVector, Lift[i]); }
+            Bend(Out, World, TEXT("queixo"), FVector::ForwardVector, -26 * Lively.Jaw); // the model looks along +Y
         }
+        Learn(Out.Pose.GetBoneContainer());
+        if (bFace) Express(Out);
         return true;
     }
 };
@@ -106,12 +173,99 @@ void UMartAnim::Look(const FVector* At, float Most, float Dt) {
     if (At && M) {
         const FVector To = M->GetComponentTransform().InverseTransformVectorNoScale(*At - M->GetSocketLocation(TEXT("cabeca")));
         Turn = FMath::RadiansToDegrees(FMath::Atan2(-To.X, To.Y)); // the models look along +Y
-        Rise = FMath::Clamp(float(FMath::RadiansToDegrees(FMath::Atan2(To.Z, To.Size2D()))), -28.f, 32.f);
-        if (FMath::Abs(Turn) > Most * 1.7f) Turn = Rise = 0; // behind him
+        Rise = FMath::RadiansToDegrees(FMath::Atan2(To.Z, To.Size2D()));
+        const bool bBehind = FMath::Abs(Turn) > Most * 1.7f;
+        if (bEyed && !bBehind) { // eyes must land on it: take off where the clip has already turned the head
+            const FVector Nose = (M->GetSocketTransform(TEXT("cabeca"), RTS_Component).GetRotation() * HeadRest.Inverse()).RotateVector(FVector::RightVector);
+            Turn = FMath::FindDeltaAngleDegrees(float(FMath::RadiansToDegrees(FMath::Atan2(-Nose.X, Nose.Y))) - Gaze, Turn);
+            Rise -= float(FMath::RadiansToDegrees(FMath::Atan2(Nose.Z, Nose.Size2D()))) - GazeUp;
+        }
+        if (bBehind) Turn = Rise = 0;
         Turn = FMath::Clamp(Turn, -Most, Most);
+        Rise = FMath::Clamp(Rise, -28.f, 32.f);
     }
-    Gaze = FMath::FInterpTo(Gaze, Turn, Dt, 5);
-    GazeUp = FMath::FInterpTo(GazeUp, Rise, Dt, 5);
+    Sight.Step(Turn, Rise, At != nullptr, bEyed && bAlive, FMath::Min(Dt, .1f), Dice);
+    Gaze = Sight.headX;
+    GazeUp = Sight.headY;
+}
+
+void UMartAnim::Meet() {
+    const auto* M = GetSkelMeshComponent();
+    const USkeletalMesh* Asset = M ? M->GetSkeletalMeshAsset() : nullptr;
+    if (Known == Asset) return;
+    if (!Known) { Dice.s = (GetUniqueID() + 1) * 2654435761u | 1u; Blink.wait = 1 + 4 * Dice.Roll(); Beat = 6 * Dice.Roll(); }
+    Known = Asset;
+    LidShut = Asset && Asset->GetName().Contains(TEXT("Sparky")) ? 85 : 65; // FECHA in bichos.py
+    bEyed = Asset && M->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE;
+    bFurry = Asset && M->GetBoneIndex(TEXT("rabo1")) != INDEX_NONE; // only raccoons breathe: the mannequin must not
+    HeadRest = Asset && M->GetBoneIndex(TEXT("cabeca")) != INDEX_NONE ? FTransform(Asset->GetComposedRefPoseMatrix(TEXT("cabeca"))).GetRotation() : FQuat::Identity;
+}
+
+void UMartAnim::Liven(float Dt) {
+    Meet();
+    const auto* M = GetSkelMeshComponent();
+    if (!M || Dt <= 0 || bScripted) return;
+    using namespace deubicho;
+    const float Step = FMath::Min(Dt, .1f);
+    auto& L = Lively;
+    L.Mask.Toward(Masks[FMath::Min(int32(Mien), int32(EFace::Count) - 1)], MienPower, Ease(8, Step));
+    const float Shut = bAlive ? Blink.Step(Step, Dice) : 0;
+    for (int32 s = 0; s < 2; ++s) L.Lid[s] = FMath::Lerp(L.Mask.lid[s], 1.f, s ? (bAlive ? Blink.Other() : 0.f) : Shut);
+    L.EyeX = Sight.eyeX;
+    L.EyeY = Sight.eyeY;
+    // The mouth: how loud the recording is right now, against the loudest it has been.
+    float Open = Mouth;
+    FLips Want;
+    if (Talk.IsValid() && Talk->IsPlaying() && Crest > .002f) {
+        TalkAge += Step;
+        // shortcut: the letters are spread evenly over the recording, good to a tenth of a second; time them one by one, as in Prova.h, for a close-up.
+        if (const int32 Letters = Script.Len()) Want = Lips(int32(Script[FMath::Clamp(int32(TalkAge / TalkLong * Letters), 0, Letters - 1)]));
+        Open = .9f * FMath::Clamp(Heard / Crest, 0.f, 1.f) * FMath::Min(1.f, Shape.open);
+        Crest = FMath::Max(Crest * FMath::Exp(-.35f * Step), Heard);
+    }
+    Shape.Toward(Want, Ease(20, Step));
+    L.Pucker = Shape.pucker;
+    L.Wide = Shape.wide;
+    L.Jaw = FMath::FInterpTo(L.Jaw, FMath::Max(Open, L.Mask.jaw), Step, 26);
+    if (!bFurry) return;
+    Beat = FMath::Fmod(Beat + Step * FMath::Lerp(1.6f, 7.5f, Effort), 2 * PI);
+    L.Chest = bAlive ? FMath::Sin(Beat) * FMath::Lerp(1.f, 2.8f, Effort) : 0;
+    // Weight: the tail and the ears arrive after the body.
+    const FVector Now = M->GetComponentLocation(), Speed = (Now - WasAt) / Step;
+    const float Facing = M->GetComponentRotation().Yaw;
+    const bool bJump = !bPlaced || FVector::DistSquared(Now, WasAt) > FMath::Square(150.f); // a cut or a teleport throws nothing
+    const float Turn = bJump ? 0 : FMath::Clamp(FMath::FindDeltaAngleDegrees(WasYaw, Facing) / Step, -500.f, 500.f), Drop = bJump ? 0 : FMath::Clamp(float(Speed.Z), -350.f, 350.f);
+    Side.Step(Turn, Step);
+    Up.Step(-Drop * .8f, Step); // falling, it trails above him
+    const float Swept = bJump ? 0 : 9 * FMath::Min(1.f, float(Speed.Size2D()) / 340) + Drop * .02f; // running lays the ears back, stopping swings them forward
+    for (float Left = Step; Left > 0; Left -= 1.f / 60) { const float H = FMath::Min(Left, 1.f / 60); FlopSpeed += ((Swept - L.Flop) * 240 - FlopSpeed * 11) * H; L.Flop = FMath::Clamp(L.Flop + FlopSpeed * H, -14.f, 18.f); }
+    for (int32 i = 0; i < 4; ++i) { L.Tail[i] = Side.at[i]; L.Lift[i] = Up.at[i]; }
+    WasAt = Now;
+    WasYaw = Facing;
+    bPlaced = true;
+}
+
+UAudioComponent* UMartAnim::Speak(USoundBase* What, float Volume, float Pitch, USoundAttenuation* Range, const FString& Said) {
+    auto* M = GetSkelMeshComponent();
+    if (!What || !M || !M->GetOwner()) return nullptr;
+    if (Talk.IsValid()) Talk->Stop(); // one mouth, one line
+    auto* C = NewObject<UAudioComponent>(M->GetOwner());
+    C->bAutoActivate = false;
+    C->bAutoDestroy = true;
+    C->SetSound(What);
+    C->SetVolumeMultiplier(Volume);
+    C->SetPitchMultiplier(Pitch);
+    C->bAllowSpatialization = Range != nullptr;
+    C->AttenuationSettings = Range;
+    C->SetupAttachment(M, TEXT("cabeca"));
+    C->RegisterComponent();
+    Heard = Crest = TalkAge = 0;
+    Script = Said;
+    TalkLong = FMath::Max(.1f, What->GetDuration() / FMath::Max(.1f, Pitch));
+    C->OnAudioSingleEnvelopeValueNative.AddWeakLambda(this, [this](const UAudioComponent*, const USoundWave*, const float Level) { Heard = Level; Crest = FMath::Max(Crest, Level); }); // before Play, or the mixer does not measure
+    C->Play();
+    Talk = C;
+    return C;
 }
 
 void UMartAnim::Loop(const UAnimSequence* Clip, float Rate, float Blend, bool bGait) {
@@ -131,6 +285,7 @@ void UMartAnim::Once(const UAnimSequence* Clip, float Rate, float Blend) {
 
 void UMartAnim::NativeUpdateAnimation(float Dt) {
     Super::NativeUpdateAnimation(Dt);
+    Liven(Dt);
     if (Freeze > 0) { Freeze -= Dt; return; }
     int32 Solid = 0;
     for (int32 i = 0; i < Layers.Num(); ++i) {
@@ -350,7 +505,9 @@ void AMartRaccoon::Say_Implementation(uint8 What) {
 }
 void AMartRaccoon::Utter(const TCHAR* Throat, int32 Variants, float Volume, float Pitch) {
     if (!Stage) return;
-    if (USoundBase* Take = Stage->Spoken(Hero, Words)) UGameplayStatics::SpawnSoundAttached(Take, GetMesh(), TEXT("cabeca"), FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, 1, 1, 0, Stage->GetNear());
+    USoundBase* Take = Stage->Spoken(Hero, Words);
+    if (auto* A = Cast<UMartAnim>(GetMesh()->GetAnimInstance()); A && Take) A->Speak(Take, 1, 1, Stage->GetNear(), Words);
+    else if (Take) UGameplayStatics::SpawnSoundAttached(Take, GetMesh(), TEXT("cabeca"), FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, 1, 1, 0, Stage->GetNear());
     else Stage->Hear(Throat, Variants, GetMesh()->GetSocketLocation(TEXT("cabeca")), Volume, Pitch);
 }
 
@@ -368,6 +525,7 @@ void AMartRaccoon::ShowPose_Implementation(FName Clip) {
     const auto* C = Stage ? Stage->Clip(Clip) : nullptr;
     if (!C) return;
     Pose = Clip;
+    if (USoundBase* Take = Clip == TEXT("Rir") ? Stage->Spoken(Hero, TEXT("(riso)")) : nullptr) if (auto* A = Cast<UMartAnim>(GetMesh()->GetAnimInstance())) A->Speak(Take, 1, 1, Stage->GetNear());
     PoseEnd = GetWorld()->GetTimeSeconds() + FMath::Max(3.f, float(C->GetPlayLength()) - .1f);
 }
 
@@ -385,6 +543,13 @@ void AMartRaccoon::ServerCart_Implementation(bool bRide) {
     if (bRide) { GetCharacterMovement()->StopMovementImmediately(); GetCharacterMovement()->DisableMovement(); }
 }
 
+void AMartRaccoon::EndPlay(const EEndPlayReason::Type Why) { // whoever drops out leaves a cart the others can still bump into
+    if (HasAuthority() && IsValid(Cart)) {
+        Cart->Hull()->IgnoreActorWhenMoving(this, false);
+        Cart->Hull()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    }
+    Super::EndPlay(Why);
+}
 void AMartRaccoon::LeaveCart() {
     if (!Cart) return;
     GetCapsuleComponent()->IgnoreActorWhenMoving(Cart, false);
@@ -705,8 +870,10 @@ void AMartRaccoon::Startle(float Shock) {
     static const TCHAR* Ways[] = {TEXT("Segurar"), TEXT("Tremer"), TEXT("Apanhar"), TEXT("Ofegar")}; // braces, shakes, leaps back, loses his breath
     static const float Voices[] = {.85f, .74f, 1.18f, 1.02f};
     const int32 h = FMath::Clamp(Hero, 0, 3);
-    if (auto* A = Cast<UMartAnim>(GetMesh()->GetAnimInstance()); A && !A->Busy()) A->Once(Stage->Clip(Ways[h]), 1.2f, .06f);
-    Stage->Hear(TEXT("GuaSusto"), 3, GetActorLocation(), .35f + .5f * Shock, Voices[h]);
+    auto* A = Cast<UMartAnim>(GetMesh()->GetAnimInstance());
+    if (A && !A->Busy()) A->Once(Stage->Clip(Ways[h]), 1.2f, .06f);
+    if (USoundBase* Take = A ? Stage->Spoken(h, TEXT("(susto)")) : nullptr) A->Speak(Take, .5f + .5f * Shock, 1, Stage->GetNear());
+    else Stage->Hear(TEXT("GuaSusto"), 3, GetActorLocation(), .35f + .5f * Shock, Voices[h]);
 }
 
 void AMartRaccoon::Shine(float Dt) {
@@ -752,6 +919,7 @@ void AMartRaccoon::Animate(float Dt) {
         if (bFlat && !bWasFlat) { if (!bTowed) A->Once(Clip(TEXT("Cair")), 1.5f, .05f); }
         else if (!bFlat && bWasFlat) A->Once(Clip(TEXT("Levantar")), 1, .25f);
         else if (Status == int32(EStatus::Wounded)) A->Once(Clip(TEXT("Apanhar")), 1, .06f);
+        if (Upright(Status) && (Down(LastStatus) || LastStatus == int32(EStatus::Carried) || LastStatus == int32(EStatus::Captured) || LastStatus == int32(EStatus::Recovering))) Relief = GetWorld()->GetTimeSeconds() + 4;
         LastStatus = Status;
         bWasFlat = bFlat;
     }
@@ -780,15 +948,34 @@ void AMartRaccoon::Animate(float Dt) {
     const bool bArmful = !bFlat && V.Loot.ContainsByPredicate([this](const FMartLootView& L) { return L.bHeavy && L.Owner == Slot && !L.bDelivered; });
     A->Arms = Clip(TEXT("Segurar"));
     A->ArmsWeight = FMath::FInterpTo(A->ArmsWeight, bArmful || (Cart && !bRiding) ? 1.f : 0.f, Dt, 9);
-    A->Mouth = FMath::FInterpTo(A->Mouth, FMath::Max(Voice / 255.f, bTowed ? .6f + .4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 11) : 0.f), Dt, 22);
+    A->Mouth = FMath::FInterpTo(A->Mouth, FMath::Max(deubicho::Jaw(Voice / 255.f), bTowed ? .6f + .4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 11) : 0.f), Dt, 22);
     FVector Eye; // he cannot take his eyes off it
     A->Look(!bFlat && !A->Busy() && Stage->Menace(GetActorLocation(), Eye) ? &Eye : nullptr, 62, Dt);
-    // Weight: he leans into turns, the tail lags behind them.
+    // His face, from what everybody already knows.
+    Rested = Speed < 12 && !bFlat ? Rested + Dt : 0;
+    deubicho::FCues Cues;
+    Cues.dread = Me && !bTowed ? Stage->Dread(GetActorLocation()) : 0;
+    Cues.dragged = bTowed;
+    Cues.caged = Status == int32(EStatus::Captured);
+    Cues.down = bFlat;
+    Cues.relieved = GetWorld()->GetTimeSeconds() < Relief;
+    Cues.shouting = Voice > 200;
+    Cues.eating = V.Burp >= 0 && V.Burp == Slot; // the sample
+    Cues.hauling = bArmful || (Me && Me->PackValue > 0);
+    Cues.cold = Me && Me->Warmth < deubicho::Frost::Shiver;
+    Cues.winded = Me && Me->bWinded;
+    Cues.hurt = Status == int32(EStatus::Wounded);
+    Cues.low = bIsCrouched;
+    Cues.still = Rested;
+    static const FName Merry[] = {TEXT("Comemorar"), TEXT("Rir"), TEXT("Dancar1"), TEXT("Dancar2")};
+    Cues.won = (V.Outcome > 0 && V.Outcome < 4) || (GetWorld()->GetTimeSeconds() < PoseEnd && !Pose.IsNone() && MakeArrayView(Merry).Contains(Pose));
+    const deubicho::FMien How = deubicho::Choose(Cues);
+    A->Face(How.face, How.power);
+    A->Effort = FMath::FInterpTo(A->Effort, Cues.winded ? .7f : FMath::Max(Speed > 200 ? .6f : 0.f, Cues.dread * .8f), Dt, Cues.winded || Speed > 200 ? 1.5f : .5f);
+    // Weight: he leans into turns, the tail lags behind them, see UMartAnim::Liven.
     const float Yaw = GetActorRotation().Yaw, Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / FMath::Max(Dt, .001f);
     LastYaw = Yaw;
     Lean = FMath::FInterpTo(Lean, bFlat ? 0 : FMath::Clamp(Turn * Speed / 9000, -13.f, 13.f), Dt, 7);
-    TailSpeed += (-A->Tail * 90 - TailSpeed * 9 - FMath::Clamp(Turn, -500.f, 500.f) * 3.2f) * FMath::Min(Dt, .03f);
-    A->Tail = FMath::Clamp(A->Tail + TailSpeed * FMath::Min(Dt, .03f), -24.f, 24.f);
     if (!bTowed) GetMesh()->SetRelativeRotation(FRotator(-Lean, -90, 0)); // the model faces +Y, so pitch is its side lean
 }
 

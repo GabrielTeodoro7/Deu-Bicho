@@ -2,6 +2,7 @@
 #include "Engine/World.h"
 #include "MartPlay.h"
 #include "MartRaccoon.h"
+#include "MartYard.h"
 #include "Rules/Script.h"
 #include "Components/BoxComponent.h"
 #include "EngineUtils.h"
@@ -57,7 +58,10 @@ void AMartController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME_CONDITION(AMartController,Slot,COND_OwnerOnly);
 }
 
-void AMartController::ServerHero_Implementation(int32 Who) { Hero=FMath::Clamp(Who,0,3); }
+void AMartController::ServerHero_Implementation(int32 Who) {
+    Hero=FMath::Clamp(Who,0,3);
+    if (auto* R=GetPawn<AMartRaccoon>(); R && R->Sit) if (auto* Yard=AMartYard::Find(GetWorld())) Yard->Ask(R,uint8(AMartYard::Dress+Hero)); // he was dressed before this arrived
+}
 bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 Seed,int32 Buddies,int32 Hardness) {
     if (!HasAuthority() || Slots.Num() || Players.Num()<1 || Players.Num()>4) return false;
     TArray<FUniqueNetIdRepl> Incoming;
@@ -123,14 +127,19 @@ bool AHappyMartState::Rejoin(AMartController* Player) {
     if (!PS) return false;
     const FUniqueNetIdRepl Id=PS->GetUniqueId();
     int32 Index=Id.IsValid() ? Ids.Find(Id) : INDEX_NONE;
-    if (Index!=INDEX_NONE && Slots[Index].IsValid()) return false; // the same person twice
+    if (auto* Old=Index!=INDEX_NONE ? Slots[Index].Get() : nullptr) { // the same person, back before the old line was given up for dead
+        if (Old==Player) return false;
+        Leave(Old);
+        Old->Slot=-1;
+        if (APawn* Left=Old->GetPawn()) Left->Destroy();
+    }
+    if (Index==INDEX_NONE) Index=Slots.IndexOfByPredicate([](const TWeakObjectPtr<AMartController>& P) { return !P.IsValid(); }); // somebody's empty place before a computer's
     if (const int32 Seat=Slots.Num(); Index==INDEX_NONE && Seat<Mission.State().Humans && Bots[Seat].IsValid()) { // a friend arrives late: the computer hands over its raccoon
         Bots[Seat]->Destroy();
         Bots[Seat]=nullptr;
         Index=Slots.Emplace();
         Ids.Add(Id);
     } else {
-        if (Index==INDEX_NONE) Index=Slots.IndexOfByPredicate([](const TWeakObjectPtr<AMartController>& P) { return !P.IsValid(); });
         if (Index==INDEX_NONE || !Mission.Connect(Index,true)) return false;
         Ids[Index]=Id;
     }
@@ -208,7 +217,8 @@ void AHappyMartState::Shadow(float Dt) {
     if (!N.On(deubicho::EEvent::Impostor)) { View.DoubleAt=FVector::ZeroVector; Lit=0; return; }
     const auto& G=Mission.State();
     if (!G.Valid(N.target) || G.Crew[N.target].state==ECrewStatus::Captured) { Mission.Unmask(); return; } // everybody knows where the real one is
-    const Dock::FFloor Floor;
+    Dock::FFloor Floor;
+    if (Mission.DoorClosed()) Floor.ClosedDoor=deubicho::HappyMart::Door;
     if (View.DoubleAt.IsZero()) { // from the far end of the store
         int32 Best=-1; double Far=0;
         for (int32 c=0;c<Dock::Count;++c) if (Floor.Tile(c)=='.' && !Dock::FFloor::Den(c)) {

@@ -1,0 +1,77 @@
+"""Atuacao da tela inicial: quatro guaxinins no mesmo laco de 20 s (05_Storyboard). O Fiscal tem os clipes dele em fiscal_clipes.py.
+python3 menu_clipes.py Guaxinim.glb saida.glb           acrescenta Menu0..Menu3 (malha, pele e clipes antigos ficam byte a byte)
+python3 menu_clipes.py confere
+00-05 Bandit pede silencio e Chonky para a mordida; 05-09 a ervilha quica e a lanterna vai atras; 09-14 a mao pousa e Sparky aperta os fones;
+14-20 a lata rola, o Fiscal vira a cabeca, Sneaky e a ultima a relaxar e todos voltam a pose do quadro 0.
+Rosto (olhos, palpebras, orelhas) e do UMartAnim: aqui so corpo, cabeca e queixo."""
+import sys
+_a, sys.argv = sys.argv, sys.argv[:1]               # atuacao.py olha os argumentos ao importar
+import atuacao as AT
+sys.argv = _a
+from atuacao import *
+N, FPS_ = 600, 30; S_ = lambda t: int(round(t*FPS_))
+SENTA_ = -.205                                       # quadril de quem senta no chao
+def senta(P, E=(-.235, .14), D=(-.225, .14)):        # joelhos para cima, sola no chao; E, D = (y do pe, abre em graus)
+    for l, (y, a) in (('E', E), ('D', D)):
+        s = 1 if l == 'E' else -1; membro(P, B, 'quadril', ('coxa'+l, 'canela'+l, 'pe'+l), (y, PZ), 0); P['coxa'+l] = (rot('z', s*a*100)@P['coxa'+l][0], O)
+    return P
+def deita(P):                                        # barriga no chao, pernas para tras, uma mais aberta que a outra
+    for l, y, a in (('E', .43, 10), ('D', .40, -14)): membro(P, B, 'quadril', ('coxa'+l, 'canela'+l, 'pe'+l), (y, .055), 118); P['coxa'+l] = (rot('z', a)@P['coxa'+l][0], O)
+    return P
+def cauda(P, zs, xs=(0, 0, 0, 0), ys=(0, 0, 0, 0)):
+    for i in range(4): P['rabo%d' % (i+1)] = (rot('z', zs[i])@rot('y', ys[i])@rot('x', xs[i]), O)
+    return P
+cE = lambda x, y, z, d, p, c=None: ((x, y, z), c, (d, p)); cD = cE
+# ---------------------------------------------------------------- Bandit
+def bandit(cab=(4, -3, 24), shh=1., mira=0., q=0., bico=0, abaixa=0.):   # shh 1 = dedo no focinho; mira gira a lanterna para a direita da tela
+    E = cE(.100*shh+.13*(1-shh), -.265*shh-.20*(1-shh), .545*shh+.36*(1-shh)-abaixa*.5, (-.05*shh, -.10, 1), (-.55, .8, 0), (.75, -.1, -.65))
+    D = cD(-.105+.05*mira, -.285, .235+.012*q, (.30+.35*mira, -.75, -.52), (.8, .2, .25), (-.9, .1, .25))
+    return pose((9, 0, 0), (0, .01, SENTA_-abaixa*.4), (9+q,), (6, 0, 5), cab, bico, E, D, (0, 0, 0))
+BANDIT = [(0, bandit()), (2.2, bandit((2, -4, 30), q=.6)), (4.2, bandit((5, -2, 20))), (5.3, bandit((16, 0, 6), .75, .15, bico=4)), (6.2, bandit((9, 0, 9), .45, .3)), (7.1, bandit((18, 0, 10), .4, .5)), (8.4, bandit((20, 2, 13), .4, .75, .6)),
+          (9.25, bandit((-6, 0, 28), .5, .7, 0, 12, -.02)), (10.4, bandit((-10, -3, 32), .8, .5, 1, 5, .015)), (13.2, bandit((-6, -5, 34), 1, .35, 0, 0, .01)), (14.6, bandit((6, 0, 40), .7, .8)), (16.2, bandit((-2, 3, 26), .2, .3, 1.5, 10, -.008)), (17.6, bandit((8, 4, 10), .15, .0, -1, 3)), (19, bandit((4, -2, 22), .9)), (20, bandit())]
+# ---------------------------------------------------------------- Chonky: biscoito nas duas maos
+def chonky(cab=(2, 6, 20), alto=0., q=0., bico=3, x=0., encolhe=0.):    # alto 1 = biscoito na boca
+    y, z = -.235-.015*alto, .425+.105*alto-encolhe; m = .018*alto
+    return pose((4, 0, 0), (x, .02, SENTA_-encolhe*.5), (7+q,), (5-q, 0, 4), cab, bico, cE(.075+m, y, z, (-.75, -.55, .35), (-.5, .6, -.3), (.9, .1, -.5)), cD(-.055+m, y, z, (.75, -.55, .35), (.5, .6, -.3), (-.9, .1, -.5)), (0, 0, 0))
+CHONKY = [(0, chonky()), (.9, chonky((-2, 4, 6), .95, 1, 17)), (1.5, chonky((-1, 4, 8), .95, 1, 15)), (2.1, chonky((2, 8, 26), .55, 0, 9)), (4.4, chonky((3, 6, 22), .45, .5, 5)), (5.5, chonky((15, 2, 14), .2, 0, 7)), (6.5, chonky((9, 2, 18), .2)), (7.4, chonky((16, 2, 20), .2)), (8.6, chonky((17, 3, 22), .15, 1, 5)),
+          (9.35, chonky((-10, 6, 26), .5, 0, 18, -.012, .03)), (11, chonky((-6, 7, 28), .6, .8, 12, -.010, .04)), (13.6, chonky((-4, 7, 26), .55, 0, 10, -.008, .03)), (14.8, chonky((6, 3, 34), .3, 0, 6)), (16, chonky((-6, 5, 10), .3, 1.5, 2)), (17, chonky((0, 3, 4), .95, 0, 17)), (17.35, chonky((3, 3, 4), .95, 0, 2)), (17.7, chonky((0, 3, 4), .9, 0, 9)), (18.05, chonky((3, 3, 6), .85, 0, 1)), (19.1, chonky((2, 6, 18), .1)), (20, chonky())]
+# ---------------------------------------------------------------- Sneaky: atras da caixa, mao na borda
+def sneaky(cab=(2, -5, 22), sobe=0., q=0., bico=2, vira=0.):            # sobe em metros: some atras da caixa quando negativo
+    z = .045*0; return pose((14, 0, 0), (0, .02, -.13+sobe), (8+q,), (5, 0, 6+vira), cab, bico, cE(.13, -.27, .40, (-.25, -1, -.12), (0, .1, -1), (.9, .3, .3)), cD(-.05, -.27, .40, (.25, -1, -.12), (0, .1, -1), (-.9, .3, .3)), (0, 0, 0))
+SNEAKY = [(0, sneaky()), (2.6, sneaky((0, -7, 28), .012, .6)), (4.6, sneaky((3, -4, 20))), (5.6, sneaky((22, 0, -4), .02, 1, 5)), (6.7, sneaky((14, 0, 0), .02)), (7.6, sneaky((22, 0, 2), .02, 1)), (8.8, sneaky((20, 0, 6), .02)), (9.3, sneaky((-4, -4, 24), -.075, 2, 11)), (11.2, sneaky((-7, -8, 30), -.065, 3, 6)), (13.8, sneaky((-5, -7, 30), -.050, 2, 5, 3)), (15, sneaky((3, -3, 38), -.04, 1, 3, 4)), (17.2, sneaky((-2, -8, 34), -.035, 2, 2, 4)), (18.5, sneaky((0, -6, 32), -.01, 1, 2, 2)), (19.3, sneaky((3, 3, 14), .012, -1.5, 7)), (20, sneaky())]
+# ---------------------------------------------------------------- Sparky: deitado, uma mao no fone; no susto as duas
+def sparky(cab=(-26, -8, 44), fone=(1., .35), q=0., bico=5, baixa=0.):  # fone = quanto cada mao (D, E) esta no fone; a que nao esta apoia no chao
+    P = pose((70, 0, 0), (0, .14, -.262), (-16+q,), (-15+q*.5+baixa*200, 0, 0), cab, bico, None, None, (0, 0, 0)); M = matrizes(B, P)[IX['cabeca']]; R = M[:3, :3]
+    for l, k in (('D', fone[0]), ('E', fone[1])):
+        s = 1 if l == 'E' else -1; orelha = (M@np.r_[s*.222, -.035, .825+DZ, 1])[:3]; chao = A(s*.13, -.34, .045); k = float(k); a = orelha*k+chao*(1-k)
+        d = un((R@A(-s*.15, .1, 1)*k+A(-s*.1, -1, -.05)*(1-k))[None])[0]; p = un((R@A(-s, 0, 0)*k+A(0, 0, -1)*(1-k))[None])[0]; braco(P, l, a, (s*.8, .1, -.9), (d, p))
+    return P
+SPARKY = [(0, sparky()), (2.4, sparky((-28, -10, 48), q=1)), (4.7, sparky((-22, -6, 38))), (5.6, sparky((-4, -2, -4), (.9, .1), 0, 9)), (6.6, sparky((-12, -2, -8), (.9, .1), 1)), (7.5, sparky((-5, -2, -6), (.9, .1))), (8.8, sparky((-6, -2, -2), (.9, .1), 1)),
+          (9.35, sparky((-32, -4, 36), (1, .8), -3, 20)), (10.1, sparky((-20, -8, 40), (1, 1), 2, 12, .025)), (12, sparky((-22, -10, 42), (1, 1), 1, 14, .03)), (13.7, sparky((-20, -8, 42), (1, 1), 2, 10, .025)), (15, sparky((-16, -4, 52), (1, .6), 0, 6)), (16.2, sparky((-24, 6, 30), (.95, .2), -2, 14)), (17.4, sparky((-20, 8, 20), (.95, .1), 0, 4)), (19, sparky((-24, -4, 40), (1, .3), .5)), (20, sparky())]
+ELENCO = (BANDIT, CHONKY, SNEAKY, SPARKY); DZ = .25*(GV.AL-1)
+# rabo parado de cada um (z, x, y por osso): Bandit e Chonky enrolam na frente, Sneaky levanta atras da caixa. Os aneis tem de aparecer nos quatro
+RABO = (((168, 43, 50, 38), (12, -18, -14, -11), (-23, 5, 4, -3)), ((154, 50, 45, 24), (26, -28, -35, -15), (-14, 12, 10, -7)), ((-75, 41, 27, 35), (85, -38, 6, 26), (-29, 5, 15, -18)), ((-20, 0, -10, -20), (-62, 0, 0, 0), (0, 0, 0, 0)))
+BATE = ((4, 1.6), (6, 1.0), (7, 2.1), (9, 1.4))      # quanto e quantas vezes por segundo (inteiro no laco)
+def fecha_(P, quem, f=0):                            # pernas e cauda por cima da pose ja amolecida
+    P = dict(P); deita(P) if quem == 3 else senta(P, *(((-.20, .20), (-.215, .12)), ((-.235, .26), (-.235, .26)), ((-.20, .14), (-.20, .14)))[quem]); am, hz = BATE[quem]; v = round(hz*N/FPS_); z, x, *y = RABO[quem]
+    return cauda(P, [z[i]+am*(.4+.3*i)*np.sin(2*np.pi*v*f/N*.5*2-i*.8) for i in range(4)], x, *y)
+def chave_pose(quem, t=0.):                          # pose-chave mais perto de t segundos, para olhar sem rodar as molas
+    return fecha_(min(ELENCO[quem], key=lambda k: abs(k[0]-t))[1], quem, S_(t))
+def menu(quem):
+    ps = molas([(S_(t), p) for t, p in ELENCO[quem] if t < 20]+[(N, ELENCO[quem][0][1])], N, True, .55); m = 1/N
+    for f, p in enumerate(ps):                       # respiracao: 5 ciclos no laco para uns, 6 para outros
+        r = np.sin(2*np.pi*(5+quem % 2)*f*m+quem); p = ps[f] = dict(p); p['coluna'] = (p['coluna'][0]@rot('x', .9*r), O); p['peito'] = (p['peito'][0]@rot('x', -.7*r), O)
+        if quem in (1, 3) and 9.2 < f/FPS_ < 14: k = .55*np.sin(f*2.2)*min(1, (f/FPS_-9.2)*2, (14-f/FPS_)*1.5); p['cabeca'] = (rot('y', k)@p['cabeca'][0], p['cabeca'][1])   # treme so com a mao ali
+    ps = [fecha_(p, quem, f) for f, p in enumerate(ps)]; ps[-1] = ps[0]; return sai(ps)
+def pose0(quem): return matrizes(B, chave_pose(quem))      # onde as pecas da mao sao desenhadas
+def quadro(quem, f):                                 # matrizes no quadro f do ciclo; o quadro 0 sai da pose-chave, sem rodar as molas
+    if not f: return matrizes(B, chave_pose(quem))
+    if quem not in _ps: _ps[quem] = menu(quem)
+    return matrizes(B, *_ps[quem][f % N])
+_ps = {}
+CLIPES_MENU = [('Menu%d' % k, lambda k=k: menu(k)) for k in range(4)]
+def acrescenta_menu(entra, saida): FC.B = B; AT.CLIPES[:] = CLIPES_MENU; AT.LACOS |= {n for n, _ in CLIPES_MENU}; AT.acrescenta(entra, saida)
+if __name__ == '__main__':
+    a = sys.argv
+    if a[1] == 'confere': AT.LACOS |= {n for n, _ in CLIPES_MENU}; [AT.confere(n, f()) for n, f in CLIPES_MENU]
+    else: acrescenta_menu(a[1], a[2])

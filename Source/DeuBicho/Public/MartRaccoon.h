@@ -4,11 +4,13 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "MartFace.h"
 #include "MartRaccoon.generated.h"
 
 class AMartStage;
 struct FBuddyMove;
 class UAnimSequence;
+class UAudioComponent;
 class UBoxComponent;
 class UCameraComponent;
 class UPointLightComponent;
@@ -16,6 +18,8 @@ class USpotLightComponent;
 class USpringArmComponent;
 class UVOIPTalker;
 class UStaticMeshComponent;
+class USoundAttenuation;
+class USoundBase;
 
 // Crossfading clip player. Each new clip fades in over whatever was showing, so nothing ever snaps.
 UCLASS(Transient)
@@ -29,8 +33,18 @@ public:
     bool Playing(const UAnimSequence* Clip) const { return Layers.Num() && Layers.Last().Clip == Clip; }
     bool Footfall(); // true once per planted foot
     TArray<FLayer> Layers;
-    float Tail = 0; // degrees of lag, applied down the tail bones
-    float Mouth = 0; // 0..1
+    float Mouth = 0; // 0..1. A line played by Speak opens it by itself
+    // Life on top of any clip. Bones a model does not have are left alone.
+    void Face(deubicho::EFace How, float Power = 1) { Mien = How; MienPower = FMath::Clamp(Power, 0.f, 1.f); }
+    UAudioComponent* Speak(USoundBase* What, float Volume = 1, float Pitch = 1, USoundAttenuation* Range = nullptr, const FString& Said = FString()); // from his mouth, which follows how loud it is and the letters of Said. Without a range it is heard everywhere
+    float Effort = 0; // breathing: 0 at rest, 1 out of breath
+    bool bAlive = true; // false: neither blinks nor breathes
+    struct FLively {
+        deubicho::FMask Mask;
+        float Tail[4] = {}, Lift[4] = {}, Lid[2] = {}, EyeX = 0, EyeY = 0, Jaw = 0, Pucker = 0, Wide = 0, Chest = 0, Flop = 0;
+        float Tip = 0, ChestTurn = 0, ChestNod = 0, HipsTurn = 0, Rise = 0, Shrug = 0; // only a scripted scene uses these: degrees, and cm
+    } Lively; // what is on the bones this frame
+    bool bScripted = false; // AMartProof writes Lively, Gaze and GazeUp itself and nothing here touches them
     float Gaze = 0, GazeUp = 0; // degrees the head turns on top of the clip
     void Look(const FVector* At, float Most, float Dt); // null looks ahead again
     const UAnimSequence* Arms = nullptr; // replaces the arms of whatever is playing
@@ -42,6 +56,23 @@ protected:
 private:
     static float End(const FLayer& L);
     int32 LastFoot = 0;
+    void Liven(float Dt);
+    void Meet(); // learns what this model's bones can do, once per model
+    const void* Known = nullptr;
+    bool bEyed = false, bFurry = false, bPlaced = false;
+    FQuat HeadRest = FQuat::Identity;
+    deubicho::EFace Mien = deubicho::EFace::Neutro;
+    FString Script; // what he is saying
+    float TalkAge = 0, TalkLong = 1;
+    float MienPower = 1, Beat = 0, Heard = 0, Crest = 0, FlopSpeed = 0, WasYaw = 0;
+    FVector WasAt = FVector::ZeroVector;
+    deubicho::FDice Dice;
+    deubicho::FBlink Blink;
+    deubicho::FSight Sight;
+    deubicho::FTail Side, Up;
+    deubicho::FLips Shape;
+    float LidShut = 65; // degrees that close his eyes
+    TWeakObjectPtr<UAudioComponent> Talk;
 };
 
 // Sprint travels with the predicted moves, so clients run without rubber-banding.
@@ -62,6 +93,7 @@ class DEUBICHO_API AMartRaccoon : public ACharacter {
 public:
     AMartRaccoon(const FObjectInitializer& Init);
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Why) override;
     virtual void Tick(float Dt) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void MoveBlockedBy(const FHitResult& Impact) override;
@@ -153,7 +185,8 @@ private:
     const struct FMartMemberView* Self() const;
     int32 LastStatus = 0;
     bool bWasFlat = false;
-    float LastYaw = 0, Lean = 0, TailSpeed = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0;
+    float LastYaw = 0, Lean = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0, Rested = 0;
+    double Relief = 0; // until then he looks like somebody who got away
     void Animate(float Dt);
 };
 

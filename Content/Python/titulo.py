@@ -1,23 +1,37 @@
 """Cena do titulo no estacionamento, longe do mercado.  No editor: py titulo.py   (mapa.py chama montar_titulo())"""
-# metros do modelo: x direita, y para longe da camera, z para cima; giro 0 olha para a camera. Art/guaxinim/titulo.py le este bloco para a previa.
+# metros do modelo: x direita, y para longe da camera, z para cima; giro 0 olha para a camera. Art/guaxinim/titulo.py le CENA e MENU para a previa.
+# o estacionamento onde se anda (patio): as caixas que barram estao em Lobby.h, entao esta planta nao muda junto com a tela inicial
 CENA = {
-    'camera': {'pos': (0, 0, .70), 'sobe': 3.7, 'fov': 60., 'foco': 2.1, 'abertura': .008},
-    'lua': (23.0, 21.6), 'facho': (.16, -.96, -.20),
+    'lua': (23.0, 21.6),
     # peca, x, y, z, giro, escala
     'pecas': [('TiCeu', 0, 60, 0, 0, 1), ('TiChao', 0, 0, 0, 0, 1), ('TiFaixas', 0, 0, 0, 0, 1), ('TiFachada', 8.3, 21.5, 0, -60.5, 1), ('TiLetreiro', 8.3, 21.5, 0, -60.5, 1), ('TiPoste', 3.7, 17, 0, 10, 1),
               ('TiMuro', -2.25, 3.75, 0, 8, 1), ('TiCartaz', -1.46, 3.55, 1.66, 8, 1), ('TiCarrinho', .22, 3.5, 0, 78, 1.35), ('TiEngradado', 1.55, 6.8, 0, -12, 1), ('TiCarrinho', 6.9, 11.2, 0, 60, 1.25),
               ('TiCaixote', -.74, 1.32, -.06, 12, 1.1), ('TiPilha', -.72, 1.26, .425, 0, 1.25), ('TiCaixote', 1.10, 1.75, -.16, -14, 1), ('TiChaoLatas', 2.1, 5.0, 0, 30, 1.3)],
-    # x, y, z, giro, escala, cor do moletom
-    'bichos': [(-.42, 2.0, .0, 22, 1.0, (1., .08, .06)), (-1.02, 2.45, -.10, 20, 1.0, (.95, .55, .06)), (.07, 2.62, -.10, 26, 1.0, (.12, .42, .16)), (.52, 2.75, -.20, 20, .95, (.42, .16, .70))],
-    # x, y, z, giro, escala, clipe, quadro da foto
-    'fiscal': (5.75, 13.6, 0, 80, 1.6, 'Andar', 7),
     # nome, posicao, raio, cor, forca (unidade do tracador; na Unreal vezes 40)
-    'luzes': [('Lua', (6, 14, 11), .5, (.35, .55, 1.), 190), ('ContraFrio', (-.2, 4.6, 2.6), .25, (.34, .52, 1.), 9), ('Neon', (6.2, 19.6, 4.6), .5, (1., .05, .04), 60), ('Loja1', (7.6, 18.4, 2.2), .4, (1., .55, .22), 45), ('Loja2', (4.6, 23.5, 2.2), .4, (1., .55, .22), 45), ('Poste', (4.0, 15.9, 5.0), .15, (1., .60, .26), 26),
-              ('Rosto', (-.10, 1.15, .42), .10, (1., .66, .34), .42), ('RostoEsq', (-.85, 1.75, .62), .10, (1., .68, .38), .2), ('RostoDir', (.62, 1.75, .70), .10, (1., .62, .34), .26), ('Frente', (.9, .5, 1.5), .35, (.55, .68, 1.), .6), ('Cartaz', (-1.0, 2.6, 2.4), .12, (.75, .80, .9), .55)],
-    'lanterna': ((-.323, 1.559, .433), (.511, -.836, -.201)),   # boca e direcao do facho na pose do quadro 0
-    'veste': [[('TiOlhos0', 'cabeca'), ('TiLanterna', 'maoD')], [('TiOlhos1', 'cabeca'), ('TiBone', 'cabeca'), ('TiLatas', 'peito')], [('TiOlhos2', 'cabeca'), ('TiOculos', 'cabeca'), ('TiSalgado', 'peito')], [('TiOlhos3', 'cabeca'), ('TiFones', 'cabeca')]],
+    'luzes': [('Lua', (6, 14, 11), .5, (.35, .55, 1.), 190), ('ContraFrio', (-.2, 4.6, 2.6), .25, (.34, .52, 1.), 9), ('Neon', (6.2, 19.6, 4.6), .5, (1., .05, .04), 60), ('Loja1', (7.6, 18.4, 2.2), .4, (1., .55, .22), 45), ('Loja2', (4.6, 23.5, 2.2), .4, (1., .55, .22), 45), ('Poste', (4.0, 15.9, 5.0), .15, (1., .60, .26), 26)],
 }
 CENA_ORIGEM = (0, -12000, 0)
+# a tela inicial (01_Menu/00_Menu_alvo): estudio proprio, longe de tudo, montado para uma camera so
+MENU = {
+    'camera': {'pos': (0, 0, .40), 'sobe': 4.6, 'fov': 60., 'foco': 2.2},
+    'lua': (3.0, 22.0),
+    'pecas': [('TiCeuMenu', 0, 60, 0, 0, 1), ('TiChao', 0, 0, 0, 0, 1), ('TiLoja', 12.5, 27, 0, -50, 1), ('TiLetreiroMenu', 12.5, 27, 0, -50, 1), ('TiBalizas', 12.5, 27, 0, -50, 1), ('TiPoste', -1.55, 16, 0, 62, 1), ('TiPoste', -.9, 27, 0, 62, 1), ('TiPoste', -.2, 41, 0, 62, 1),
+              ('TiChapa', -2.52, 3.25, 0, 4, 1), ('TiCarro', -.14, 3.12, 0, 82, 1.30), ('TiCaixa', .23, 2.42, 0, -26, .95), ('TiLata', .30, 1.98, 0, 14, .85), ('TiErvilha', .03, 1.98, .019, 0, 1), ('TiCorrente', 1.05, 2.50, 0, 0, 1),
+              ('TiChuva0', 0, 0, 0, 0, 1), ('TiChuva1', 0, 0, 0, 0, 1), ('TiChuva2', 0, 0, 0, 0, 1), ('TiRespingo', 0, 0, .002, 0, 1)],
+    'etiqueta': {'TiErvilha': 'TituloErvilha', 'TiLata': 'TituloLata', 'TiCarro': 'TituloCarrinho', 'TiCaixa': 'TituloCaixa', 'TiCorrente': 'TituloCorrente', 'TiChuva0': 'TituloChuva', 'TiChuva1': 'TituloChuva', 'TiChuva2': 'TituloChuva', 'TiRespingo': 'TituloChuva', 'TiLetreiroMenu': 'TituloLuz'},
+    # camada: altura (m), segundos para cair, desvio lateral da queda (m), sorteio lateral a cada volta (m), brilho
+    'chuva': [(1.7, .30, .10, .30, .22), (3.6, .56, .22, .70, .28), (11., 1.45, .70, 2.2, .30)],
+    # Bandit, Chonky, Sneaky, Sparky: x, y, z, giro, escala, cor do moletom
+    'bichos': [(-.20, 2.42, 0, 14, 1.04, (1., .08, .06)), (-.62, 2.40, 0, 18, .90, (.95, .55, .06)), (.17, 2.86, 0, 10, .98, (.12, .42, .16)), (.56, 2.24, 0, -24, .88, (.42, .16, .70))],
+    # x, y, z, giro, escala, clipe, quadro da foto
+    'fiscal': (.66, 3.66, 0, 26, 1.30, 'MenuEspreita', 0),
+    'luzes': [('Lua', (.6, 8.5, 6.5), .5, (.35, .55, 1.), 95), ('ContraFrio', (-1.0, 4.3, 2.3), .25, (.34, .52, 1.), 9), ('ContraVerm', (2.9, 5.9, 2.9), .3, (1., .05, .035), 14), ('Neon', (9.2, 23.5, 5.6), .6, (1., .05, .04), 90), ('Loja', (9.0, 24.4, 1.9), .4, (1., .55, .22), 55), ('Poste', (-1.0, 15.7, 5.0), .15, (1., .56, .22), 26),
+              ('Poca', (.04, 1.72, .16), .10, (1., .62, .28), .42), ('Frente', (-.7, .5, 1.35), .35, (1., .86, .74), 3.2)],
+    'mao': (.05, 'LuzMao', (1., .66, .32), .42),       # luz da boca da lanterna: raio, nome, cor, forca
+    'lanterna': ((-.13, 2.09, .20), (.25, -.40, -.88)),
+    'veste': [[('TiOlhos0', 'cabeca'), ('TiLanterna', 'maoD')], [('TiOlhos1', 'cabeca'), ('TiBone', 'cabeca'), ('TiBiscoito', 'maoD')], [('TiOlhos2', 'cabeca'), ('TiOculos', 'cabeca')], [('TiOlhos3', 'cabeca'), ('TiFones', 'cabeca')]],
+}
+MENU_ORIGEM = (0, 30000, 0)
 def montar_titulo(_=None):
     """refaz so a pasta Titulo do nivel aberto e devolve a camera"""
     import unreal, os

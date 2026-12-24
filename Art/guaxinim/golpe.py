@@ -44,5 +44,5 @@ if __name__ == '__main__':
     for nome, (P, raiz) in L:
         M = matrizes(B, P, raiz); d = Cena(); d.add('Chao', np.float32([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)]), np.array([(0, 1, 2), (0, 2, 3)]), srgb('34363b'), 'plastico'); d.add('Alvo', *box_mesh((0, -1.12, .2), (.1, .1, .2)), srgb('8c1b1d'), 'plastico'); print(nome, 'mao D', np.round((M[list(B).index('maoD')]@np.r_[B['maoD'][2], 1])[:3], 2))
         for (n, V, F, N, C, m), w in zip(c.p, W): v, nn = posar(V, N, w, M); d.add(n, v, F, C, m, nn)
-        d.h = [cabelo(c.h[0], M, B)]; x = tone(render(d, 300, 300, 6, (3.6, -1.4, 1.1), (0, -.2, .75), 34, [(2, -3, 3, .3, 30, 30, 30), (-1, 2, 3, .3, 12, 14, 20)], sky=(.05, .05, .06, .1, .1, .12)), 1.4); x = np.ascontiguousarray(x); cv2.putText(x, nome, (8, 24), 0, .7, (255, 220, 60), 2); im.append(x)
+        x = tone(render(d, 300, 300, 6, (3.6, -1.4, 1.1), (0, -.2, .75), 34, [(2, -3, 3, .3, 30, 30, 30), (-1, 2, 3, .3, 12, 14, 20)], sky=(.05, .05, .06, .1, .1, .12)), 1.4); x = np.ascontiguousarray(x); cv2.putText(x, nome, (8, 24), 0, .7, (255, 220, 60), 2); im.append(x)
     cv2.imwrite(sys.argv[1], np.hstack(im)[..., ::-1])

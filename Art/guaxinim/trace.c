@@ -85,8 +85,8 @@ void render(float*img,int w,int h,int spp,const float*cam,const float*L,int nl,c
         V p=add(O,mul(d,g.t)),W=mul(d,-1);
         if(g.id>=nt){const float*z=H+11*(g.id-nt);V t=nrm(sub(v(z[3],z[4],z[5]),v(z[0],z[1],z[2]))),c=v(z[8],z[9],z[10]);
           for(int i=0;i<nl;i++){const float*l=L+7*i;float zz=1-2*rn(&q),a=6.2831853f*rn(&q),e=sqrtf(1-zz*zz);V lp=v(l[0]+l[3]*e*cosf(a),l[1]+l[3]*e*sinf(a),l[2]+l[3]*zz),D=sub(lp,p);float d2=dot(D,D);D=mul(D,1/sqrtf(d2));
-            float sh=shadow(add(p,mul(D,6e-4f)),D,sqrtf(d2));if(sh>0){V e2=hairf(t,D,W,c,z[6]<.00025f?0:mn(1,.22f+5*(c.x+c.y+c.z)*.33f));res=add(res,had(T,mul(had(e2,v(l[4],l[5],l[6])),sh/d2)));}}
-          float zz=1-2*rn(&q),a=6.2831853f*rn(&q),e=sqrtf(1-zz*zz);V D=v(e*cosf(a),e*sinf(a),zz);T=mul(had(T,hairf(t,D,W,c,z[6]<.00025f?0:mn(1,.22f+5*(c.x+c.y+c.z)*.33f))),12.566f*.55f);O=add(p,mul(D,8e-4f));d=D;sp_=0;}
+            float sh=shadow(add(p,mul(D,6e-4f)),D,sqrtf(d2));if(sh>0){V e2=hairf(t,D,W,c,z[6]>.00019f&&z[6]<.00025f?0:mn(1,.22f+5*(c.x+c.y+c.z)*.33f));res=add(res,had(T,mul(had(e2,v(l[4],l[5],l[6])),sh/d2)));}}
+          float zz=1-2*rn(&q),a=6.2831853f*rn(&q),e=sqrtf(1-zz*zz);V D=v(e*cosf(a),e*sinf(a),zz);T=mul(had(T,hairf(t,D,W,c,z[6]>.00019f&&z[6]<.00025f?0:mn(1,.22f+5*(c.x+c.y+c.z)*.33f))),12.566f*.55f);O=add(p,mul(D,8e-4f));d=D;sp_=0;}
         else{const int*q3=F+3*g.id;const float*m=MT+5*M[g.id];float a=1-g.u-g.w;
           #define IP(A) v(A[3*q3[0]]*a+A[3*q3[1]]*g.u+A[3*q3[2]]*g.w,A[3*q3[0]+1]*a+A[3*q3[1]+1]*g.u+A[3*q3[2]+1]*g.w,A[3*q3[0]+2]*a+A[3*q3[1]+2]*g.u+A[3*q3[2]+2]*g.w)
           V n=nrm(IP(N)),c=IP(C);if(dot(n,W)<0)n=mul(n,-1);float ro=m[0],f0=m[1],me=m[2];

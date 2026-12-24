@@ -79,7 +79,7 @@ int main() {
     assert(m.Do(0,A::Use));
   }
   // Caught: he carries the player there on foot. A fight or a cart gets them loose, never a teleport.
-  int hauled=0,fought=0,dropped=0;
+  int hauled=0,fought=0,dropped=0,climbed=0;
   for (unsigned seed=0;seed<256;++seed) for (int way=0;way<3;++way) {
     m.Start(seed,1);
     int t=0;
@@ -95,7 +95,12 @@ int main() {
       continue;
     }
     for (t=0;t<800 && m.Cargo()>=0;++t) {
+      const int from=m.Guard();
       m.Tick(.05);
+      Dock::FFloor round; // he goes around the counters with somebody in tow as well, unless there is no way around
+      if (m.DoorClosed()) round.ClosedDoor=M::Door;
+      round.bTables=true;
+      climbed+=floor.Tile(from)!='H' && floor.Tile(m.Guard())=='H' && round.Route(Dock::Neighbor(m.Cage(),Dock::Down)).Valid(from);
       const auto now=m.Stands(0);
       assert(m.Cargo()<0 || std::hypot(now.x-was.x,now.y-was.y)<130);
       was=now;
@@ -104,7 +109,8 @@ int main() {
     assert(m.Cargo()<0 && m.State().Crew[0].cell==m.Cage());
     ++hauled;
   }
-  assert(hauled>0 && fought>0 && dropped>0);
+  std::printf("hauled %d to the cage, over a counter %d times\n",hauled,climbed);
+  assert(hauled>0 && fought>0 && dropped>0 && !climbed);
   { // the night has hours, and he cleans up after you
     m.Start(5,1,{},4);
     n.Start(5,1);

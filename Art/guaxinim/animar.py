@@ -83,7 +83,7 @@ def cena_f(c, B, W, fixo, f):
     for (n, V, F, Nn, C, m), w in zip(c.p, W):
         if 'Garganta' in n and f < 57: continue
         v, nn = posar(V, Nn, w, M); d.add(n, v, F, C*ol if n == 'Globo' else C, m, nn)
-    d.h = [cabelo(c.h[0], M, B)]; a, b = luz(f), baixo(f); hy = raiz[1]
+    a, b = luz(f), baixo(f); hy = raiz[1]
     L = [(.25, max(-1.95, hy-1.75), .55, .06, 1.35*b, 1.1*b, .9*b), (.55, .75+hy, 1.75, .08, 5*a, .28*a, .18*a), (-.6, .6+hy, 1.7, .08, 3.6*a, .22*a, .15*a), (-.6, -.7+hy, 2.3, .12, .35*a, .6*a, 1.0*a), (0, 5.0, 1.0, .3, 3*a+.15, .27*a, .18*a)]
     e = np.array([.05, -2.2+f*.0016, chave(f, [(0, .92), (72, .95), (88, 1.38)])])+TR_[f][32:35]*.0035*(1 if f < 57 else 3); at = np.array([0, 0, 1.2 if f < 72 else chave(f, [(72, 1.36), (80, 1.38), (88, 1.52)])])+TR_[f][35:38]*.004*(1 if f < 72 else 4)
     return d, L, e, at
