@@ -438,6 +438,13 @@ private:
     const auto& a=game.Crew[i];
     return (a.Standing() || a.Fallen()) && Gap(at[i],body)<reach && floor.Clear(guard,a.cell);
   }
+  // The floor as he walks it: around the counters, unless that leaves no way to get there.
+  Dock::FFloor Around(int goal) const {
+    Dock::FFloor mine=floor;
+    mine.bTables=floor.Tile(goal)!='H' && floor.Tile(guard)!='H';
+    if (!mine.Route(goal).Valid(guard)) mine.bTables=false;
+    return mine;
+  }
   // He takes his catch to the cage himself. Until he gets there, the crew can still make him drop it.
   void Haul() {
     auto& a=game.Crew[cargo];
@@ -448,11 +455,12 @@ private:
     a.cell=guard==cage ? gate : guard; // cutting the corner through the open cage is not being in it yet
     if (ticks<firm) { Turn(at[cargo]); return; } // the hand closes before he walks
     Point to=Centre(gate);
-    if (!Toward(floor,gate,to)) to=Centre(gate);
+    const Dock::FFloor mine=Around(gate);
+    if (!Toward(mine,gate,to)) to=Centre(gate);
     Advance(floor,to,Hauling);
     a.cell=guard==cage ? gate : guard;
     Point tail={body.x-std::cos(heading)*95,body.y-std::sin(heading)*95};
-    if (!floor.Open(CellAt(tail))) tail=body;
+    if (!mine.Open(CellAt(tail))) tail=body;
     const double slack=Gap(at[cargo],tail),pull=slack>30 ? 30/slack : 1; // the body swings round behind him, it does not jump
     at[cargo]={at[cargo].x+(tail.x-at[cargo].x)*pull,at[cargo].y+(tail.y-at[cargo].y)*pull};
     if (Gap(body,Centre(gate))>12) return;
@@ -487,9 +495,7 @@ private:
     if (clue<0 || !floor.Open(clue)) clue=Round();
     if (ticks-idle>120) { clue=Round(); idle=ticks; } // six seconds against something: try another way round
     if (clue==cage) clue=Dock::Neighbor(cage,Dock::Down); // he looks in from the bars
-    Dock::FFloor mine=floor;
-    mine.bTables=floor.Tile(clue)!='H' && floor.Tile(guard)!='H';
-    if (!mine.Route(clue).Valid(guard)) mine.bTables=false;
+    const Dock::FFloor mine=Around(clue);
     const Point goal=sees ? quarry : Centre(clue);
     Point to=goal;
     if (!Toward(mine,clue,to)) { clue=-1; return; }
@@ -565,7 +571,7 @@ private:
       picked[m]=0;
       return;
     }
-    if (!jailed[m]) { jailed[m]=true; since[m]=ticks; for (int i=0;i<rules().fine;++i) fined+=game.Reclaim(); }
+    if (!jailed[m]) { jailed[m]=true; since[m]=ticks; Leave(m); if (game.Crew[m].online) for (int i=0;i<rules().fine;++i) fined+=game.Reclaim(); } // a dropped connection is not fined
     at[m]=Centre(cage);
     if (picking[m] && Dock::FFloor::Den(guard)) caught[m]=true;
     if (!may || Dock::FFloor::Den(guard)) picking[m]=false; // he is in the room: hands off the lock
@@ -645,7 +651,7 @@ private:
     }
     if (director.Ended(E::Stranger) && director.kept) {
       int inside=-1;
-      for (int i=0;i<game.Humans;++i) if (game.Caged(i)) inside=i;
+      for (int i=0;i<game.Humans;++i) if (game.Caged(i) && game.Crew[i].online) inside=i; // whoever is away stays safe in there
       if (director.frees && inside>=0) { game.Escape(inside); immunity[inside]=50; }
       else game.Gift(Director::Reward);
     }

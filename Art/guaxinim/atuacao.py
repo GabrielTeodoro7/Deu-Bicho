@@ -12,8 +12,11 @@ import fiscal_clipes as FC
 from fiscal_clipes import eixos, corpo_glb
 O = (0, 0, 0); FPS = 30; IX = {n: i for i, n in enumerate(B)}; PZ = B['peE'][1][2]; SENTA = .28/.85+.089-B['quadril'][1][2]   # assento a 28 cm no jogo (escala .85)
 R3 = lambda x=0, y=0, z=0: rot('z', z)@rot('y', y)@rot('x', x)
+def fora_da_roupa(G, alvo):                         # o moletom da prancha e mais cheio na frente: mao que cairia dentro dele avanca ate encostar
+    from bichos import torso
+    p = (np.linalg.inv(G)@np.r_[np.float64(alvo), 1])[:3]; q = np.repeat(p[None], 40, 0); q[:, 1] -= np.arange(40)*.005; d = torso((q-[0, 0, .25*(GV.AL-1)]).astype(np.float32)); k = int(np.argmax(d > .045)) if p[1] < .02 and d[0] <= .045 and (d > .045).any() else 0; return (G@np.r_[q[k], 1])[:3]
 def braco(P, l, alvo, polo=None, mao=None):         # punho em alvo (mundo); cotovelo para polo; mao = (para onde os dedos apontam, para onde a palma olha)
-    s = 1 if l == 'E' else -1; polo = (s*.8, .5, -.5) if polo is None else polo; M = matrizes(B, P); G = M[IX['peito']]; a, b, c = (np.float64(B[n+l][1]) for n in ('braco', 'antebraco', 'mao')); S = (G@np.r_[a, 1])[:3]; u, v = b-a, c-b; l1, l2 = ln(u), ln(v); t = np.float64(alvo)-S; r = ln(t); mx = (l1+l2)*.985; braco.falta = max(braco.falta, r-mx); q = float(np.clip(r, abs(l1-l2)+.03, mx)); e = t/r
+    s = 1 if l == 'E' else -1; polo = (s*.8, .5, -.5) if polo is None else polo; M = matrizes(B, P); G = M[IX['peito']]; a, b, c = (np.float64(B[n+l][1]) for n in ('braco', 'antebraco', 'mao')); alvo = fora_da_roupa(G, alvo); S = (G@np.r_[a, 1])[:3]; u, v = b-a, c-b; l1, l2 = ln(u), ln(v); t = np.float64(alvo)-S; r = ln(t); mx = (l1+l2)*.985; braco.falta = max(braco.falta, r-mx); q = float(np.clip(r, abs(l1-l2)+.03, mx)); e = t/r
     h = np.float64(polo); h = un((h-e*(h@e))[None])[0]; x = (l1*l1+q*q-l2*l2)/(2*q); J = e*x+h*np.sqrt(max(l1*l1-x*x, 1e-6)); n0 = np.cross(u, v); n1 = np.cross(J, e*q-J); G1 = eixos(J, n1)@eixos(u, n0).T; G2 = eixos(e*q-J, n1)@eixos(v, n0).T
     P['braco'+l] = (G[:3, :3].T@G1, O); P['antebraco'+l] = (G1.T@G2, O); d0 = np.float64(B['mao'+l][2])-c; P['mao'+l] = (G2.T@eixos(*mao)@eixos(d0, (-s, 0, 0)).T, O) if mao else (np.eye(3), O); return P
 braco.falta = 0.
@@ -32,7 +35,7 @@ def molas(chaves, n, laco=False, calma=1.):          # n+1 poses; em laco, roda 
     else: ch, N = chaves, n
     t = np.array([k for k, _ in ch], float); H = 1/FPS/6; o = [dict() for _ in range(N+1)]
     for nome in B:
-        if nome == 'raiz' or nome[:2] in ('pe',) and nome[2:] in 'ED' or nome[:4] in ('coxa', 'cane'): continue
+        if nome not in MOLA and nome.rstrip('ED') not in MOLA: continue   # raiz, pernas (membro) e rosto (UMartAnim)
         q = [p.get(nome, (np.eye(3), O)) for _, p in ch]; S = Slerp(t, R_.from_matrix(np.stack([a for a, _ in q]))); T = np.array([A(*b) for _, b in q], float); hz, z, at = MOLA.get(nome) or MOLA[nome.rstrip('ED')]; hz *= calma
         def alvo(f): f = float(np.clip(f-at+1.6*7/hz, t[0], t[-1])); i = min(np.searchsorted(t, f, 'right')-1, len(t)-2); u = (f-t[i])/(t[i+1]-t[i]); u = u*u*(3-2*u); return S(t[i]+u*(t[i+1]-t[i])), T[i]*(1-u)+T[i+1]*u
         w2 = (2*np.pi*hz)**2; c = 2*z*2*np.pi*hz; r, p = R_.from_matrix(q[0][0]), T[0].copy(); w, v = np.zeros(3), np.zeros(3)

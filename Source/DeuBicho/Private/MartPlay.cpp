@@ -1937,10 +1937,10 @@ void AMartController::Cena(int32 What) {
     if (HasAuthority()) Show(uint8(What));
 #endif
 }
-void AMartController::Prova() {
+void AMartController::Prova(const FString& Quem) {
 #if !UE_BUILD_SHIPPING
     if (IsValid(Proof) || (Stage && !OnTitle())) { UE_LOG(LogTemp, Warning, TEXT("PROVA: so do titulo ou do mapa de testes, uma por vez")); return; }
-    Proof = AMartProof::Begin(this);
+    Proof = AMartProof::Begin(this, Quem);
     if (Proof && !bFilm) Filmar();
 #endif
 }
@@ -1955,7 +1955,7 @@ void AMartController::Film() {
 #if !UE_BUILD_SHIPPING
     const double Now = FPlatformTime::Seconds();
     const auto Window = GEngine && GEngine->GameViewport ? GEngine->GameViewport->GetWindow() : nullptr;
-    if (Now < FilmAt || FScreenshotRequest::IsScreenshotRequested() || (Window && Window->IsWindowMinimized())) return; // nothing to copy from a minimised window: the engine asserts
+    if ((Now < FilmAt && !FApp::UseFixedTimeStep()) || FScreenshotRequest::IsScreenshotRequested() || (Window && Window->IsWindowMinimized())) return; // nothing to copy from a minimised window: the engine asserts
     FilmAt = FMath::Max(FilmAt + 1. / 15, Now - .2);
     if (!UGameViewportClient::OnScreenshotCaptured().IsBoundToObject(this)) UGameViewportClient::OnScreenshotCaptured().AddUObject(this, &AMartController::Keep);
     FScreenshotRequest::RequestScreenshot(false);

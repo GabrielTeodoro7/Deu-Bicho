@@ -278,17 +278,14 @@ struct FHeistSession {
     for (int i=0; i<Humans; ++i) {
       auto& t=Crew[i];
       t.pingLife=std::max(0.,t.pingLife-dt);
-      if (!t.online && t.state!=S::Dead && (t.offline-=dt)<=1e-9) { Die(i); continue; }
+      if (!t.online && t.state!=S::Dead && (Cage<0 || t.state!=S::Captured) && (t.offline-=dt)<=1e-9) { Collect(i); continue; }
       if (t.state==S::Recovered && (t.weakness-=dt)<=1e-9) t.state=S::Healthy;
       if (t.state==S::Recovering && (t.expiry-=dt)<=1e-9) {
         t.state=S::Recovered;
         t.weakness=Rules.vulnerable;
       }
       if (t.state==S::Downed) t.state=S::Bleeding;
-      if ((t.Fallen() || t.state==S::Carried) && (t.expiry-=dt)<=1e-9) {
-        if (Cage<0) Die(i);
-        else { OnCaught(i,Cage); Jail(i); } // nobody came: the store collects him
-      }
+      if ((t.Fallen() || t.state==S::Carried) && (t.expiry-=dt)<=1e-9) Collect(i);
     }
     for (int i=0; i<Humans; ++i) {
       auto& t=Crew[i];
@@ -336,6 +333,12 @@ private:
     t.expiry=1;
     t.prison=-1;
     t.inside=false;
+  }
+  // Nobody came for him, or he lost his connection. A store with a cage locks him up, it does not kill.
+  void Collect(int m) {
+    if (Cage<0) { Die(m); return; }
+    OnCaught(m,Cage);
+    Jail(m);
   }
   void Die(int m) {
     Interrupt(m);

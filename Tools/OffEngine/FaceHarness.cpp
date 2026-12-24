@@ -1,8 +1,10 @@
 #include <cassert>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include "MartFace.h"
 #include "Rules/Prova.h"
+#include "Rules/Voices.h"
 using namespace deubicho;
 int main() {
   // Blinks: 2 to 6 s apart, sometimes double, never missed at 20 fps, and each raccoon in his own time.
@@ -54,15 +56,26 @@ int main() {
   for (float t=0;t<60;t+=.02f) { const auto q=Drift(t); assert(std::abs(q.x)<.3f && std::abs(q.y)<.3f); }
   FBlink wink; wink.age=.01f; assert(wink.Other()==0 && FBlink::Shut(.01f)>0); wink.age=.08f; assert(wink.Other()>.9f);
 
-  // The scene of Sneaky: no column leaves its range or jumps, except eyes, lids, mouth and ears, and it reads the same past either end.
-  for (int k=0;k<Prova::Columns;++k) { assert(Prova::At(-1,k)==Prova::Table[0][k] && Prova::At(99,k)==Prova::Table[Prova::Frames-1][k]); }
-  for (int i=0;i<Prova::Frames;++i) {
-    const auto& r=Prova::Table[i];
-    assert(std::abs(r[Prova::olhos_giro])<=FSight::Wide+1 && std::abs(r[Prova::olhos_sobe])<=FSight::Tall && r[Prova::palpE]<=1 && r[Prova::boca]>=0 && r[Prova::boca]<=1 && r[Prova::bico]>=0 && r[Prova::bico]<=1);
-    if (i) assert(std::abs(r[Prova::cabeca_giro]-Prova::Table[i-1][Prova::cabeca_giro])<13 && std::abs(r[Prova::peito_giro]-Prova::Table[i-1][Prova::peito_giro])<6);
+  // The four scenes: no column leaves its range or jumps, except eyes, lids, mouth and ears, and it reads the same past either end.
+  { using namespace Prova; const char* who[]={"Bandit","Chonky","Sneaky","Sparky"}; assert(std::size(Scenes)==4);
+  for (int h=0;h<4;++h) {
+    const auto& act=Scenes[h]; const float end=float(Frames)/Fps; assert(!std::strcmp(act.who,who[h]));
+    for (int k=0;k<Columns;++k) assert(act.At(-1,k)==act.table[0][k] && act.At(99,k)==act.table[Frames-1][k]);
+    for (int i=0;i<Frames;++i) {
+      const auto& r=act.table[i];
+      assert(std::abs(r[olhos_giro])<=FSight::Wide+1 && std::abs(r[olhos_sobe])<=FSight::Tall && r[boca]>=0 && r[boca]<=.3f && r[bico]>=0 && r[bico]<=1);
+      for (int e:{palpE,palpD}) assert(r[e]>=-.35f && r[e]<=1);
+      if (r[boca]>.2f) assert(r[cantoE_cm]<.45f && r[cantoD_cm]<.45f); // a wide smile with the mouth open is all teeth
+      if (i) assert(std::abs(r[cabeca_giro]-act.table[i-1][cabeca_giro])<13 && std::abs(r[peito_giro]-act.table[i-1][peito_giro])<6);
+    }
+    assert(std::abs(act.At(1.5f/Fps,cabeca_giro)-(act.table[1][cabeca_giro]+act.table[2][cabeca_giro])/2)<.001f);
+    float cut=0; for (const auto& take:act.shots) { assert(std::abs(take.at-cut)<.001f && take.until>take.at && take.still<take.until); cut=take.until; } assert(cut==end); // no hole between two shots
+    float last=-1; for (const auto& g:act.gestures) { assert(g.at>last && g.at<end && g.blend>0); last=g.at; } assert(act.gestures.first->at==0);
+    // He says his own line, with his own recording, to its end; the mouth moves with it and rests after it.
+    int spoken=0; for (const auto& q:act.sounds) for (const auto& t:Takes) if (!std::strcmp(q.name,t.sound)) { ++spoken; assert(t.who==h && !std::strcmp(t.text,act.line) && q.at+t.seconds<end); float most=0; for (float u=0;u<t.seconds;u+=.02f) most=std::max(most,act.At(q.at+u,boca)); assert(most>.12f && act.At(q.at+t.seconds,boca)<.05f); }
+    assert(spoken==1);
   }
-  assert(std::abs(Prova::At(1.5f/Prova::Fps,Prova::cabeca_giro)-(Prova::Table[1][Prova::cabeca_giro]+Prova::Table[2][Prova::cabeca_giro])/2)<.001f);
-  assert(Prova::At(4.74f,Prova::bico)>.5f && Prova::At(8,Prova::bico)==0); // "prO"
+  assert(Scenes[2].At(4.68f,bico)>.4f && Scenes[2].At(9.5f,bico)==0); } // "prO"
 
   // The title: nothing jumps, not even between laps, the pea lands, and everything is home at the end.
   float high=0,wide=0;

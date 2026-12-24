@@ -7,7 +7,8 @@ using M=deubicho::HappyMart;
 using A=M::Command;
 using S=ECrewStatus;
 
-static void check(const FHeistSession& g) {
+static void check(const M& m) {
+  const FHeistSession& g=m.State();
   int bags[4]={},delivered=0;
   for (int i=0;i<g.Loot.Count;i++) {
     const auto& item=g.Loot.Items[i];
@@ -30,7 +31,8 @@ static void check(const FHeistSession& g) {
     const auto& t=g.Crew[i];
     assert(Dock::FFloor{}.Open(t.cell) && t.stamina.energy()>=0 && t.stamina.energy()<=100);
     assert(bags[i]==g.Bags[i].Carried);
-    if (t.state==S::Dead || t.state==S::Captured) assert(!bags[i]);
+    if (t.state==S::Dead || (t.state==S::Captured && m.Cargo()!=i)) assert(!bags[i]); // what he drags keeps the pack until the cage, see Jail
+    assert(t.state!=S::Dead); // there is a cage in this store
     assert((t.state==S::Carried)==(t.carrier>=0));
     if (t.carrier>=0) {
       assert(g.Passenger(t.carrier)==i && g.Crew[t.carrier].Standing());
@@ -54,12 +56,12 @@ int main() {
       if (r()%2) m.Do(i,A(r()%4),-1,EStealthMove(r()%3));
       else m.Do(i,A(4+r()%10),int(r()%6)-1);
       m.Tick(.15);
-      check(m.State());
+      check(m);
       ++checks;
     }
     m.Tick(901);
     assert(!m.State().Running());
-    check(m.State());
+    check(m);
     const auto score=m.State().Score;
     assert(!m.Do(0,A::Use));
     m.Tick(10);

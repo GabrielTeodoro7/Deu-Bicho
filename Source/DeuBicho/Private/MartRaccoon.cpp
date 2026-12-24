@@ -1,7 +1,12 @@
 #include "MartRaccoon.h"
+#include "MartFur.h"
+#include "GroomAsset.h"
+#include "GroomComponent.h"
+#include "Misc/PackageName.h"
 #include "MartYard.h"
 #include "HappyMartState.h"
 #include "MartPlay.h"
+#include "Rules/Bodies.h"
 #include "Rules/Buddy.h"
 #include "Rules/Script.h"
 #include "Animation/AnimInstanceProxy.h"
@@ -72,6 +77,9 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             Spot[i] = B.GetInt();
             bFace = true;
         }
+        static const FName Bones[Joints] = {TEXT("quadril"), TEXT("peito"), TEXT("cabeca"), TEXT("bracoE"), TEXT("antebracoE"), TEXT("maoE"), TEXT("bracoD"), TEXT("antebracoD"), TEXT("maoD"), TEXT("coxaE"), TEXT("canelaE"), TEXT("peE"), TEXT("coxaD"), TEXT("canelaD"), TEXT("peD")};
+        bJoints = true;
+        for (int32 i = 0; i < Joints; ++i) bJoints &= (Joint[i] = Locate(Container, Bones[i], Stand[i])) != INDEX_NONE;
     }
     // Axes and distances of the body at rest: they turn with the head.
     void Twist(FPoseContext& Out, int32 Part, const FVector& Axis, float Degrees) const {
@@ -99,6 +107,75 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         Slide(Out, Hips, Z * Lively.Rise);
     }
     const UAnimSequence* Arms = nullptr;
+    const UAnimSequence* ArmsWere = nullptr;
+    float ArmsWereAt = 0, ArmsMix = 1, Since = 0;
+    UMartAnim::FTouch Touch;
+    int32 Build = INDEX_NONE;
+    // The solid body: Rules/Limbs.h, fed with the bones as they stand.
+    enum EJoint { Pelvis, Chest, Head, UpperE, ForeE, HandE, UpperD, ForeD, HandD, ThighE, ShinE, FootE, ThighD, ShinD, FootD, Joints };
+    int32 Joint[Joints];
+    FTransform Stand[Joints];
+    bool bJoints = false;
+    deubicho::Limbs::FSpring Ease[2][3];
+    deubicho::Limbs::FHold Hold;
+    static int32 Locate(const FBoneContainer& Container, FName Name, FTransform& Whole) {
+        const int32 Index = Container.GetPoseBoneIndexForBoneName(Name);
+        if (Index == INDEX_NONE) return INDEX_NONE;
+        const FCompactPoseBoneIndex B = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+        if (B.GetInt() == INDEX_NONE) return INDEX_NONE;
+        Whole = Container.GetRefPoseTransform(B);
+        for (FCompactPoseBoneIndex P = Container.GetParentBoneIndex(B); P.GetInt() != INDEX_NONE; P = Container.GetParentBoneIndex(P)) Whole = Whole * Container.GetRefPoseTransform(P);
+        return B.GetInt();
+    }
+    void Contain(FPoseContext& Out) {
+        namespace L = deubicho::Limbs;
+        const float Step = Since;
+        Since = 0;
+        if (!bJoints || Build < 0) return;
+        const auto& Body = L::Bodies[Build];
+        FCSPose<FCompactPose> World;
+        World.InitPose(Out.Pose);
+        FTransform Now[Joints];
+        for (int32 i = 0; i < Joints; ++i) Now[i] = World.GetComponentSpaceTransform(FCompactPoseBoneIndex(Joint[i]));
+        const auto In = [](const FVector& P) { return L::V{float(P.X), float(P.Y), float(P.Z)}; };
+        const auto Back = [](const L::V& P) { return FVector(P.x, P.y, P.z); };
+        const auto Frame = [&](int32 J) {
+            const FTransform T = Stand[J].Inverse() * Now[J];
+            return L::FFrame{In(T.TransformVectorNoScale(FVector::ForwardVector)), In(T.TransformVectorNoScale(FVector::RightVector)), In(T.TransformVectorNoScale(FVector::UpVector)), In(T.GetTranslation())};
+        };
+        L::FPose Pose;
+        Pose.hips = Frame(Pelvis); Pose.chest = Frame(Chest); Pose.head = Frame(Head);
+        for (int32 s = 0; s < 2; ++s) for (int32 i = 0; i < 3; ++i) Pose.leg[s][i] = In(Now[ThighE + 3 * s + i].GetTranslation());
+        L::FArm Was[2], Arm[2];
+        for (int32 s = 0; s < 2; ++s) {
+            const int32 J = UpperE + 3 * s;
+            const FVector Tip = (Stand[J + 2].Inverse() * Now[J + 2]).TransformPosition(FVector(s ? -Body.tip[0] : Body.tip[0], Body.tip[1], Body.tip[2]));
+            Arm[s] = Was[s] = {In(Now[J].GetTranslation()), In(Now[J + 1].GetTranslation()), In(Now[J + 2].GetTranslation()), In(Tip)};
+            // They follow the chest, a little late.
+            const float Upper = L::Long(Arm[s].elbow - Arm[s].shoulder), Fore = L::Long(Arm[s].wrist - Arm[s].elbow), Hand = L::Long(Arm[s].tip - Arm[s].wrist);
+            L::V* const Points[] = {&Arm[s].elbow, &Arm[s].wrist, &Arm[s].tip};
+            for (int32 i = 0; i < 3; ++i) *Points[i] = Pose.chest.Out(Ease[s][i].Step(Pose.chest.In(*Points[i]), Step, 26));
+            Arm[s].tip = Arm[s].wrist + L::Unit(Arm[s].tip - Arm[s].wrist) * Hand;
+            L::Reach(Arm[s], Upper, Fore, Arm[s].elbow);
+        }
+        if (Touch.Power > .01f) {
+            FTransform AtRest;
+            const int32 On = Locate(Out.Pose.GetBoneContainer(), Touch.Bone, AtRest);
+            if (On != INDEX_NONE) L::Touch(Arm[Touch.Hand & 1], In((AtRest.Inverse() * World.GetComponentSpaceTransform(FCompactPoseBoneIndex(On))).TransformPosition(AtRest.GetTranslation() + Touch.Offset)), Touch.Power);
+        }
+        Hold.Step(Body, Pose, Arm, Step);
+        for (int32 s = 0; s < 2; ++s) {
+            const int32 J = UpperE + 3 * s;
+            const FQuat A = FQuat::FindBetweenVectors(Back(Was[s].elbow - Was[s].shoulder), Back(Arm[s].elbow - Arm[s].shoulder)) * Now[J].GetRotation();
+            const FQuat F = FQuat::FindBetweenVectors(Back(Was[s].wrist - Was[s].elbow), Back(Arm[s].wrist - Arm[s].elbow)) * Now[J + 1].GetRotation();
+            const FQuat H = FQuat::FindBetweenVectors(Back(Was[s].tip - Was[s].wrist), Back(Arm[s].tip - Arm[s].wrist)) * Now[J + 2].GetRotation();
+            const FCompactPoseBoneIndex Root(Joint[J]);
+            const FQuat Parent = World.GetComponentSpaceTransform(Out.Pose.GetParentBoneIndex(Root)).GetRotation();
+            Out.Pose[Root].SetRotation((Parent.Inverse() * A).GetNormalized());
+            Out.Pose[FCompactPoseBoneIndex(Joint[J + 1])].SetRotation((A.Inverse() * F).GetNormalized());
+            Out.Pose[FCompactPoseBoneIndex(Joint[J + 2])].SetRotation((F.Inverse() * H).GetNormalized());
+        }
+    }
     // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
     static void Bend(FPoseContext& Out, FCSPose<FCompactPose>& World, FName Name, const FVector& Axis, float Degrees) {
         const FBoneContainer& Container = Out.Pose.GetBoneContainer();
@@ -120,15 +197,29 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         Arms = A->Arms;
         ArmsWeight = A->ArmsWeight;
         ArmsAt = A->ArmsAt;
+        ArmsWere = A->ArmsWere;
+        ArmsWereAt = A->ArmsWereAt;
+        ArmsMix = A->ArmsMix;
+        Touch = A->Touch;
+        Build = A->Build;
+        Since += Dt;
+    }
+    // The four share clips made on one body: they take the turns, and keep their own lengths and their own tail. Only the hips travel.
+    void OwnBody(FCompactPose& Pose) const {
+        if (!bFace) return;
+        const FBoneContainer& Container = Pose.GetBoneContainer();
+        for (const FCompactPoseBoneIndex B : Pose.ForEachBoneIndex()) if (B.GetInt() > 1) Pose[B].SetTranslation(Container.GetRefPoseTransform(B).GetTranslation()); // 0 raiz, 1 quadril
     }
     virtual bool Evaluate(FPoseContext& Out) override {
         Out.ResetToRefPose();
+        Learn(Out.Pose.GetBoneContainer());
         for (int32 i = 0; i < Layers.Num(); ++i) {
             const auto& L = Layers[i];
             FPoseContext Next(Out);
             Next.ResetToRefPose();
             FAnimationPoseData Data(Next);
             L.Clip->GetAnimationPose(Data, FAnimExtractContext(double(L.Time), false));
+            OwnBody(Next.Pose);
             const float W = i ? FMath::SmoothStep(0.f, 1.f, L.Weight) : 1.f;
             for (const FCompactPoseBoneIndex B : Out.Pose.ForEachBoneIndex()) Out.Pose[B].BlendWith(Next.Pose[B], W);
         }
@@ -137,6 +228,15 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             Held.ResetToRefPose();
             FAnimationPoseData Data(Held);
             Arms->GetAnimationPose(Data, FAnimExtractContext(double(ArmsAt), false));
+            OwnBody(Held.Pose);
+            if (ArmsWere && ArmsMix < 1) {
+                FPoseContext Old(Out);
+                Old.ResetToRefPose();
+                FAnimationPoseData Before(Old);
+                ArmsWere->GetAnimationPose(Before, FAnimExtractContext(double(ArmsWereAt), false));
+                OwnBody(Old.Pose);
+                for (const FCompactPoseBoneIndex B : Held.Pose.ForEachBoneIndex()) Held.Pose[B].BlendWith(Old.Pose[B], 1 - ArmsMix);
+            }
             const FBoneContainer& Container = Out.Pose.GetBoneContainer();
             for (const FCompactPoseBoneIndex B : Out.Pose.ForEachBoneIndex()) {
                 const FString Name = Container.GetReferenceSkeleton().GetBoneName(Container.MakeMeshPoseIndex(B).GetInt()).ToString();
@@ -158,8 +258,8 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             for (int32 i = 0; i < 4; ++i) { Bend(Out, World, Tails[i], FVector::UpVector, Tail[i]); Bend(Out, World, Tails[i], FVector::ForwardVector, Lift[i]); }
             Bend(Out, World, TEXT("queixo"), FVector::ForwardVector, -26 * Lively.Jaw); // the model looks along +Y
         }
-        Learn(Out.Pose.GetBoneContainer());
         if (bFace) Express(Out);
+        Contain(Out);
         return true;
     }
 };
@@ -196,6 +296,8 @@ void UMartAnim::Meet() {
     if (!Known) { Dice.s = (GetUniqueID() + 1) * 2654435761u | 1u; Blink.wait = 1 + 4 * Dice.Roll(); Beat = 6 * Dice.Roll(); }
     Known = Asset;
     LidShut = Asset && Asset->GetName().Contains(TEXT("Sparky")) ? 85 : 65; // FECHA in bichos.py
+    Build = INDEX_NONE;
+    for (int32 i = 0; i < int32(UE_ARRAY_COUNT(deubicho::Limbs::Names)); ++i) if (Asset && Asset->GetName().Contains(ANSI_TO_TCHAR(deubicho::Limbs::Names[i]))) Build = i;
     bEyed = Asset && M->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE;
     bFurry = Asset && M->GetBoneIndex(TEXT("rabo1")) != INDEX_NONE; // only raccoons breathe: the mannequin must not
     HeadRest = Asset && M->GetBoneIndex(TEXT("cabeca")) != INDEX_NONE ? FTransform(Asset->GetComposedRefPoseMatrix(TEXT("cabeca"))).GetRotation() : FQuat::Identity;
@@ -713,6 +815,15 @@ void AMartRaccoon::Tailor(USkeletalMeshComponent* Body, int32 Hero, const AMartS
     const int32 h = FMath::Clamp(Hero, 0, 3);
     USkeletalMesh* Breed = From->Breeds.IsValidIndex(h) && From->Breeds[h] ? From->Breeds[h].Get() : From->Raccoon.Get();
     if (Breed && Body->GetSkeletalMeshAsset() != Breed) Body->SetSkeletalMesh(Breed); // four raccoons, four faces, the same bones
+    if (Body->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE) { // sculpted whole: his own shape, clothes and colours, and a coat of real strands
+        static const float Tall[] = {.94f, .74f, .86f, .62f}; // 00_Escala.png: the leader, the round one, the lean one, the little one
+        Body->SetRelativeScale3D(FVector(Tall[h]));
+        Body->EmptyOverrideMaterials();
+        const TArray<USceneComponent*> Children = Body->GetAttachChildren();
+        for (USceneComponent* C : Children) if (auto* Old = Cast<UGroomComponent>(C)) Old->DestroyComponent();
+        for (UObject* O : From->Furs) if (const auto* G = Cast<UGroomAsset>(O)) if (const FString Name = G->GetName().RightChop(2); Body->GetSkeletalMeshAsset()->GetPathName().Contains(Name)) { UMartFur::Wear(Body, FPackageName::GetLongPackagePath(G->GetOutermost()->GetName()), Name, From->Hair); break; }
+        return;
+    }
     Body->SetRelativeScale3D(Build[h] * .85);
     for (int32 i = 0; i < Body->GetNumMaterials(); ++i) {
         if (!Cast<UMaterialInstanceDynamic>(Body->GetMaterial(i)) && From->Coat) Body->SetMaterial(i, From->Coat);
@@ -747,6 +858,7 @@ void AMartRaccoon::Tick(float Dt) {
         Tailor(GetMesh(), Hero, Stage, &Worn);
     }
     for (auto& W : Worn) if (W) { W->SetOwnerNoSee(GetMesh()->bOwnerNoSee); W->SetHiddenInGame(GetMesh()->bHiddenInGame); }
+    for (USceneComponent* C : GetMesh()->GetAttachChildren()) if (auto* Strands = Cast<UGroomComponent>(C)) { Strands->SetOwnerNoSee(GetMesh()->bOwnerNoSee); Strands->SetHiddenInGame(GetMesh()->bHiddenInGame); }
     if (Sit > 1) if (const auto* Y = AMartYard::Find(GetWorld())) { // both machines put him in the seat
         const FTransform At = Y->SeatAt(Sit - 2);
         SetActorLocationAndRotation(At.GetLocation() + FVector(0, 0, GetDefaultHalfHeight()), At.GetRotation());
@@ -927,15 +1039,16 @@ void AMartRaccoon::Animate(float Dt) {
     if (!bHeld) {
         const bool bHurt = Status == int32(EStatus::Wounded) || Status == int32(EStatus::Recovered);
         if (Speed > 12 || bFlat) Pose = NAME_None;
+        const float Quick = .85f / FMath::Max(.4f, float(GetMesh()->GetRelativeScale3D().Z)); // short legs take more steps
         if (Sit > 1) A->Loop(Clip(Sit == 2 ? TEXT("Dirigir") : TEXT("Sentado")), 1, .15f);
         else if (!Pose.IsNone() && GetWorld()->GetTimeSeconds() < PoseEnd) A->Loop(Stage->Clip(Pose), 1, .25f);
         else if (bTowed) A->Loop(Clip(TEXT("Puxado")), 1.5f, .2f); // kicking with the free leg, clawing at the floor
         else if (bFlat) A->Loop(Clip(Speed > 10 ? TEXT("Rastejar") : TEXT("Caido")), Speed > 10 ? Speed / FMart::CrawlPace : 1, .25f);
         else if (!bRiding && GetCharacterMovement()->IsFalling()) A->Loop(Clip(TEXT("Ar")), 1, .12f);
         else if (bRiding) A->Loop(Clip(Cart && Cart->GetVelocity().Size2D() > 240 ? TEXT("Ar") : TEXT("FurtivoParado")), 1, .2f); // paws up when it gets fast
-        else if (bIsCrouched) Speed > 12 ? A->Loop(Clip(TEXT("Furtivo")), FMath::Max(.5f, Speed / 80), .22f, true) : A->Loop(Clip(TEXT("FurtivoParado")), 1, .25f);
-        else if (Speed > 200) A->Loop(Clip(TEXT("Correr")), Speed / 340, .18f, true);
-        else if (Speed > 12) A->Loop(Clip(bHurt ? TEXT("Mancar") : TEXT("Andar")), FMath::Clamp(Speed / (bHurt ? 125 : 150), .45f, 1.5f), .2f, true);
+        else if (bIsCrouched) Speed > 12 ? A->Loop(Clip(TEXT("Furtivo")), FMath::Max(.5f, Speed / 80) * Quick, .22f, true) : A->Loop(Clip(TEXT("FurtivoParado")), 1, .25f);
+        else if (Speed > 200) A->Loop(Clip(TEXT("Correr")), Speed / 340 * Quick, .18f, true);
+        else if (Speed > 12) A->Loop(Clip(bHurt ? TEXT("Mancar") : TEXT("Andar")), FMath::Clamp(Speed / (bHurt ? 125 : 150), .45f, 1.5f) * Quick, .2f, true);
         else if (Me && Me->bWinded) A->Loop(Clip(TEXT("Ofegar")), 1, .35f);
         else if ((Me && Me->Warmth < deubicho::Frost::Shiver) || Stage->Dread(GetActorLocation()) > .45f) A->Loop(Clip(TEXT("Tremer")), 1, .4f);
         else A->Loop(Clip(TEXT("Parado")), 1, .25f);

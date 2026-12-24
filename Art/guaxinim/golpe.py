@@ -2,19 +2,25 @@
 As poses-chave passam por molas em cada junta: o quadril puxa, o ombro vem atras, a mao estala por ultimo e passa do ponto."""
 from animar import *
 from scipy.spatial.transform import Rotation as R_, Slerp
+import bisect, math
 O = (0, 0, 0)
+def qm(a, b): return (a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1], a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0], a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3], a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2])
+def qv(q):                                         # quaternio -> vetor de giro, pelo caminho curto
+    x, y, z, w = q if q[3] >= 0 else (-q[0], -q[1], -q[2], -q[3]); s = (x*x+y*y+z*z)**.5; k = 2. if s < 1e-9 else 2*math.atan2(s, w)/s; return x*k, y*k, z*k
+def vq(x, y, z): t = (x*x+y*y+z*z)**.5; k = .5 if t < 1e-9 else math.sin(t/2)/t; return x*k, y*k, z*k, math.cos(t/2)
 def fisica(chaves, n, fps, adianta=1.6):
     """chaves = [(quadro, pose)]; cada osso persegue a trilha com mola propria. Devolve n+1 poses (pose, raiz)."""
-    nomes = sorted({k for _, p in chaves for k in p}); t = np.array([k for k, _ in chaves], float); H = 1/fps/6; o = [dict() for _ in range(n+1)]
+    nomes = sorted({k for _, p in chaves for k in p}); t = [float(k) for k, _ in chaves]; H = 1/fps/6; o = [dict() for _ in range(n+1)]
     for nome in nomes:
-        q = [p.get(nome, (np.eye(3), O)) for _, p in chaves]; S = Slerp(t, R_.from_matrix(np.stack([a for a, _ in q]))); T = np.array([A(*b) for _, b in q]); base = nome.rstrip('ED')
+        ch = [p.get(nome, (np.eye(3), O)) for _, p in chaves]; Q = [tuple(map(float, q)) for q in R_.from_matrix(np.stack([a for a, _ in ch])).as_quat()]; T = [tuple(map(float, b)) for _, b in ch]; D = [qv(qm((-a[0], -a[1], -a[2], a[3]), b)) for a, b in zip(Q, Q[1:])]; base = nome.rstrip('ED')
         hz, z, atraso = dict(quadril=(5, .75, -1.6), raiz_=(5, .8, -1.6), coluna=(6, .7, -1.), peito=(7, .62, -.6), braco=(9, .6, -.2), antebraco=(11, .5, .3), mao=(10, .42, .7), cabeca=(8, .55, .2), mandibula=(8, .4, .6), pescoco1=(7, .6, 0), pescoco2=(7, .6, 0)).get(base, (9, .8, 0) if not base.startswith('dedo') else (8, .4, 1.2))
-        def alvo(f):
-            f = float(np.clip(f-atraso+adianta*7/hz, t[0], t[-1])); i = min(np.searchsorted(t, f, 'right')-1, len(t)-2); u = (f-t[i])/(t[i+1]-t[i]); u = u*u*(3-2*u); return S(t[i]+u*(t[i+1]-t[i])), T[i]*(1-u)+T[i+1]*u
-        w2 = (2*np.pi*hz)**2; c = 2*z*2*np.pi*hz; r, p = R_.from_matrix(q[0][0]), T[0].copy(); w, v = np.zeros(3), np.zeros(3)
+        def alvo(f): f = min(max(f-atraso+adianta*7/hz, t[0]), t[-1]); i = min(bisect.bisect_right(t, f)-1, len(t)-2); u = (f-t[i])/(t[i+1]-t[i]); u = u*u*(3-2*u); d = D[i]; return qm(Q[i], vq(d[0]*u, d[1]*u, d[2]*u)), [a*(1-u)+b*u for a, b in zip(T[i], T[i+1])]
+        w2 = (2*math.pi*hz)**2; c = 2*z*2*math.pi*hz; r, p = Q[0], list(T[0]); w, v = [0.]*3, [0.]*3; giros = []
         for f in range(n+1):
-            o[f][nome] = (r.as_matrix(), tuple(p))
-            for k in range(6): a, b = alvo(f+k/6); w += ((a*r.inv()).as_rotvec()*w2-w*c)*H; r = R_.from_rotvec(w*H)*r; v += ((b-p)*w2-v*c)*H; p = p+v*H
+            giros.append(r); o[f][nome] = tuple(p)
+            for k in range(6):
+                a, b = alvo(f+k/6); e = qv(qm(a, (-r[0], -r[1], -r[2], r[3]))); w = [x+(y*w2-x*c)*H for x, y in zip(w, e)]; r = qm(vq(*(x*H for x in w)), r); m = sum(x*x for x in r)**-.5; r = tuple(x*m for x in r); v = [x+((y-q)*w2-x*c)*H for x, y, q in zip(v, b, p)]; p = [q+x*H for q, x in zip(p, v)]
+        for f, m in enumerate(R_.from_quat(giros).as_matrix()): o[f][nome] = (m, o[f][nome])
     return [(q, q.pop('raiz_', (0, O))[1]) for q in o]
 def corpo(q, dq, col, pei, pesE=(.10, .07), pesD=(.42, .07), maoE=None, maoD=None):
     B = ossos(); P = dict(quadril=(q, dq), coluna=(col, O), peito=(pei, O)); membro(P, B, 'quadril', ('coxaE', 'canelaE', 'peE'), pesE, 0, -1); membro(P, B, 'quadril', ('coxaD', 'canelaD', 'peD'), pesD, -18, -1)
@@ -44,5 +50,5 @@ if __name__ == '__main__':
     for nome, (P, raiz) in L:
         M = matrizes(B, P, raiz); d = Cena(); d.add('Chao', np.float32([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)]), np.array([(0, 1, 2), (0, 2, 3)]), srgb('34363b'), 'plastico'); d.add('Alvo', *box_mesh((0, -1.12, .2), (.1, .1, .2)), srgb('8c1b1d'), 'plastico'); print(nome, 'mao D', np.round((M[list(B).index('maoD')]@np.r_[B['maoD'][2], 1])[:3], 2))
         for (n, V, F, N, C, m), w in zip(c.p, W): v, nn = posar(V, N, w, M); d.add(n, v, F, C, m, nn)
-        d.h = [cabelo(c.h[0], M, B)]; x = tone(render(d, 300, 300, 6, (3.6, -1.4, 1.1), (0, -.2, .75), 34, [(2, -3, 3, .3, 30, 30, 30), (-1, 2, 3, .3, 12, 14, 20)], sky=(.05, .05, .06, .1, .1, .12)), 1.4); x = np.ascontiguousarray(x); cv2.putText(x, nome, (8, 24), 0, .7, (255, 220, 60), 2); im.append(x)
+        x = tone(render(d, 300, 300, 6, (3.6, -1.4, 1.1), (0, -.2, .75), 34, [(2, -3, 3, .3, 30, 30, 30), (-1, 2, 3, .3, 12, 14, 20)], sky=(.05, .05, .06, .1, .1, .12)), 1.4); x = np.ascontiguousarray(x); cv2.putText(x, nome, (8, 24), 0, .7, (255, 220, 60), 2); im.append(x)
     cv2.imwrite(sys.argv[1], np.hstack(im)[..., ::-1])

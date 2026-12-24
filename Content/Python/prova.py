@@ -26,6 +26,7 @@ def ceu_(m, no): m.set_editor_property('shading_model', unreal.MaterialShadingMo
 def montar():
     if E.does_asset_exist(MAPA): L.load_level(MAPA); [A.destroy_actor(a) for a in A.get_all_level_actors()]
     else: L.new_level(MAPA)
+    unreal.SystemLibrary.collect_garbage(); E.delete_directory(pasta)      # uma ligacao velha entre pelo e corpo deixaria os fios para tras
     corpo, clipes = malha(); pele, pelo, fundo = material('M_Prova_Tecido', pele_), material('M_Prova_Pelo', pelo_), material('M_Prova_Chao', fundo_); ceu = material('M_Prova_Ceu', ceu_)
     b = A.spawn_actor_from_class(unreal.SkeletalMeshActor, V(0, 0, 0)); b.set_actor_label('Prova'); c = b.skeletal_mesh_component; c.set_skinned_asset_and_update(corpo); brilho = material('M_Prova_Brilho', lambda m, no: pele_(m, no, .08)); couro = material('M_Prova_Couro', lambda m, no: pele_(m, no, .42)); nomes = [str(n).lower() for n in c.get_material_slot_names()]; unreal.log('PROVA partes: %s' % nomes)
     for i, n in enumerate(nomes): c.set_material(i, brilho if any(k in n for k in ('olho', 'nariz', 'dente')) else couro if any(k in n for k in ('couro', 'plastico', 'metal', 'lata')) else pele)

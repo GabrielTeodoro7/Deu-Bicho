@@ -93,6 +93,13 @@ int main() {
     s.Power.setGenerator(true);s.OnCaught(1,5);s.Jail(1);CHECK(s.Crew[1].Lock()==1.5 && s.Rescue(0,1));
     advance(s,80);CHECK(s.Caged(1));advance(s,10);CHECK(s.Crew[1].state==S::Recovering);
   }
+  { // fifteen seconds without a connection: with a cage in the store it locks him up once, alive, and he comes back to be freed
+    s=ready();s.Evidence=false;s.Cage=5;s.Vault=6;CHECK(s.PickUp(1,2,0));s.Connect(1,false);advance(s,299);CHECK(s.Crew[1].Standing());
+    advance(s,200);CHECK(s.Caged(1) && s.Crew[1].jailed==1 && s.Loot.Items[1].Cell==6 && !s.Bags[1].Carried);
+    CHECK(s.Connect(1,true) && s.Caged(1));s.Crew[0].cell=5;CHECK(s.Rescue(0,1));advance(s,80);CHECK(s.Active(1));
+    s.Crew[1].cell=9;s.OnCaught(1,5);s.Connect(1,false);advance(s,400);CHECK(s.Crew[1].state==S::Captured && s.Crew[1].jailed==1); // already on his way there
+    CHECK(s.Slip(1));advance(s,301);CHECK(s.Caged(1) && s.Crew[1].jailed==2);
+  }
   { // through the bars, never through a wall
     s.Start(8,2);const int c=Dock::Index(1,0);s.OnCaught(1,c);s.Crew[1].cell=c;
     s.Crew[0].cell=Dock::Index(2,0);CHECK(!s.Rescue(0,1));s.Crew[0].cell=Dock::Index(0,0);CHECK(s.Rescue(0,1));

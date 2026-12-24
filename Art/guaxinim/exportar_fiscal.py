@@ -1,4 +1,4 @@
-"""GLB do Fiscal com esqueleto e as animacoes Susto, Andar e Correr.  python3 exportar_fiscal.py saida.glb qualidade"""
+"""GLB do Fiscal com esqueleto e todos os clipes, os do jogo e os do menu.  python3 exportar_fiscal.py saida.glb 1"""
 from animar import *
 import json, struct
 def quat(R):
@@ -34,5 +34,7 @@ def pele(saida, nome, c, W, B, clipes):
     open(saida, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28+len(j)+len(b))+struct.pack('<II', len(j), 0x4E4F534A)+j+struct.pack('<II', len(b), 0x004E4942)+bytes(b)); print(saida, 'ossos', len(nm), 'tris', sum(len(p[2]) for p in c.p), 'clipes', [a['name'] for a in anims])
 if __name__ == '__main__':
     from golpe import bote, debrucar, agarrar
+    import fiscal_clipes as FC
     E.Q = float(sys.argv[2]); c = fiscal(np.random.default_rng(2)); B = ossos(); laco = lambda f, n, *a: [f(k % n, n, *a) for k in range(n+1)]
-    pele(sys.argv[1], 'Fiscal', c, pesos(c, B), B, [('Susto', FPS, [pose(f) for f in range(N)], 'STEP'), ('Andar', 24, laco(passo, 26, False), 'LINEAR'), ('Correr', 24, laco(passo, 13, True), 'LINEAR'), ('Procurar', 24, laco(procurar, 60), 'LINEAR'), ('Perceber', 30, [perceber(f) for f in range(31)], 'LINEAR'), ('Bote', 30, bote(), 'LINEAR'), ('Debrucar', 24, [(debrucar(k % 96), (0, 0, 0)) for k in range(97)], 'LINEAR'), ('Agarrar', 30, agarrar(), 'LINEAR'), ('Quadrupede', 24, laco(quadrupede, 12), 'LINEAR'), ('Espiar', 24, laco(espiar, 96), 'LINEAR'), ('Arrastar', 24, [arrastar()]*2, 'LINEAR'), ('Tropecar', 30, [tropecar(f) for f in range(61)], 'LINEAR')])
+    L = [('Susto', FPS, [pose(f) for f in range(N)], 'STEP'), ('Andar', 24, laco(passo, 26, False), 'LINEAR'), ('Correr', 24, laco(passo, 13, True), 'LINEAR'), ('Procurar', 24, laco(procurar, 60), 'LINEAR'), ('Perceber', 30, [perceber(f) for f in range(31)], 'LINEAR'), ('Bote', 30, bote(), 'LINEAR'), ('Debrucar', 24, [(debrucar(k % 96), (0, 0, 0)) for k in range(97)], 'LINEAR'), ('Agarrar', 30, agarrar(), 'LINEAR'), ('Quadrupede', 24, laco(quadrupede, 12), 'LINEAR'), ('Espiar', 24, laco(espiar, 96), 'LINEAR'), ('Arrastar', 24, [arrastar()]*2, 'LINEAR'), ('Tropecar', 30, [tropecar(f) for f in range(61)], 'LINEAR')]+[(n, q, f(), 'LINEAR') for n, q, f in FC.CLIPES]
+    pele(sys.argv[1], 'Fiscal', c, pesos(c, B), B, [(n, q, FC.pronto(n, q, p), m) for n, q, p, m in L])

@@ -14,9 +14,20 @@ Estado: malha estatica com cor por vertice, UV por projecao e pelo em mechas de 
 Falta: esqueleto e pesos, blendshapes de expressao, retopologia, UV de textura, colisao, Groom (Alembic) e importacao na Unreal 5.5. As previas nao sao capturas da Unreal.
 O vulto do Fiscal em `cena.py` e so silhueta de composicao.
 
+## A equipe (Bandit, Chonky, Sneaky, Sparky)
+
+`bichos.py` faz os quatro a partir da tabela `BICHOS`: malha com rosto articulado (33 ossos) e um `.pelo` com os fios para o Groom da Unreal. Precisa de `fast_simplification`.
+
+```sh
+python3 bichos.py Sneaky Sneaky.glb 1.5 1            # grava tambem Sneaky.pelo e Sneaky.nomes
+python3 bichos.py mede Sneaky.glb medida.png         # silhueta e pontos contra a prancha
+python3 bichos.py prova prova.jpg Sneaky.glb 12      # ao lado da prancha
+python3 guaxinim_vivo.py base.glb 1.5 1 && python3 atuacao.py base.glb Guaxinim.glb tudo   # Bandit com os 54 clipes
+```
+
 ## O Fiscal e os produtos
 
-- `fiscal.py` escultura, `esqueleto.py` 41 ossos com pesos suaves, `animar.py` as animacoes Susto (90 quadros a 12/s), Andar e Correr (24/s, no lugar), `exportar_fiscal.py` GLB com pele e animacao, `som.py` trilha sintetizada, `final_video.sh` monta o MP4.
+- `fiscal.py` escultura, `esqueleto.py` 54 ossos com pesos suaves (os 9 da corrente e os 4 do avental ficam no fim), `fiscal_clipes.py` os clipes do menu e a fisica de pano e corrente, `animar.py` as animacoes Susto (90 quadros a 12/s), Andar e Correr (24/s, no lugar), `exportar_fiscal.py` GLB com pele e animacao, `som.py` trilha sintetizada, `final_video.sh` monta o MP4.
 - `produtos.py` 16 marcas inventadas com rotulo em atlas 2048: `python3 produtos.py --glb Produtos.glb`.
 
 A forma: funcionario palido, sorriso humano de ponta a ponta, sem palpebras. A mandibula solta e dedos de outra pessoa saem da garganta.
@@ -24,6 +35,6 @@ O GLB passou em checagem estrutural (indices, pesos somando 1, quaternios unitar
 
 ## Mapa do HappyMart na Unreal
 
-`python3 loja.py Loja.glb` gera as 55 pecas da loja e `python3 som_jogo.py Modelos` os cinco sons. Coloque `Loja.glb`, `Fiscal.glb` (`python3 exportar_fiscal.py Fiscal.glb 2`), `Guaxinim.glb` e os `.wav` em `Modelos/`, na raiz do projeto, compile o modulo DeuBicho e rode `py mapa.py` no console do editor. O script le a grade de `DockFloor.h` e recria `/Game/Mapas/HappyMart`, apagando o que houver nesse mapa.
+`python3 loja.py Loja.glb` gera as 55 pecas da loja e `python3 som_jogo.py Modelos` os cinco sons. Coloque `Loja.glb`, `Fiscal.glb` (`python3 exportar_fiscal.py Fiscal.glb 1`, com `pip install fast-simplification`), `Guaxinim.glb` e os `.wav` em `Modelos/`, na raiz do projeto, compile o modulo DeuBicho e rode `py mapa.py` no console do editor. O script le a grade de `DockFloor.h` e recria `/Game/Mapas/HappyMart`, apagando o que houver nesse mapa.
 
 Compilado e jogado no editor da Unreal 5.9 em 22/12/2026, com um jogador: andar, perseguicao, golpe, jaula, abrir a jaula, derrota, recomecar e a missao inteira ate a fuga perfeita. Sem teste de partida em rede ou jogo empacotado.

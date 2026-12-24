@@ -57,13 +57,13 @@ def bote(f):                                       # .55 s armando o golpe por c
     return P, (0, .10*arma-.22*bate, -.05-.10*bate)
 def quadrupede(f, n=12):                            # busca: desce para quatro apoios e vem de lado, a cabeca nao balanca
     from esqueleto import membro
-    B = ossos(); t = f/n; w = 2*np.pi*t; s, c = np.sin(w), np.cos(w); ap = .6; L = 1.9*n/24*ap/2; P = dict(quadril=(rot('x', 24+3*np.sin(2*w))@rot('z', 11*c)@rot('y', 9*s), (0, .30, -.40+.02*np.sin(2*w))), coluna=(rot('x', 26)@rot('z', -9*c), (0, 0, 0)), peito=(rot('x', 24)@rot('z', -14*c)@rot('y', -8*s), (0, 0, 0)))
-    for pai, ms, fase, y0, z0, gz, lado in (('quadril', ('coxaE', 'canelaE', 'peE'), 0, .16, .07, 0, -1), ('quadril', ('coxaD', 'canelaD', 'peD'), .5, .16, .07, 0, -1), ('peito', ('bracoE', 'antebracoE', 'maoE'), .55, -.62, .13, -62, 1), ('peito', ('bracoD', 'antebracoD', 'maoD'), .05, -.62, .13, 20, 1)):
+    B = ossos(); t = f/n; w = 2*np.pi*t; s, c = np.sin(w), np.cos(w); ap = .6; L = 1.9*n/24*ap/2; P = dict(quadril=(rot('x', 24+3*np.sin(2*w))@rot('z', 11*c)@rot('y', 9*s), (0, .30, -.34+.02*np.sin(2*w))), coluna=(rot('x', 22)@rot('z', -9*c), (0, 0, 0)), peito=(rot('x', 18)@rot('z', -14*c)@rot('y', -8*s), (0, 0, 0)))
+    for pai, ms, fase, y0, z0, gz, lado in (('quadril', ('coxaE', 'canelaE', 'peE'), 0, .16, .07, 0, -1), ('quadril', ('coxaD', 'canelaD', 'peD'), .5, .16, .07, 0, -1), ('peito', ('bracoE', 'antebracoE', 'maoE'), .55, -.78, .13, -62, 1), ('peito', ('bracoD', 'antebracoD', 'maoD'), .05, -.78, .13, 20, 1)):
         q = (t+fase) % 1
         if q < ap: y, z = L*(2*q/ap-1), 0
         else: k = (q-ap)/(1-ap); e = k*k*(3-2*k); y, z = L*(1-2*e), .13*np.sin(np.pi*k)
         membro(P, B, pai, ms, (y0+y, z0+z), gz-(18 if z else 0), lado)
-    est = 22*np.exp(-((t-.35)*16)**2); P['pescoco1'] = (rot('x', -30), (0, 0, 0)); P['pescoco2'] = (rot('x', -14), (0, -.05, .02)); P['cabeca'] = (girocab(rx=-24, ry=26+est, rz=8*c), (0, -.03, 0)); P['mandibula'] = (girocab(rx=-8+10*np.abs(s)), (0, 0, 0)); return P, (0, 0, 0)
+    est = 22*np.exp(-((t-.35)*16)**2); P['pescoco1'] = (rot('x', -34), (0, 0, 0)); P['pescoco2'] = (rot('x', -20), (0, -.05, .02)); P['cabeca'] = (girocab(rx=-24, ry=26+est, rz=8*c), (0, -.03, 0)); P['mandibula'] = (girocab(rx=-8+10*np.abs(s)), (0, 0, 0)); return P, (0, 0, 0)
 def espiar(f, n):                                  # parado: entorta o tronco para o lado ate onde nao devia e volta aos trancos
     a = 2*np.pi*f/n; P, r = procurar(0, 60); k = .5-.5*np.cos(a); tr = np.round(k*7)/7*.7+k*.3; P['quadril'] = (rot('y', -5*tr), (0, 0, 0)); P['coluna'] = (rot('x', 10)@rot('y', 27*tr), (0, 0, 0)); P['peito'] = (rot('y', 25*tr)@rot('z', 10*tr), (0, 0, 0)); P['pescoco1'] = (rot('y', 16*tr), (0, 0, 0)); P['pescoco2'] = (np.eye(3), (0, -.10*tr, .05*tr)); P['cabeca'] = (girocab(rx=-4, ry=20-86*tr, rz=8*np.sin(3*a)), P['cabeca'][1]); P['mandibula'] = (girocab(rx=-30+26*tr), (0, 0, 0)); P['bracoD'] = (rot('x', 60)@rot('z', -14)@rot('y', -10*tr), (0, 0, 0)); return P, r
 def arrastar():                                     # so os bracos: a mao direita puxa a vitima por tras
@@ -83,7 +83,7 @@ def cena_f(c, B, W, fixo, f):
     for (n, V, F, Nn, C, m), w in zip(c.p, W):
         if 'Garganta' in n and f < 57: continue
         v, nn = posar(V, Nn, w, M); d.add(n, v, F, C*ol if n == 'Globo' else C, m, nn)
-    d.h = [cabelo(c.h[0], M, B)]; a, b = luz(f), baixo(f); hy = raiz[1]
+    a, b = luz(f), baixo(f); hy = raiz[1]
     L = [(.25, max(-1.95, hy-1.75), .55, .06, 1.35*b, 1.1*b, .9*b), (.55, .75+hy, 1.75, .08, 5*a, .28*a, .18*a), (-.6, .6+hy, 1.7, .08, 3.6*a, .22*a, .15*a), (-.6, -.7+hy, 2.3, .12, .35*a, .6*a, 1.0*a), (0, 5.0, 1.0, .3, 3*a+.15, .27*a, .18*a)]
     e = np.array([.05, -2.2+f*.0016, chave(f, [(0, .92), (72, .95), (88, 1.38)])])+TR_[f][32:35]*.0035*(1 if f < 57 else 3); at = np.array([0, 0, 1.2 if f < 72 else chave(f, [(72, 1.36), (80, 1.38), (88, 1.52)])])+TR_[f][35:38]*.004*(1 if f < 72 else 4)
     return d, L, e, at

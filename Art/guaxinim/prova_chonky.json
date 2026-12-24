@@ -1,0 +1,158 @@
+{
+ "titulo": "Prova do Chonky: protege o biscoito e se emociona",
+ "estado": "Roteiro de atuacao. O que ja foi visto na engine esta em DEVELOPMENT_STATE.md.",
+ "personagem": "Chonky",
+ "lugar": {
+  "cenario": "EPlace::Yard, noite, chuva leve; tambem roda no mapa de testes",
+  "posicao_cm": [560, -760, 0],
+  "face_graus": -28.0
+ },
+ "fala": {
+  "som": "FalaChonky18",
+  "texto": "Eu quase morri por um pacote de biscoito.",
+  "segundos": 2.85,
+  "comeca": 2.75,
+  "medida": "tempos por energia e espectro do WAV; quem escreveu nao ouve audio",
+  "visemas": [
+   {"trecho": "eu", "visema": "e", "de": 0.04, "ate": 0.13, "boca": 0.156, "canto_cm": -0.05},
+   {"trecho": "qu", "visema": "repouso", "de": 0.16, "ate": 0.28, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "qua", "visema": "a", "de": 0.285, "ate": 0.47, "boca": 0.281, "canto_cm": 0},
+   {"trecho": "s(e)", "visema": "s", "de": 0.47, "ate": 0.6, "boca": 0.055, "canto_cm": 0.05},
+   {"trecho": "m", "visema": "m", "de": 0.605, "ate": 0.69, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "mo", "visema": "o", "de": 0.7, "ate": 0.83, "boca": 0.218, "canto_cm": -0.15},
+   {"trecho": "rr", "visema": "r", "de": 0.83, "ate": 0.93, "boca": 0.125, "canto_cm": 0},
+   {"trecho": "ri", "visema": "i", "de": 0.93, "ate": 1.07, "boca": 0.125, "canto_cm": 0.1},
+   {"trecho": "p", "visema": "p", "de": 1.085, "ate": 1.155, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "por", "visema": "u", "de": 1.155, "ate": 1.21, "boca": 0.125, "canto_cm": -0.15},
+   {"trecho": "um", "visema": "u", "de": 1.21, "ate": 1.33, "boca": 0.078, "canto_cm": -0.15},
+   {"trecho": "p", "visema": "p", "de": 1.34, "ate": 1.4, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "pa", "visema": "a", "de": 1.4, "ate": 1.5, "boca": 0.25, "canto_cm": 0},
+   {"trecho": "c", "visema": "repouso", "de": 1.51, "ate": 1.595, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "co", "visema": "o", "de": 1.6, "ate": 1.76, "boca": 0.218, "canto_cm": -0.15},
+   {"trecho": "te", "visema": "i", "de": 1.77, "ate": 1.86, "boca": 0.062, "canto_cm": 0},
+   {"trecho": "de", "visema": "i", "de": 1.88, "ate": 1.96, "boca": 0.078, "canto_cm": 0},
+   {"trecho": "b", "visema": "b", "de": 1.965, "ate": 2.03, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "is", "visema": "s", "de": 2.03, "ate": 2.21, "boca": 0.062, "canto_cm": 0.05},
+   {"trecho": "c", "visema": "repouso", "de": 2.22, "ate": 2.3, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "co", "visema": "o", "de": 2.3, "ate": 2.42, "boca": 0.234, "canto_cm": -0.15},
+   {"trecho": "i", "visema": "i", "de": 2.42, "ate": 2.54, "boca": 0.125, "canto_cm": 0.05},
+   {"trecho": "t", "visema": "repouso", "de": 2.55, "ate": 2.61, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "to", "visema": "u", "de": 2.615, "ate": 2.72, "boca": 0.094, "canto_cm": -0.15},
+   {"trecho": "fim", "visema": "repouso", "de": 2.73, "ate": 2.85, "boca": 0.0, "canto_cm": 0}
+  ]
+ },
+ "convencoes": {"lados": "E = esquerda dele, D = direita dele, como nos ossos", "giro": "graus, positivo para a esquerda; quadril, peito, cabeca e olhos somam", "inclina": "graus, positivo para a frente", "tomba": "graus, positivo para o ombro esquerdo", "palpebras": "0 aberta, 1 fechada, abaixo de 0 arregalada", "sobr_gira": "positivo sobe a ponta de dentro", "orelhas": "positivo para tras", "boca": "0 a .30; 1 seriam 26 graus de queixo", "alvos_m": "metros no corpo: esquerda, frente, altura", "gestos": "so os bracos do clipe, sobre Parado; ritmo 0 segura a pose", "entre_chaves": "u*u*(3-2u); os 240 quadros saem de Tools/prova_tabela.py"},
+ "batidas": [[0, 1.35, "so ele e o biscoito"], [1.35, 2.3, "ouve; abraca o biscoito e vira o ombro"], [2.3, 4.3, "indignado com quem duvida"], [4.3, 5.6, "a frase o alcanca"], [5.6, 7.7, "se emociona de verdade"], [7.7, 8.8, "oferece"], [8.8, 10, "pensa melhor"]],
+ "expressoes": [
+  {"em": 0, "expressao": "Fome", "intensidade": 0.7, "motivo": "apaixonado"},
+  {"em": 1.5, "expressao": "Medo", "intensidade": 0.5, "motivo": "barulho de pacote"},
+  {"em": 2.05, "expressao": "Desconfiada", "intensidade": 0.9, "motivo": "ninguem chega perto"},
+  {"em": 2.75, "expressao": "Raiva", "intensidade": 0.4, "motivo": "indignacao"},
+  {"em": 4.2, "expressao": "Triste", "intensidade": 0.6, "motivo": "lembrou"},
+  {"em": 5.6, "expressao": "Choro", "intensidade": 0.9, "motivo": "biscoito, a prova de tudo"},
+  {"em": 7.6, "expressao": "Alivio", "intensidade": 0.7, "motivo": "coracao grande"},
+  {"em": 8.8, "expressao": "Desconfiada", "intensidade": 0.6, "motivo": "coracao tem limite"},
+  {"em": 9.4, "expressao": "Feliz", "intensidade": 0.8, "motivo": "final feliz: ele e o biscoito"}
+ ],
+ "alvos_m": {
+  "loja": [3.4, 3.9, 1.4],
+  "parceiro": [0.52, 1.93, 0.98],
+  "barulho": [2.65, 2.2, 0.35],
+  "lado": [-0.95, 1.75, 1.15],
+  "chao": [-0.5, 1.9, 0.0],
+  "maos": [0.0, 0.62, 0.62]
+ },
+ "olhar": [[0, "maos"], [1.48, "barulho"], [2.2, "parceiro"], [4.62, "maos"], [5.0, "parceiro"], [5.7, "maos"], [7.35, "parceiro"], [8.45, "maos"], [8.8, "parceiro"], [9.45, "maos"]],
+ "piscadas": [[0.7, "ED", 0.08], [2.16, "ED", 0], [4.98, "ED", 0], [6.35, "ED", 0.08], [6.75, "ED", 0.04], [7.32, "ED", 0.04], [8.42, "ED", 0]],
+ "gestos": [
+  {"em": 0, "clipe": "Encantado", "desde": 0.75, "ritmo": 0, "entra": 0.2, "motivo": "biscoito nas duas maos, na frente da barriga"},
+  {"em": 1.6, "clipe": "Digitar", "desde": 0, "ritmo": 0, "entra": 0.18, "motivo": "puxa para debaixo do queixo"},
+  {"em": 7.5, "clipe": "Encantado", "desde": 0.75, "ritmo": 0, "entra": 0.45, "motivo": "estende ao parceiro"},
+  {"em": 8.82, "clipe": "Digitar", "desde": 0, "ritmo": 0, "entra": 0.14, "motivo": "e recolhe"}
+ ],
+ "aderecos": [
+  {"peca": "TiBiscoito", "osso": "maoD", "de": 0, "ate": 10}
+ ],
+ "camera": [
+  {
+   "de": 0,
+   "ate": 2.3,
+   "plano": "geral",
+   "motivo": "corpo inteiro em tres quartos; o redondo inclinado sobre o biscoito",
+   "pos": [827.8, -826.8, 70],
+   "pos_fim": [814.2, -823.4, 70],
+   "mira": [556.4, -774.6, 60],
+   "mira_fim": [556.4, -774.6, 60],
+   "fov_h": 50,
+   "abertura_f": 4.0
+  },
+  {
+   "de": 2.3,
+   "ate": 5.5,
+   "plano": "medio",
+   "motivo": "a frase inteira no rosto dele, biscoito em quadro",
+   "pos": [735.8, -807.1, 88],
+   "pos_fim": [718.4, -802.4, 88],
+   "mira": [566.0, -776.5, 86.0],
+   "mira_fim": [571.5, -782.0, 82.1],
+   "fov_h": 48,
+   "abertura_f": 2.8
+  },
+  {
+   "de": 5.5,
+   "ate": 7.6,
+   "plano": "close",
+   "motivo": "a camera chega mais devagar que o choro",
+   "pos": [664.0, -841.3, 94],
+   "pos_fim": [657.7, -836.3, 94],
+   "mira": [571.5, -774.8, 85.1],
+   "mira_fim": [567.8, -778.8, 86.1],
+   "fov_h": 50,
+   "abertura_f": 2.8
+  },
+  {
+   "de": 7.6,
+   "ate": 10,
+   "plano": "medio aberto",
+   "motivo": "cabe o braco que oferece e o que recolhe",
+   "pos": [777.2, -822.3, 78],
+   "pos_fim": [777.2, -822.3, 78],
+   "mira": [572.4, -789.0, 65.8],
+   "mira_fim": [572.4, -789.0, 65.8],
+   "fov_h": 50,
+   "abertura_f": 4.0
+  }
+ ],
+ "som": [
+  {"em": 0, "som": "ChuvaLeve", "volume": 0.5},
+  {"em": 0, "som": "CidadeLonge", "volume": 0.3},
+  {"em": 1.4, "som": "Plastico1", "volume": 0.6},
+  {"em": 2.75, "som": "FalaChonky18", "volume": 1}
+ ],
+ "chaves": {
+  "palpE": [[0, 0.22], [1.45, 0.25], [1.56, -0.2], [2.0, 0.05], [2.3, 0.38], [2.8, 0.3], [3.05, -0.08], [3.8, -0.05], [4.4, 0.12], [5.5, 0.25], [6.2, 0.42], [7.2, 0.38], [7.5, 0.18], [8.4, 0.2], [8.9, 0.42], [9.4, 0.4], [9.96, 0.5]],
+  "palpD": [[0, 0.26], [1.45, 0.28], [1.6, -0.16], [2.0, 0.1], [2.3, 0.5], [2.8, 0.36], [3.05, -0.04], [3.8, 0], [4.4, 0.14], [5.5, 0.28], [6.2, 0.46], [7.2, 0.42], [7.5, 0.2], [8.4, 0.22], [8.9, 0.55], [9.4, 0.42], [9.96, 0.52]],
+  "sobrE_cm": [[0, 0.5], [1.45, 0.5], [1.56, 1.1], [2.0, 0.4], [2.3, -0.3], [2.85, -0.4], [3.1, 0.7], [3.8, 0.6], [4.4, 0.4], [5.6, 0.5], [6.3, 0.75], [7.2, 0.6], [7.6, 0.55], [8.4, 0.4], [8.9, 0.4], [9.96, 0.4]],
+  "sobrD_cm": [[0, 0.45], [1.45, 0.45], [1.6, 1.0], [2.0, 0.2], [2.3, -0.6], [2.85, -0.5], [3.1, 0.6], [3.8, 0.5], [4.4, 0.35], [5.6, 0.45], [6.3, 0.65], [7.2, 0.55], [7.6, 0.5], [8.4, 0.3], [8.9, -0.4], [9.5, 0.3], [9.96, 0.4]],
+  "sobrE_gira": [[0, 8], [1.5, 8], [1.7, 14], [2.3, -10], [2.85, -14], [3.2, 2], [4.0, 8], [4.5, 18], [5.6, 23], [6.4, 27], [7.2, 24], [7.7, 12], [8.7, 8], [8.95, -4], [9.5, 6], [9.96, 7]],
+  "sobrD_gira": [[0, 8], [1.5, 8], [1.7, 14], [2.3, -14], [2.85, -16], [3.2, 0], [4.0, 7], [4.5, 17], [5.6, 22], [6.4, 25], [7.2, 22], [7.7, 11], [8.7, 7], [8.95, -12], [9.5, 5], [9.96, 7]],
+  "orelhaE": [[0, -6], [1.42, -6], [1.52, -16], [1.9, -8], [2.3, 18], [2.9, 8], [3.1, -6], [3.9, 2], [4.6, 16], [5.8, 26], [7.2, 26], [7.7, 4], [8.7, 2], [8.95, 16], [9.5, -4], [9.96, -6]],
+  "orelhaD": [[0, -4], [1.46, -4], [1.58, -12], [1.9, -4], [2.3, 22], [2.9, 10], [3.15, -4], [3.9, 4], [4.6, 20], [5.8, 30], [7.2, 28], [7.8, 6], [8.75, 4], [9.0, 20], [9.5, -2], [9.96, -4]],
+  "cantoE_cm": [[0, 0.8], [1.45, 0.7], [1.6, -0.1], [2.3, -0.3], [3.5, -0.1], [4.3, -0.3], [5.4, -0.6], [5.9, -0.9], [6.1, -0.7], [6.25, -0.95], [6.4, -0.72], [6.55, -0.95], [6.9, -0.8], [7.3, -0.4], [7.8, 0.6], [8.6, 0.6], [8.9, -0.2], [9.4, 0.7], [9.96, 0.9]],
+  "cantoD_cm": [[0, 0.7], [1.45, 0.6], [1.6, -0.15], [2.3, -0.35], [3.5, -0.1], [4.3, -0.35], [5.4, -0.6], [5.9, -0.85], [6.06, -0.95], [6.2, -0.7], [6.36, -0.95], [6.5, -0.72], [6.9, -0.8], [7.3, -0.4], [7.8, 0.5], [8.6, 0.5], [8.9, -0.35], [9.4, 0.6], [9.96, 0.85]],
+  "boca": [[0, 0.04], [0.5, 0.1], [0.75, 0], [1.45, 0], [1.58, 0.12], [1.85, 0], [2.5, 0], [2.66, 0.1], [2.74, 0.03], [5.6, 0], [6.6, 0], [6.7, 0.14], [6.95, 0.03], [7.2, 0], [8.75, 0], [9.96, 0]],
+  "bico": [[0, 0], [1.45, 0], [1.58, 0.7], [1.9, 0], [6.55, 0], [6.72, 0.4], [7.0, 0], [9.96, 0]],
+  "cabeca_giro": [[0, 4], [1.3, 2], [1.54, 2], [1.62, 0], [1.86, 26], [2.05, 22], [2.35, 20], [2.6, 22], [3.0, 18], [3.25, 20], [3.9, 14], [4.6, 10], [4.8, 4], [5.1, 10], [5.7, 8], [6.1, 3], [7.2, 2], [7.5, 12], [8.4, 10], [8.55, 6], [8.75, 8], [8.88, 16], [9.02, 4], [9.16, 14], [9.32, 6], [9.6, 4], [9.96, 3]],
+  "cabeca_inclina": [[0, 19], [0.5, 14], [0.75, 20], [1.1, 16], [1.45, 18], [1.58, -4], [1.9, 3], [2.3, 6], [2.72, -2], [3.08, 5], [3.3, 0], [3.5, 4], [3.8, 1], [4.15, 5], [4.4, 2], [4.6, 10], [4.95, 8], [5.2, 4], [5.5, 6], [6.0, 11], [6.6, 12], [6.72, 5], [6.95, 11], [7.3, 5], [7.55, 2], [7.9, 8], [8.4, 6], [8.6, 12], [8.85, 0], [9.3, 6], [9.6, 16], [9.96, 17]],
+  "cabeca_tomba": [[0, 7], [1.0, 10], [1.5, 8], [1.65, 0], [2.3, -5], [3.0, -2], [3.9, 3], [4.6, 6], [5.6, 8], [6.3, 11], [7.2, 9], [7.6, 4], [8.4, 7], [8.9, -4], [9.5, 8], [9.96, 10]],
+  "peito_giro": [[0, 2], [1.6, 2], [1.95, -10], [2.2, -13], [2.9, -10], [3.9, -4], [4.6, 0], [7.5, 0], [7.9, 4], [8.75, 4], [9.0, -9], [9.96, -7]],
+  "peito_inclina": [[0, 8], [1.45, 8], [1.6, -3], [1.95, 7], [2.6, 4], [2.9, -2], [3.9, -1], [4.6, 5], [5.6, 5], [6.5, 7], [6.7, 2], [6.95, 6], [7.4, 5], [7.9, 9], [8.75, 8], [8.98, 2], [9.6, 7], [9.96, 8]],
+  "quadril_giro": [[0, 0], [1.75, 0], [2.15, -6], [3.0, -5], [4.2, 0], [8.85, 0], [9.2, -5], [9.96, -4]],
+  "raiz_cm": [[0, -1.5], [0.6, -1], [1.1, -1.8], [1.46, -1.6], [1.54, -3], [1.66, 1], [1.9, -4], [2.3, -3], [2.8, -1], [3.06, -2], [3.4, -0.6], [4.5, -2], [5.6, -3.5], [6.6, -5], [6.74, -3], [7.0, -4.6], [7.6, -1.5], [8.0, -2.5], [8.8, -2.2], [8.98, -4], [9.3, -2.5], [9.96, -3]],
+  "ombros_cm": [[0, 0.6], [1.48, 0.5], [1.62, 3], [2.1, 2.4], [2.8, 1.5], [3.9, 0.8], [4.6, 1.2], [5.8, 2], [6.05, 2.6], [6.2, 2], [6.36, 2.6], [6.55, 2], [6.7, 3.4], [7.0, 1.8], [7.5, 0.4], [8.75, 0.4], [8.95, 2.6], [9.5, 1.6], [9.96, 1.4]],
+  "respira": [[0, 0.5], [0.5, 1], [1.2, 0.2], [1.45, 0.3], [1.6, 1], [2.2, 0.7], [2.72, 1], [3.85, 0.45], [5.45, 0.05], [5.95, 0.5], [6.05, 0.35], [6.2, 0.55], [6.36, 0.4], [6.7, 1], [7.2, 0.3], [7.6, 0.6], [8.4, 0.25], [8.9, 0.7], [9.6, 0.2], [9.96, 0.4]],
+  "arrepio": [[0, 0], [1.45, 0], [1.65, 0.7], [2.6, 0.4], [4, 0], [9.96, 0]],
+  "cauda_giro": [[0, -9], [0.45, 9], [0.9, -9], [1.35, 8], [1.6, 0], [2.6, 0], [3.1, -5], [3.7, 4], [4.6, -2], [5.8, 0], [7.4, 0], [7.8, 8], [8.2, -8], [8.6, 7], [8.85, 0], [9.2, 0], [9.5, 9], [9.75, -9], [9.96, 5]],
+  "cauda_sobe": [[0, 8], [1.45, 8], [1.65, 20], [2.3, 10], [3.5, 6], [4.8, -2], [5.8, -9], [7.2, -10], [7.8, 6], [8.7, 6], [8.9, 13], [9.4, 8], [9.96, 9]]
+ }
+}

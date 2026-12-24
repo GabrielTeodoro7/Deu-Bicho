@@ -159,7 +159,7 @@ def dom(rng, dens=.5):
     c.h.append(np.array(b, np.float32)); return c
 # ---------------------------------------------------------------- ossos e pesos
 def ossos_d():
-    B = ossos_()
+    B = ossos_(1, G.TP)
     for s, n in ((1, 'E'), (-1, 'D')):
         for k in range(4): B['dedo%d%s' % (k, n)] = ('mao'+n, tuple(A(*DED[k][0])*A(s, 1, 1)), tuple(A(*DED[k][2])*A(s, 1, 1)))
     B['lata'] = ('maoE', tuple(LATA), tuple(LATA+A(-.03, 0, 0))); return B
@@ -170,7 +170,7 @@ def pesos_d(nome, P, B):
     s = z-LIN(P[:, 0])-.004
     if nome == 'Dentes': k = (z-LIN(P[:, 0]) < -.0095)*1.; W[:, ix['queixo']] = k; W[:, ix['cabeca']] = 1-k; return W
     if nome == 'Cabeca': k = sm(.62, .7, z); j = sm(.0012, -.0012, s)*sm(-.085, -.13, P[:, 1])*sm(.066, .05, np.abs(P[:, 0]))*(z > .7); W[:, ix['cabeca']] = k*(1-j); W[:, ix['queixo']] = k*j; W[:, ix['peito']] = 1-k; return W
-    if nome in ('Rabo', 'Garra'): w = pesos_(nome, P, ossos_()); W[:, :w.shape[1]] = w; return W
+    if nome in ('Rabo', 'Garra'): w = pesos_(nome, P, ossos_(1, G.TP)); W[:, :w.shape[1]] = w; return W
     q = mir(P); lado = P[:, 0] > 0
     if nome in ('Manga', 'RiscaManga', 'Punho', 'Abotoadura', 'Maos'):
         ax = un(A(.0245, -.0305, -.1)); t = (q-A(.212, .008, .42))@ax; co = sm(-.034, .034, (q-A(.212, .008, .42))@un(ax+un(A(.092, -.007, -.158)))); om = sm(.115, .165, q[:, 0]+.45*(.578-z)); mo = sm(.098, .125, t) if nome == 'Maos' else 0*t

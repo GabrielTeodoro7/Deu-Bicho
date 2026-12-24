@@ -63,7 +63,7 @@ struct Player {
         }
       }
       for (int i=1;i<g.Humans;++i) if (g.Crew[i].Fallen() && (g.Crew[i].helper<=0) && Dock::Manhattan(me.cell,g.Crew[i].cell)<8) { friendly=i; goal=g.Crew[i].cell; }
-      for (int i=1;i<g.Humans;++i) if (friendly<0 && g.Caged(i) && g.Crew[i].helper<=0 && Dock::Manhattan(me.cell,m.Cage())<8 && Dock::Manhattan(known,m.Cage())>4) { friendly=i; goal=Dock::Neighbor(m.Cage(),Dock::Down); }
+      for (int i=1;i<g.Humans;++i) if (friendly<0 && g.Caged(i) && g.Crew[i].online && g.Crew[i].helper<=0 && Dock::Manhattan(me.cell,m.Cage())<8 && Dock::Manhattan(known,m.Cage())>4) { friendly=i; goal=Dock::Neighbor(m.Cage(),Dock::Down); }
     }
     // Same human limits as the rehearsal: .8 s to react, no sight through shelves, one bad turn in four.
     since=danger ? since+1 : 0;

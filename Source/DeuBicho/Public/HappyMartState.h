@@ -171,7 +171,7 @@ public:
     UFUNCTION(Exec) void Isca(); // stand in front of the Fiscal
     UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
     UFUNCTION(Exec) void Filmar(); // testing: 15 pictures a second into Saved/Filme.mjpeg
-    UFUNCTION(Exec) void Prova(); // testing: the ten seconds of Sneaky in Rules/Prova.h, filmed
+    UFUNCTION(Exec) void Prova(const FString& Quem); // testing: ten seconds of one of the four out of Rules/Prova.h, filmed. No name takes whoever is on the map
     UPROPERTY() TObjectPtr<class AMartProof> Proof;
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
     UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food

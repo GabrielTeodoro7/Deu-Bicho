@@ -79,6 +79,8 @@ public:
     void Scare(); // points the stage camera at his face
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UObject>> Furs; // strands and their bindings, so the packaged game brings them
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Hair;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USkeletalMesh>> Breeds; // by hero, all on the raccoon's skeleton
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Butcher;

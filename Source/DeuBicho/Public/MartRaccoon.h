@@ -50,6 +50,10 @@ public:
     void Look(const FVector* At, float Most, float Dt); // null looks ahead again
     const UAnimSequence* Arms = nullptr; // replaces the arms of whatever is playing
     float ArmsWeight = 0, ArmsAt = 0; // seconds into that clip
+    const UAnimSequence* ArmsWere = nullptr; // the gesture before it, and how far the change from one to the other has come
+    float ArmsWereAt = 0, ArmsMix = 1;
+    struct FTouch { FName Bone; FVector Offset = FVector::ZeroVector; int32 Hand = 0; float Power = 0; } Touch; // fingertips on a spot of his own body; the offset is of the body at rest
+    int32 Build = INDEX_NONE; // which of the measured bodies in Rules/Bodies.h: his arms do not go through it
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;

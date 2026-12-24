@@ -359,7 +359,7 @@ private:
     }
     return best;
   }
-  int Locked(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Caged(i)) return g.Crew[i].cell; return -1; }
+  int Locked(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Caged(i) && g.Crew[i].online) return g.Crew[i].cell; return -1; }
   // As close to the room as it can be without him seeing it: the moment he leaves, it is there.
   int Lurk(const Dock::FFloor& floor,int room) const {
     int best=-1,least=999;

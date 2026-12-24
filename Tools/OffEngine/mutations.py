@@ -15,7 +15,11 @@ for file,old,new,case in [
     ('HeistSession','t.prison=prison;', 't.prison=0;', 'HeistSession'),
     ('HeistSession','if (Emergency) Score/=2;', 'if (Emergency) Score*=1;', 'HeistSession'),
     ('HeistSession','(1u<<i)|(1u<<friendly)', '(1u<<i)', 'HeistSession'),
-    ('HeistSession','escaped==Humans && !carried', 'escaped==Humans', 'HeistSession')]:
+    ('HeistSession','{ Collect(i); continue; }','{ Die(i); continue; }','HeistSession'),
+    ('HeistSession','(Cage<0 || t.state!=S::Captured) && ','','HeistSession'),
+    ('HappyMart','const Dock::FFloor mine=Around(gate);','const Dock::FFloor mine=floor;','HappyMart'),
+    ('HeistSession','escaped==Humans && !carried', 'escaped==Humans', 'HeistSession'),
+    ('Rules/Limbs','pass<6','pass<0','Limbs')]:
     with TemporaryDirectory() as tmp:
         root=Path(tmp)
         shutil.copytree(src/'Public',root/'include')

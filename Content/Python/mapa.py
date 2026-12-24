@@ -8,10 +8,34 @@ def importar(nome, ext='glb', ossos=None):
     d = '/Game/Modelos/' + nome; f = os.path.join(RAIZ, 'Modelos', nome + '.' + ext); disco = os.path.join(RAIZ, 'Content', 'Modelos', nome)
     datas = [os.path.getmtime(os.path.join(p, x)) for p, _, l in os.walk(disco) for x in l if x.endswith('.uasset')]
     if not datas or max(datas) < os.path.getmtime(f):
+        if datas and nome in ('Fiscal', 'Corrente'): L.new_level('/Game/Mapas/Vazio') if not E.does_asset_exist('/Game/Mapas/Vazio') else L.load_level('/Game/Mapas/Vazio'); unreal.log('REFAZ %s: apagado %s' % (nome, E.delete_directory(d)))   # esqueleto novo por cima do velho sai sem cabeca; em nivel vazio ninguem segura os assets, e o mapa e remontado inteiro
         t = unreal.AssetImportTask(); t.filename = f; t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = True
         if ossos: k = unreal.InterchangeGenericAssetsPipeline(); k.common_skeletal_meshes_and_animations_properties.set_editor_property('skeleton', ossos); o = unreal.InterchangePipelineStackOverride(); o.add_pipeline(k); t.options = o   # outro corpo, mesmo esqueleto: os clipes servem
         T.import_asset_tasks([t])
     return [E.load_asset(a) for a in E.list_assets(d, True)]
+def velho(nome):
+    f = os.path.join(RAIZ, 'Modelos', nome + '.glb'); disco = os.path.join(RAIZ, 'Content', 'Modelos', nome); datas = [os.path.getmtime(os.path.join(p, x)) for p, _, l in os.walk(disco) for x in l if x.endswith('.uasset')]
+    return bool(datas) and max(datas) < os.path.getmtime(f)
+def material_pelo():
+    p = '/Game/Materiais/M_HM_Pelo'
+    if E.does_asset_exist(p): return E.load_asset(p)
+    m = T.create_asset('M_HM_Pelo', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_HAIR); m.set_editor_property('used_with_hair_strands', True); a = ML.create_material_expression(m, unreal.MaterialExpressionHairAttributes, -600, 0)
+    next((s for s in ('BaseColor', 'Base Color', 'Color') if ML.connect_material_property(a, s, P.MP_BASE_COLOR)), None)
+    for v, prop, y in ((.55, P.MP_ROUGHNESS, 300), (.25, P.MP_SPECULAR, 400)): k = ML.create_material_expression(m, unreal.MaterialExpressionConstant, -600, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', prop)
+    ML.recompile_material(m); E.save_loaded_asset(m); return m
+def veste(nome, corpo):
+    """cada parte com o seu material, e os fios do .pelo presos na malha"""
+    l = corpo.get_editor_property('materials'); tec, bri, cou = material('M_HM_BichoTecido', None, .8), material('M_HM_BichoBrilho', None, .08), material('M_HM_BichoCouro', None, .42)
+    antes = [m.get_editor_property('material_interface') for m in l]
+    for m in l: s = str(m.get_editor_property('material_slot_name')).lower(); m.set_editor_property('material_interface', bri if any(k in s for k in ('olho', 'nariz', 'dente', 'boca')) else cou if any(k in s for k in ('couro', 'plastico', 'metal', 'lata')) else tec)
+    if antes != [m.get_editor_property('material_interface') for m in l]: corpo.set_editor_property('materials', l); E.save_loaded_asset(corpo)
+    SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    if SK.get_lod_count(corpo) < 3: unreal.log('LOD %s %s' % (nome, SK.regenerate_lod(corpo, 3, False, False))); E.save_loaded_asset(corpo)      # antes dos fios: a ligacao guarda um por nivel
+    malha_ = os.path.join(RAIZ, 'Content', *corpo.get_path_name().split('.')[0].split('/')[2:]) + '.uasset'; d = '/Game/Modelos/' + nome; f = os.path.join(RAIZ, 'Modelos', nome + '.pelo'); ga = os.path.join(RAIZ, 'Content', 'Modelos', nome, 'G_%s.uasset' % nome)
+    if not os.path.exists(f) or not hasattr(unreal, 'MartFur'): unreal.log_warning('PELO %s falta' % nome); return []
+    if not os.path.exists(ga) or os.path.getmtime(ga) < max(os.path.getmtime(f), os.path.getmtime(malha_)):
+        [E.delete_asset(d + '/' + x + nome) for x in ('GB_', 'G_') if E.does_asset_exist(d + '/' + x + nome)]; unreal.MartFur.grow(f, d, nome, corpo)
+    r = [E.load_asset(d + '/' + x + nome) for x in ('G_', 'GB_')]; unreal.log('PELO %s no jogo: %s' % (nome, [bool(x) for x in r])); return [x for x in r if x]
 def material(nome, base, rugo, brilho=0, molhado=False):
     """base: textura, cor (r,g,b) ou None para cor de vertice"""
     p = '/Game/Materiais/' + nome
@@ -35,9 +59,14 @@ def grade():
 def montar():
     for z in (os.path.join(RAIZ, 'Modelos', n) for n in ('Sons.zip', 'Sons4.zip', 'Sons5.zip', 'Falas.zip')):   # muitos arquivos pequenos viajam juntos
         if os.path.exists(z): zipfile.ZipFile(z).extractall(os.path.dirname(z)); os.remove(z)
+    QUATRO = ('Guaxinim', 'Chonky', 'Sneaky', 'Sparky')
+    if any(velho(n) for n in QUATRO):      # corpo novo: esqueleto, clipes, fios e ligacao velhos saem juntos, senao o pelo fica para tras
+        if E.does_asset_exist('/Game/Mapas/Prova'): L.load_level('/Game/Mapas/Prova')
+        unreal.SystemLibrary.collect_garbage(); [E.delete_directory('/Game/Modelos/' + n) for n in QUATRO]
     loja, fis, gua, aco, man = importar('Loja'), importar('Fiscal'), importar('Guaxinim'), importar('Acougueiro'), importar('Manequim')
     pe_ = lambda l: next(m for m in l if isinstance(m, unreal.SkeletalMesh)); ossos = pe_(gua).skeleton; bichos = [gua] + [importar(n, ossos=ossos) for n in ('Chonky', 'Sneaky', 'Sparky')]
     for l in bichos: unreal.log('BICHO %s esqueleto %s' % (pe_(l).get_name(), 'certo' if pe_(l).skeleton == ossos else 'ERRADO ' + str(pe_(l).skeleton)))
+    fios_ = [x for n, l in zip(QUATRO, bichos) for x in veste(n, pe_(l))]
     tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
     ach = lambda s: next(t for n, t in tex.items() if s in n)
     mats = {'cor': material('M_HM_Cor', None, .55), 'rotulo': material('M_HM_Rotulo', ach('Rotulo'), .38), 'placa': material('M_HM_Placa', ach('Placa'), .5, .6), 'luz': material('M_HM_Luz', None, .5, 14)}
@@ -190,6 +219,8 @@ def montar():
     cl = clipes(gua, '', ('Parado', 'FurtivoParado', 'Andar', 'Correr', 'Furtivo', 'Ar', 'Caido', 'Rastejar', 'Cair', 'Levantar', 'Pegar', 'PegarPrateleira', 'Apanhar', 'Mancar', 'Cocar', 'Tremer', 'Ofegar', 'Segurar', 'Puxado')) + clipes(fis, 'F_', ('Andar', 'Correr', 'Procurar', 'Perceber', 'Bote', 'Quadrupede', 'Espiar', 'Tropecar', 'Arrastar', 'Debrucar', 'Agarrar', 'ProtegerOlhos', 'Incomodo', 'Rebocar', 'Grade', 'BaterGrade', 'Imovel')) + clipes(aco, 'A_', ('Andar', 'Trabalhar', 'Escutar', 'Tatear', 'Golpe')) + clipes(promo, 'P_', ('Parada', 'Andar', 'Oferecer', 'Gritar', 'Sorrir')) + clipes(pend, 'T_', ('Parado', 'Andar', 'Descer', 'Agarrar')) + clipes(importar('Dom'), 'D_', ('Sentado', 'Falar1', 'Falar2', 'Cheirar', 'Risada')) + clipes(man, 'M_', ('Pose0', 'Pose1', 'Pose2', 'Pose3', 'Pose4', 'Pose5', 'Assomar', 'Golpe', 'Andar'))
     FILME = ('AbrirPorta', 'Acenar', 'AjustarMochila', 'Alongar', 'Apontar', 'BaterLanterna', 'Beliscar', 'Comemorar', 'Congelar', 'CruzarBracos', 'Digitar', 'Dirigir', 'EmpurrarMala', 'Encantado', 'Espiar', 'FalarBravo', 'FalarCalmo', 'Joelhos', 'JoelhosGrito', 'LevantarMao', 'MaoCentro', 'Negar', 'OlharTras', 'PassoDramatico', 'Rir', 'RirSentado', 'Sacolejo', 'Sentado', 'VerLanterna')   # atuacao; quem ainda nao existe no GLB fica de fora e o filme avisa
     tem_ = {a.get_name() for a in gua if isinstance(a, unreal.AnimSequence)}; cl += clipes(gua, '', [n for n in FILME if any(t.endswith(n) for t in tem_)]); unreal.log('CLIPES DO FILME faltam %s' % [n for n in FILME if not any(t.endswith(n) for t in tem_)])
+    MENU_ = ('Menu0', 'Menu1', 'Menu2', 'Menu3'); cl += clipes(gua, '', [n for n in MENU_ if any(t.endswith(n) for t in tem_)]); do_f = {a.get_name() for a in fis if isinstance(a, unreal.AnimSequence)}   # tela inicial: o Fiscal toca o ciclo inteiro num clipe so; as quatro partes entram se ele faltar
+    f_menu = [n for n in ('Menu',) if any(t.endswith(n) for t in do_f)] or [n for n in ('MenuEspreita', 'MenuMao', 'MenuVira', 'MenuRecua') if any(t.endswith(n) for t in do_f)]; cl += clipes(fis, 'F_', f_menu); unreal.log('CLIPES DO MENU %s' % [n for n, _ in cl if 'Menu' in n])
     vest = {q.get_name(): q for q in importar('Titulo')}
     # pecas dos filmes: a van, a cozinha e a rua. Cada GLB tem o seu atlas
     def vidro_(m, no):
@@ -214,7 +245,9 @@ def montar():
             E.save_loaded_asset(m); FS[n] = m
     unreal.log('FILME pecas %s' % sorted(FS))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage'); a.set_editor_property('pieces', list(FS.values())); a.set_editor_property('piece_names', list(FS))
-    for k, v in dict(breeds=[pe_(l) for l in bichos], noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiBone', 'SM_TiOculos', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
+    for k, v in dict(breeds=[pe_(l) for l in bichos], furs=fios_, hair=material_pelo(), noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiBone', 'SM_TiOculos', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
+    try: a.set_editor_property('menu_icons', [figura('MenuIc%02d' % i) for i in range(1, 10)])   # Continuar ... Sair, na ordem de 05_Icones
+    except Exception as e: unreal.log_warning('MENU icones: %s' % e)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)
     f = A.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); f.component.set_fog_density(.03); f.component.set_volumetric_fog(True)
     pp = A.spawn_actor_from_class(unreal.PostProcessVolume, V(0, 0, 0)); pp.set_editor_property('unbound', True); s = pp.get_editor_property('settings')
