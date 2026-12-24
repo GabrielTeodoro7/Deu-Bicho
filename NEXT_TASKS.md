@@ -1,62 +1,69 @@
 # Próximas tarefas
 
-Em ordem. Cada item só fecha com: testes fora da engine passando, compilação, visto na engine (foto ou filme), commit no remoto, CI verde e `DEVELOPMENT_STATE.md` atualizado.
+Em ordem. Pedidos do autor, provas e conflitos: [PEDIDOS.md](PEDIDOS.md). Cada item só fecha com: testes fora da engine passando, compilação, visto na engine (foto ou filme), commit no remoto, CI verde e `DEVELOPMENT_STATE.md` atualizado.
 
-## Ciclo atual
-### 1. Sala do Fiscal
-Cômodo fechado atrás do açougue, células (0,0) a (1,1). Entradas: pelo corredor em (1,1)|(2,1) e pela parede fria em (0,1)|(0,2).
-- [ ] Uma jaula só, dentro da sala. Nada no canto (16,0).
-- [ ] Rota, visão e corpos não atravessam as duas paredes finas; monstros e bots entram e saem pelas portas.
-- [ ] O Fiscal arrasta alguém até a jaula sem travar; um amigo e um bot conseguem resgatar.
-- [ ] Taxa de vitória da simulação perto da anterior; se mudar, explicar.
-- [ ] Parede que se vê = parede que barra. Mesa, crachás, luz vermelha, placa, teto baixo que caiba o Fiscal.
+## Até a demonstração jogável
+### 1. Base compilada (`compilacao`, com a sessão principal)
+- [ ] Rodada de 24/12 integrada; `run.sh` inteiro passa.
+- [ ] `Result: Succeeded` na 5.9 com tudo de `2b0eea7` em diante na cópia do PC.
+- [ ] `py mapa.py`, Play, `Noite 1`, log sem erro.
 
-### 2. Menu do título
-Cena 3D do jogo como a arte do autor: noite, asfalto molhado, mercado com letreiro vermelho, vulto do Fiscal no vidro, quatro guaxinins escondidos.
-- [ ] Logo no alto, GATEON GAMES à esquerda, faixa de ícones: jogar, parceiros, criar sala, entrar, ajustes, sair.
-- [ ] Funciona com mouse e teclado. Digitar endereço, avisos e lista da sala continuam funcionando.
-- [ ] Personagens se mexem. FPS do título medido.
+### 2. Rosto e corpo dos quatro (`arte`, `engine`)
+- [ ] Ossos novos nos quatro GLB; os 54 clipes continuam valendo.
+- [ ] Sem olho saltado, sem pelo espetado no rosto, sem mão rígida. Foto ao lado de `02_Equipe`; FPS medido com o pelo em fios nos quatro.
+- [ ] Piscar, olhar, sobrancelha, orelha e cauda vistos no jogo; sem o osso, nada quebra.
 
-## Depois
-### 3. Toca jogável
-Depois do resultado, o grupo vai andando para a toca (sala fechada de 350 x 560 cm, colisão no C++).
-- [ ] Todos entram, inclusive quem foi pego. O anfitrião leva a sala junto.
-- [ ] Mesa que divide a comida; despensa que mostra o que sobrou.
-- [ ] Quadro da dívida que começa como cobrança e vira investigação com as pistas e escolhas.
-- [ ] Falar com a família. Rever fita e pistas.
-- [ ] Costura da Dona Filó, paga com comida da despensa: meias de lã (correr soa como andar, 8), mochila reforçada (metade do peso, 6), cachecol (frio na metade da velocidade, 4), bolso de parafusos (+2 arremessos, 3). Salvo à parte e aplicado pelo servidor.
-- [ ] A porta abre a noite seguinte. Sair do jogo aqui não perde nada.
+### 3. O Fiscal (`arte`, `engine`)
+- [ ] Rosto assusta de perto e muda conforme o que ele faz.
+- [ ] Filme do golpe à jaula: mão presa ao braço, corrente que não estica, curva e porta.
 
-### 4. Conforto e acessibilidade
-- [ ] Controle (gamepad) em toda a partida e nos menus.
-- [ ] Trocar teclas; tamanho da legenda; legenda de sons importantes com direção; reduzir clarões e tremor.
+### 4. Menu de 20 s (`cenario`, `engine`)
+- [ ] Lista à esquerda, com criar e entrar em sala dentro de Jogar com amigos. Sem campanha salva, destacar Nova campanha.
+- [ ] Ciclo inteiro filmado, sem emenda visível, 16:9 e ultrawide; legível em 1280x720; FPS medido.
+- [ ] Teclado, mouse e controle. Câmera calma reduz o movimento.
 
-### 5. Espectador que escolhe
-- [ ] Trocar de amigo com A e D, ver o nome, voltar sozinho quando for resgatado ou o amigo cair.
+### 5. Vozes novas (`narrativa-som`, geração só com a sessão principal)
+- [ ] Uma voz fixa por personagem. Cena de 30 s com os quatro, ouvida e aprovada pelo autor **antes** da troca.
+- [ ] Nenhuma palavra cortada; duração real em `Voices.h`; `CinemaHarness` passa.
+- [ ] As 16 falas do estacionamento sem gravação.
 
-### 6. O jogador tropeça e se desequilibra
-- [ ] Correr no molhado, no gelo ou contra caixa e carrinho derruba com animação própria, faz barulho e pode soltar o que está na mão.
-- [ ] Previsível: o jogador entende por que caiu. Não acontece parado nem agachado. Os bots seguem a mesma regra.
+### 6. Episódio 1 inteiro (`narrativa-som`, `engine`)
+- [ ] Os cinco filmes vistos até o fim, com pular e rever, sozinho e com bots.
+- [ ] Estacionamento jogado: van, carrinhos, prontidão, primeiro sinal do Fiscal.
+- [ ] Legenda na cor do personagem: Chonky amarelo, Sneaky verde (`Ink4` está trocado).
 
-### 7. Sala de monitores
-- [ ] Usar a segurança mostra as câmeras do mercado; quem olha fica vulnerável; avisar os amigos é útil.
+### 7. Noite 1 provada (`regras`, `engine`)
+- [ ] Luz no rosto cega; nas costas, no braço ou pela parede, não.
+- [ ] Fiscal volta à jaula; resgate por pessoa e por bot.
+- [ ] Um filme por monstro com aviso, ataque e fuga, inclusive o Pendurado com a lanterna.
+- [ ] `Susto 1-14` e `Evento 1-10` vistos.
+- [ ] Equipe ganha mais que quem vai sozinho, também no Difícil e na Black Friday.
 
-### 8. Reconexão provada
-- [ ] Cair e voltar com o mesmo guaxinim, mochila e estado, em duas cópias. Decidir quem controla o guaxinim nesse intervalo.
-- [ ] Repetir entre duas máquinas (precisa do Gabriel e de um amigo).
+### 8. Rede (`engine`, `compilacao`)
+- [ ] `testar_rede.py` com o código atual, do estacionamento à noite seguinte.
+- [ ] Cair e voltar com o mesmo guaxinim e mochila; decidir entre bot assumir (pedido do autor) e a regra em edição, que leva para a jaula em 15 s.
+- [ ] Dois PCs, voz ligada (precisa do Gabriel e de um amigo).
 
-### 9. Capítulo 2: Mercadinho da Esquina
-Primeiro lugar novo. Só entra com mecânica e criatura próprias (HISTORIA.md): achar o item certo da lista e o Cliente das 23h.
-- [ ] Regras com suíte própria, mapa, criatura com aviso e fuga, som, e a campanha leva para lá.
-- [ ] Capítulos 3 a 7 depois, um de cada vez, com o mesmo critério.
+### 9. Conforto e cupom (`engine`)
+- [ ] Volumes de música, efeitos, falas e voz; trocar teclas; legenda de sons com direção.
+- [ ] Espectador escolhe quem ver.
+- [ ] Relatório vira cupom do HappyMart e salva um PNG no PC, só quando a pessoa pedir.
 
-## Fila
-Bots usando carrinho; prateleira que tomba; replay da noite; van na doca; dificuldade; efeitos por comida; seleção de capítulo; créditos.
+### 10. Demonstração (`compilacao`, `revisor`)
+- [ ] Executável de 10 a 15 minutos; média, mínimo e 1% low em 1080p.
+- [ ] Licença de cada som, voz e fonte anotada.
+- [ ] Alguém de fora joga sem ajuda.
+
+## Logo depois, nesta ordem
+Física de quatro produtos (ovo, óleo, lata, refrigerante); Bolo da Volta; acidentes com carrinho e o jogador que tropeça; o Imitador como criatura; replay das câmeras e sala de monitores; toca maior, com costura, fotos e oficina.
+**Só então** o Mercadinho da Esquina com o Cliente das 23h, e um mapa por vez.
 
 ## Já existe, não refazer
-Pular (Espaço), ordens aos bots (1 a 6, 0), legendas das cenas, sala para 4, entrada atrasada, voz por proximidade no código.
+Pular, ordens aos bots (1 a 6, 0), sala para 4, entrada atrasada, controle, legenda em três tamanhos, menos clarões, quatro modos, Sala do Fiscal, corrente, relatório com conquistas, trecho andável da toca, rever filmes na pausa.
 
 ## Precisa do Gabriel
-- Jogar uma noite e dizer onde ficou difícil, chato ou sem medo; ouvir os sons.
+- Dizer se Pesadelo é um modo novo ou o Difícil com outro nome.
+- Ouvir e aprovar a cena de 30 s das vozes; autorizar qualquer gasto de créditos.
+- Jogar uma noite e dizer onde ficou difícil, chato ou sem medo.
 - Testar a sala com um amigo em outro PC.
 - Decidir a ordem de união das PRs empilhadas até `main`.

@@ -1,9 +1,12 @@
 # Estado real do desenvolvimento
 
-Atualizado em 23/12/2026. Etapa: protótipo funcional a caminho da vertical slice.
-**Último commit validado:** `a4ea489` em `claude/happymart-evacuacao-arte` (PR #27, rascunho). Compilado na UE 5.9, empacotado, CI verde.
-**Executável desse commit:** autoteste de 150 s sem erros, média 70 FPS, mínimo 49 (RTX 3060, 1280x720).
-**Próxima ação:** ver o topo de [NEXT_TASKS.md](NEXT_TASKS.md).
+Atualizado em 24/12/2026. Etapa: protótipo funcional a caminho da vertical slice.
+**Último commit no remoto:** `d17ad6f` em `claude/happymart-evacuacao-arte` (PR #27, rascunho). O anterior, `23e08d2`, tem CI verde.
+**Compilação na 5.9:** `d17ad6f` registra compilação e o pelo em fios visto num mapa de teste. Falta confirmar se os filmes e as regras de `2b0eea7` e `23e08d2` foram juntos.
+**Última medição:** `a4ea489`, autoteste de 150 s, média 70 FPS, mínimo 49 (RTX 3060, 1280x720).
+**Próxima ação:** ver o topo de [NEXT_TASKS.md](NEXT_TASKS.md). Pedido por pedido: [PEDIDOS.md](PEDIDOS.md).
+
+"Visto" vem do registro de cada commit e das fotos do jogo.
 
 ## Funciona e foi visto na engine
 - Andar, correr, agachar, pular; primeira pessoa com lanterna; terceira pessoa na captura; armários e esconderijos.
@@ -12,35 +15,45 @@ Atualizado em 23/12/2026. Etapa: protótipo funcional a caminho da vertical slic
 - O Fiscal: vê, ouve, avisa, dá o bote, arrasta, aprende esconderijos, corta a luz.
 - O Manequim, o Açougueiro, a Promotora e o Pendurado (desce, sacode).
 - Resgate, carregar, kit, debater-se, abrir a jaula, inclusive com o Fiscal ocupado longe.
+- Sala do Fiscal, jaula única, corrente no arrasto, luz ligada e desligada.
 - Parceiros da máquina (0 a 3) com personalidade e as ordens 1 a 6 e 0.
-- Câmara fria: cortina, dentes batendo, ferida de frio, bafo.
-- Memória do mercado: sangue, placa, carrinhos e marcas na noite seguinte.
-- Título, pausa com volume, sensibilidade, campo de visão, câmera calma e gráficos; legendas das cenas e falas dos parceiros.
+- Câmara fria e memória do mercado.
+- Título em 3D (versão antiga) com os quatro guaxinins, escolha de personagem e pausa com ajustes.
 - Família na toca, escritório do Dom, dívida e mesa que divide a comida, como cenas e telas.
-- Duas cópias do executável no mesmo PC: o convidado andou, entregou, foi pego e arrastado; a noite seguinte abriu para os dois.
+- Duas cópias do executável no mesmo PC, em `a4ea489`: o convidado andou, entregou, foi pego e arrastado; a noite seguinte abriu para os dois.
 
-## Escrito e testado fora da engine, sem confirmação dentro dela
-- Quatro finais: só um foi visto na engine.
-- Conversas, pistas e escolhas da campanha inteira.
-- Volta do mesmo jogador à sala (`Rejoin`) e entrada atrasada no lugar de um parceiro.
+## Compilado, não visto
+- Quatro modos na partida, estacionamento com van e prontidão, trecho andável da toca, conquistas.
+- 14 sustos, 10 eventos da noite (um deles, o falso amigo), relatório do desastre, HUD em cupom.
+- Controle, menos clarões, legenda em três tamanhos.
+
+## Testado fora da engine, sem confirmação dentro dela
+- Filmes do episódio 1 na versão atual: abertura, entrada, fuga, volta e gancho do Dom.
+- Últimas ligações da luz no rosto, varrida, provocação na jaula e multa (`2b0eea7`).
+- Conversas, pistas, escolhas e finais: só um final foi visto.
 - Lanterna espantando o Pendurado no instante certo.
 
 ## Escrito, nunca testado de verdade
-- Voz por proximidade (sai da boca, perde força com a distância, gritar chama o Fiscal).
+- Voz por proximidade (sai da boca, abafa atrás de parede, gritar chama o Fiscal).
+- Volta do mesmo jogador à sala e entrada atrasada no lugar de um parceiro.
 - Sala entre máquinas diferentes; três e quatro humanos.
 
 ## Parcial
-- **Espectador:** quem morre ou escapa vê automaticamente o primeiro amigo ainda em jogo. Não escolhe quem ver.
+- **Espectador:** vê o primeiro amigo ainda em jogo. Não escolhe quem ver.
 - **Câmeras de segurança:** detectam e podem ser desligadas. Ninguém assiste às imagens.
-- **Acessibilidade:** legendas das cenas, câmera calma, sensibilidade, campo de visão. Falta controle, trocar teclas, tamanho da legenda, legenda de sons, reduzir clarões.
+- **Acessibilidade:** falta trocar teclas, volumes separados, legenda de sons e daltonismo.
 - **Campanha:** oito capítulos em texto, escolhas e dívida; um só lugar.
-- **Toca:** cenário das cenas, sem andar nela.
 - **Tropeço:** existe nos carrinhos com o Fiscal. O jogador não tropeça.
 - **Bots:** fazem quase tudo, mas não usam o carrinho.
 
 ## Falta
-Lugares próprios dos capítulos 2 a 7, equipamento com economia, prateleira que tomba, replay da fita, dificuldade, seleção de capítulo, créditos, controle.
+Lugares próprios dos capítulos 2 a 7, equipamento com economia, física por produto, Bolo da Volta, prateleira que tomba, replay, o Imitador como criatura, seleção de capítulo, personalização, créditos.
 
-## Em andamento agora, sem commit nem compilação
-- **Sala do Fiscal:** paredes entre células e jaula única nas regras. A bateria parou em `PromoterHarness` (linha 84) na execução de 23/12 às 10:40, com essa mudança.
-- **Menu novo:** só o logo extraído da arte do autor; a cena ainda não existe.
+## Em edição agora, sem commit nem compilação
+- **Rosto e corpo:** `MartFace.h` passa no `FaceHarness`; a ligação em `UMartAnim` e os ossos nos modelos estão em andamento.
+- **Fiscal:** modelo e clipes.
+- **Pelo em fios:** já com commit, só no mapa de teste, na Sneaky antiga. Falta ligar ao jogo e medir FPS.
+- **Queda de conexão:** depois de 15 s o Fiscal leva o guaxinim para a jaula, e quem volta é solto pelos amigos.
+- **Menu:** cena `MENU` e ciclo de 20 s (`menu_clipes.py`).
+- **Falas:** 143 do conjunto V9 em `Voices.h`. Serão trocadas pelas vozes novas que o autor pediu.
+- Testes em 24/12 com os arquivos em edição: `Face`, `Lobby`, `Cinema`, `Disaster` e `Scares` passam. `HeistSession` falhou no meio da edição e passou depois. A bateria inteira ainda não terminou limpa com os arquivos de hoje: rodar de novo antes do commit.
