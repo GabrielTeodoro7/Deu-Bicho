@@ -36,7 +36,7 @@ int main() {
   // A line here with no recording falls back to the made up voice. The number only changes when somebody records or writes one.
   int mute=0; const auto Voiced=[&](int who,const char* text) { for (const auto& t:Takes) if (t.who==who && !std::strcmp(t.text,text)) return; ++mute; std::printf("sem gravacao: %d \"%s\"\n",who,text); };
   for (const auto& t:Talks) { Voiced(t.who,t.line); if (t.other>=0) Voiced(t.other,t.answer); }
-  assert(mute==16);
+  assert(mute==1); // "Profissionais."
   // The sign: it takes a while, the first one is never him, and he is gone as soon as somebody really looks.
   int watchers=0, nights=4000;
   for (int n=1;n<=nights;++n) {

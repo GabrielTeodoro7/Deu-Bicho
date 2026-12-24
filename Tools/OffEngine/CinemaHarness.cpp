@@ -52,6 +52,7 @@ static void Check(const char* name,const FFilm& f,float low,float high) {
 }
 int main() {
   for (const auto& a:Takes) { assert(a.seconds>.2f && a.seconds<6 && Letters(a.text)<=90); for (const auto& b:Takes) assert(&a==&b || (std::strcmp(a.sound,b.sound) && (a.who!=b.who || std::strcmp(a.text,b.text)))); }
+  for (const auto& t:Takes) { const char* own[4]={"FalaBandit","FalaChonky","FalaSneaky","FalaSparky"}; assert(t.who>=0 && t.who<4 && !std::strncmp(t.sound,own[t.who],10)); } // nobody speaks with another's voice
   const auto zero=EpisodeZero();
   Check("episodio zero",zero,200,290);
   Check("entrada",TheEntrance(),25,75);
