@@ -131,6 +131,7 @@ public:
     UPROPERTY() TObjectPtr<AActor> Stars[4]; // the four of them on the title
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Cards; // one per deubicho::EMode
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Icons; // the title's strip, in order
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> MenuIcons; // MenuIc01 to 09, the title's list from Continuar to Sair
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Badges; // one per night, who he used to be
 
     float Fear = 0, Hurt = 0;
@@ -241,6 +242,19 @@ private:
     UPROPERTY() TObjectPtr<class ASkeletalMeshActor> Lurker; // TituloFiscal
     UPROPERTY() TObjectPtr<AActor> Beam; // TituloLanterna
     FVector LurkAt = FVector::ZeroVector;
+    FRotator LurkTurn = FRotator::ZeroRotator;
+    // The title's twenty seconds, see Title in MartFace.h.
+    UPROPERTY() TObjectPtr<UAnimSequence> Posing[5]; // the four and the Fiscal
+    UPROPERTY() TObjectPtr<AActor> Crumb; // TituloErvilha
+    UPROPERTY() TObjectPtr<AActor> Tin; // TituloLata
+    FTransform CrumbHome, TinHome;
+    FVector CrumbMid = FVector::ZeroVector, TinMid = FVector::ZeroVector, TinAxis = FVector::XAxisVector, SeatAt = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UAudioComponent> Drizzle; // rain, while the title is up
+    float CrumbThick = 1, TinThick = 1, TitleAge = 0, TitleWas = -1;
+    int32 TitleLap = 0, LurkAct = -1;
+    bool bSeated = false, bActs = false;
+    void Rehearse(); // finds who and what is on that stage
+    void Pace(); // a map without the new clips: he walks in front of the glass
     FRotator BeamAt = FRotator::ZeroRotator;
     FVector DimAt = FVector::ZeroVector;
     double DimEnd = 0;
@@ -268,7 +282,7 @@ private:
     double Flapped = 0;
     void HangCurtain();
     void ShowCurtain(float Dt);
-    void Haunt();
+    void Haunt(float Dt);
     FVector ButcherPos = FVector::ZeroVector;
     float ButcherYaw = 0;
     uint8 LastButcher = 0;
@@ -288,7 +302,7 @@ class DEUBICHO_API AMartHUD : public AHUD {
 public:
     virtual void DrawHUD() override;
 private:
-    int32 Trophies = -1;
+    int32 Trophies = -1, FilmsGot = 0; // read from the save when the menu opens
     float Unroll = 0; // the receipt in the corner
     float Scorch = 0; // how much of this player's light his face is taking
     double OutUntil = 0, HintAt = 0, FaceAt[4] = {-9, -9, -9, -9};

@@ -219,7 +219,9 @@ void AMartFilm::Move(int32 Who, EPlace Place, float Dt) {
     if (!A) return;
     const FSay* S = Line();
     const bool bMe = S && S->who == Who;
-    A->Mouth = bMe ? .25f + .6f * FMath::Abs(FMath::Sin(Clock * 9) * FMath::Sin(Clock * 3.7f)) : 0;
+    A->Mouth = bMe && Who >= 4 ? .25f + .6f * FMath::Abs(FMath::Sin(Clock * 9) * FMath::Sin(Clock * 3.7f)) : 0;
+    const auto Mood = deubicho::FaceOf(bMe ? int32(S->mood) : 0);
+    A->Face(Mood.face, Mood.power);
     const FVector Other = S && S->who < 4 && !bMe && !Troupe[S->who]->bHiddenInGame ? Troupe[S->who]->GetSocketLocation(TEXT("cabeca")) : FVector::ZeroVector;
     A->Look(Other.IsZero() || Who == deubicho::Role::Fiscal ? nullptr : &Other, 40, Dt);
 }
@@ -281,7 +283,11 @@ void AMartFilm::Cues() {
         if (S.at <= Last || S.at > Clock) continue;
         static const TCHAR* Throat[] = {TEXT("VozBandit"), TEXT("VozChonky"), TEXT("VozSneaky"), TEXT("VozSparky"), nullptr, TEXT("GuaFeliz"), TEXT("VozLocutor"), TEXT("VozDom")};
         if (S.who >= 8 || !Throat[S.who] ) continue;
-        if (USoundBase* Own = Stage->Spoken(S.who, UTF8_TO_TCHAR(S.text))) { UGameplayStatics::PlaySound2D(this, Own, 1); continue; } // the author's own performance
+        if (USoundBase* Own = Stage->Spoken(S.who, UTF8_TO_TCHAR(S.text))) { // his own recording, from his own mouth
+            auto* A = S.who < 4 ? Cast<UMartAnim>(Troupe[S.who]->GetAnimInstance()) : nullptr;
+            if (!A || !A->Speak(Own, 1, 1, nullptr, UTF8_TO_TCHAR(S.text))) UGameplayStatics::PlaySound2D(this, Own, 1);
+            continue;
+        }
         const int32 Kind = S.who < 4 ? int32(S.mood) + 1 : 1 + int32(S.at) % 2;
         Stage->Hear2D(*FString::Printf(TEXT("%s%d"), Throat[S.who], Kind), 0, .8f);
     }

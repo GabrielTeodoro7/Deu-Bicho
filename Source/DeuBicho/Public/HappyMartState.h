@@ -171,6 +171,8 @@ public:
     UFUNCTION(Exec) void Isca(); // stand in front of the Fiscal
     UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
     UFUNCTION(Exec) void Filmar(); // testing: 15 pictures a second into Saved/Filme.mjpeg
+    UFUNCTION(Exec) void Prova(); // testing: the ten seconds of Sneaky in Rules/Prova.h, filmed
+    UPROPERTY() TObjectPtr<class AMartProof> Proof;
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
     UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food
     UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
@@ -184,7 +186,7 @@ private:
     bool Watching(float Dt);
     void Roll(TArray<uint8> Which, TFunction<void()> Then = nullptr);
     void NextReel();
-    void Depart();
+    void Depart(bool bOpening = false); // bOpening: a new campaign tells the story again
     bool Park(float Dt);
     TArray<uint8> Programme;
     TFunction<void()> After;
@@ -251,9 +253,18 @@ public:
     bool bRead = false; // the disaster report comes before the table
     UFUNCTION(Server, Reliable) void ServerHero(int32 Who);
     UPROPERTY(Config) int32 Hardness = 1; // deubicho::EMode, the host's choice
-    int32 Button = 0, Chapter = 1; // the title's strip, and the night waiting behind it
-    static constexpr int32 Buttons = 7; // play, partners, how hard, open a room, join one, settings, quit
-    static FBox2D ButtonBox(int32 Which, float W, float H);
+    int32 Button = 0, Chapter = 1; // the row of the title's list, and the night waiting behind it
+    enum class EPage : uint8 { Main, Friends, Alone, Looks, Extras, Credits, Fresh };
+    enum class EDoes : uint8 { Continue, NewGame, Wipe, Friends, Alone, Looks, Extras, Settings, Credits, Quit, Back, OpenRoom, JoinRoom, LeaveRoom, Partners, Mode, Hero, Film };
+    struct FTitleItem { FString Name, Note; int32 Icon = -1; EDoes Does = EDoes::Back; int32 Arg = 0; bool bDead = false; };
+    TArray<FTitleItem> Items() const; // what the open page of the title offers
+    EPage Page = EPage::Main;
+    bool bSaved = false; // there is a night to go back to
+    int32 FilmsSeen = 0;
+    bool OnTitle() const;
+    void Flip(EPage To);
+    static float Strip(float H) { return H * .48f; } // the list lives in here, at the left of any screen
+    static FBox2D RowBox(int32 Which, float H);
     static FBox2D CardBox(int32 Which, int32 Picked, float W, float H);
     static int32 Quality();
     FString Notice;
