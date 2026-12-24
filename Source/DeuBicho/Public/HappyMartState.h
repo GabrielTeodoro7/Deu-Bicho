@@ -67,6 +67,7 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) int32 Bot = -1; // personality of a computer raccoon, -1 for people
     UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
     UPROPERTY(BlueprintReadOnly) float Gait = 1; // what water, load and who he is leave of his pace
+    UPROPERTY(BlueprintReadOnly) float Climb = 0; // 0 to 1 on a ladder the rules are taking him up
     UPROPERTY(BlueprintReadOnly) bool bSwept = false; // in the cage, and nobody saw him being dragged there
 };
 
@@ -150,6 +151,10 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) bool bDoorClosed = false;
     UPROPERTY(BlueprintReadOnly) bool bEmergency = false;
     UPROPERTY(BlueprintReadOnly) bool bFuse = false;
+    // The cage: any one of three ways opens it, see HappyMart::EWay.
+    UPROPERTY(BlueprintReadOnly) uint8 LockWays = 0;
+    UPROPERTY(BlueprintReadOnly) int32 CardHolder = -1; // -1: the card is still in the cold room
+    UPROPERTY(BlueprintReadOnly) bool bHatchOpen = false; // the panel's shortcut into his office
 };
 
 UCLASS(Config=Game)
@@ -174,6 +179,7 @@ public:
     UFUNCTION(Exec) void Prova(const FString& Quem); // testing: ten seconds of one of the four out of Rules/Prova.h, filmed. No name takes whoever is on the map
     UPROPERTY() TObjectPtr<class AMartProof> Proof;
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
+    UFUNCTION(Exec) void Planta(); // testing: fly about the empty store. Only from the title
     UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food
     UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
     UFUNCTION(Exec) void Presagio(int32 What); // testing: one omen now
@@ -184,6 +190,7 @@ private:
     double NextInputTime = 0;
     bool Home(float Dt);
     bool Watching(float Dt);
+    bool Survey(float Dt); // the flight of Planta
     void Roll(TArray<uint8> Which, TFunction<void()> Then = nullptr);
     void NextReel();
     void Depart(bool bOpening = false); // bOpening: a new campaign tells the story again
@@ -236,7 +243,13 @@ public:
     double ParkedAt = 0;
     const TCHAR* Before4 = TEXT(""); // the thing in reach there, and what E does to it
     const TCHAR* Verb4 = TEXT("");
-    static constexpr int32 MenuRows = 12;
+    static constexpr int32 MenuRows = 13;
+    static constexpr int32 Manual = 8; // Manual: the row that shows every command
+    bool bPad = false; // the last thing touched was a gamepad
+    FString Key(const TCHAR* Which) const; // what that key is called on what he is holding
+    FString Offer(bool& bLadder) const; // the one thing worth doing here, and whether it is taking hold of a ladder
+    bool bSurvey = false;
+    int32 Choice = 0; // the line under the cursor at the table, for who has no numbers
     int32 Extra = 0; // the film the menu offers
     // Films: the ones waiting, the one on screen, and what happens after the last.
     UPROPERTY() TObjectPtr<class AMartFilm> Movie;
@@ -244,7 +257,8 @@ public:
     UFUNCTION(Exec) void Cinema(int32 Which, float From = 0); // testing: 0 opening, 1 entrance, 2 escape, 3 home, 4 hook, 5 short entrance
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     UPROPERTY(Config) bool bMicOpen = true;
-    UPROPERTY(Config) int32 Buddies = 2; // computer raccoons in a solo game, 0 to 3
+    UPROPERTY(Config) int32 Buddies = 3; // computer raccoons in a solo game, 0 to 3
+    UPROPERTY(Config) int32 Settled = 0; // which defaults this machine has already been given
     UPROPERTY(Config) FString LastRoom; // the address typed last time
     UPROPERTY(Config) int32 Volume = 10;
     bool bMenu = false;
@@ -322,6 +336,7 @@ public:
     void Trip();
     void Apply(AMartController* Sender, EMartAction Action, int32 Target, uint8 Stance);
 private:
+    UPROPERTY() TObjectPtr<UMartSave> Save; // before the mission: a property more than 64 KB into the object does not fit the engine's tables
     deubicho::HappyMart Mission;
     TArray<TWeakObjectPtr<AMartController>> Slots;
     TArray<FUniqueNetIdRepl> Ids;
@@ -343,7 +358,6 @@ private:
     void Settle();
     void Audit(); // the disaster report
     void Write(const deubicho::Campaign& C);
-    UPROPERTY() TObjectPtr<UMartSave> Save;
     deubicho::Memory Tonight;
     deubicho::FDisaster Ledger;
     FVector Trail[4]{};

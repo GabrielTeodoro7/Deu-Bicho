@@ -148,12 +148,7 @@ void AMartYard::Stroll(int32 i) {
         const auto& S = deubicho::Strolls[k];
         if (Spot.Contains(k) || !deubicho::ClearWalk({float(P.X), float(P.Y)}, S)) continue;
         Spot[i] = k;
-        FBuddyMove Go;
-        const FVector To = Origin() + FVector(S.x, S.y, 0) - AMartStage::World(0, 0);
-        Go.x = To.X;
-        Go.y = To.Y;
-        Go.move = true;
-        M->Follow(Go);
+        M->Go(Origin() + FVector(S.x, S.y, 0));
         return;
     }
 }

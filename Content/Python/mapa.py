@@ -26,9 +26,11 @@ def material_pelo():
 def veste(nome, corpo):
     """cada parte com o seu material, e os fios do .pelo presos na malha"""
     l = corpo.get_editor_property('materials'); tec, bri, cou = material('M_HM_BichoTecido', None, .8), material('M_HM_BichoBrilho', None, .08), material('M_HM_BichoCouro', None, .42)
-    antes = [m.get_editor_property('material_interface') for m in l]
-    for m in l: s = str(m.get_editor_property('material_slot_name')).lower(); m.set_editor_property('material_interface', bri if any(k in s for k in ('olho', 'nariz', 'dente', 'boca')) else cou if any(k in s for k in ('couro', 'plastico', 'metal', 'lata')) else tec)
-    if antes != [m.get_editor_property('material_interface') for m in l]: corpo.set_editor_property('materials', l); E.save_loaded_asset(corpo)
+    novo = unreal.Array(unreal.SkeletalMaterial)       # a lista que o editor devolve e copia: sem gravar outra no lugar, os quatro saem brancos
+    for m in l: s = str(m.get_editor_property('material_slot_name')).lower(); k = m.copy(); k.set_editor_property('material_interface', bri if any(q in s for q in ('olho', 'nariz', 'dente', 'boca')) else cou if any(q in s for q in ('couro', 'plastico', 'metal', 'lata')) else tec); novo.append(k)
+    if [m.get_editor_property('material_interface') for m in l] != [m.get_editor_property('material_interface') for m in novo]: corpo.set_editor_property('materials', novo); E.save_loaded_asset(corpo, False)
+    errados = [str(m.get_editor_property('material_slot_name')) for m in corpo.get_editor_property('materials') if m.get_editor_property('material_interface') not in (tec, bri, cou)]
+    if errados: unreal.log_warning('CORES %s sem material: %s' % (nome, errados))
     SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
     if SK.get_lod_count(corpo) < 3: unreal.log('LOD %s %s' % (nome, SK.regenerate_lod(corpo, 3, False, False))); E.save_loaded_asset(corpo)      # antes dos fios: a ligacao guarda um por nivel
     malha_ = os.path.join(RAIZ, 'Content', *corpo.get_path_name().split('.')[0].split('/')[2:]) + '.uasset'; d = '/Game/Modelos/' + nome; f = os.path.join(RAIZ, 'Modelos', nome + '.pelo'); ga = os.path.join(RAIZ, 'Content', 'Modelos', nome, 'G_%s.uasset' % nome)
@@ -36,12 +38,13 @@ def veste(nome, corpo):
     if not os.path.exists(ga) or os.path.getmtime(ga) < max(os.path.getmtime(f), os.path.getmtime(malha_)):
         [E.delete_asset(d + '/' + x + nome) for x in ('GB_', 'G_') if E.does_asset_exist(d + '/' + x + nome)]; unreal.MartFur.grow(f, d, nome, corpo)
     r = [E.load_asset(d + '/' + x + nome) for x in ('G_', 'GB_')]; unreal.log('PELO %s no jogo: %s' % (nome, [bool(x) for x in r])); return [x for x in r if x]
+USOS = ('used_with_skeletal_mesh', 'used_with_nanite', 'used_with_instanced_static_meshes')
 def material(nome, base, rugo, brilho=0, molhado=False):
     """base: textura, cor (r,g,b) ou None para cor de vertice"""
     p = '/Game/Materiais/' + nome
     if E.does_asset_exist(p):
         m = E.load_asset(p)
-        if not m.get_editor_property('used_with_nanite'): m.set_editor_property('used_with_nanite', True); ML.recompile_material(m)
+        if not all(m.get_editor_property(k) for k in USOS): [m.set_editor_property(k, True) for k in USOS]; ML.recompile_material(m)
         E.save_loaded_asset(m, False); return m
     m = T.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-700: ML.create_material_expression(m, c, x, y)
     if isinstance(base, unreal.Texture): b = no(unreal.MaterialExpressionTextureSample, 0); b.set_editor_property('texture', base); s = 'RGB'
@@ -53,9 +56,9 @@ def material(nome, base, rugo, brilho=0, molhado=False):
     if molhado:
         n = no(unreal.MaterialExpressionNoise, 500); n.set_editor_property('scale', .006); n.set_editor_property('levels', 4); n.set_editor_property('output_min', .04); n.set_editor_property('output_max', .5); ML.connect_material_property(n, '', P.MP_ROUGHNESS)
     else: r = no(unreal.MaterialExpressionConstant, 500); r.set_editor_property('r', rugo); ML.connect_material_property(r, '', P.MP_ROUGHNESS)
-    [m.set_editor_property(k, True) for k in ('used_with_skeletal_mesh', 'used_with_nanite')]; ML.recompile_material(m); E.save_loaded_asset(m); return m
-def grade():
-    t = open(os.path.join(RAIZ, 'Source/DeuBicho/Public/DockFloor.h'), encoding='utf-8').read(); r = re.findall(r'"([.H#MLE]{17})"', t); assert len(r) == 11, len(r); return r
+    [m.set_editor_property(k, True) for k in USOS]; ML.recompile_material(m); E.save_loaded_asset(m); return m
+def grade():      # a primeira loja, que ficou de cenario dos filmes; a do jogo sai de Rules/Planta.h (mercado.py)
+    return ['H.L.L...M...L.L..', 'L.....#.M.#......', '..###.#...#L###.L', 'H.###.#LL.#.###.H', '...LH...M...HL..L', 'L.L.MM..M..MML...', '..###..###.H###.L', '..###H.###..###..', '........H.....L..', '.E....##.##.....L', '....H..LM.L.H...H']
 def montar():
     for z in (os.path.join(RAIZ, 'Modelos', n) for n in ('Sons.zip', 'Sons4.zip', 'Sons5.zip', 'Falas.zip')):   # muitos arquivos pequenos viajam juntos
         if os.path.exists(z): zipfile.ZipFile(z).extractall(os.path.dirname(z)); os.remove(z)
@@ -278,7 +281,7 @@ def montar():
         for p in c['luzes']: a = pas(ponto(*em(p['pos']).to_tuple(), p['cor'], p['forca_relativa']*(400 if nome in ('Rua', 'Patio') else 40), 2400 if nome in ('Rua', 'Patio') else 700, p['nome'] in ('PreenchimentoCamera', 'ChaveDom', 'Vela')), p['nome']); a.point_light_component.set_editor_property('source_radius', p['raio'])
         k = c['camera']; a = pas(A.spawn_actor_from_class(unreal.CameraActor, em(k['pos'])), 'Cam_' + nome); a.set_actor_rotation(R(k['yaw'], k['pitch']), False); a.camera_component.set_field_of_view(k['fov_horizontal_16x9']); a.set_editor_property('tags', [nome]); vista.append((nome, a))
     chao_ = caixa(3000, 6060, -6, 520, 420, 10, viga, 'ChaoDoDom'); chao_.set_folder_path('Historia/Dom')
-    cams = vista; sys.path.insert(0, os.path.join(RAIZ, 'Content', 'Python')); import titulo; importlib.reload(titulo); import modos; importlib.reload(modos); modos.montar_modos(); cams.append(('Titulo', titulo.montar_titulo()))
+    cams = vista; sys.path.insert(0, os.path.join(RAIZ, 'Content', 'Python')); import titulo; importlib.reload(titulo); import modos; importlib.reload(modos); modos.montar_modos(); cams.append(('Titulo', titulo.montar_titulo())); import mercado; importlib.reload(mercado); cams += mercado.montar_mercado(importar, material)
     for n, p, r in (('Entrada', (-150, 1540, 175), R(-74, -2)), ('Acougue', (-560, -560, 150), R(-118, 2)), ('Sala', (-1322, -722, 175), R(-128, -8)), ('SalaFora', (-760, -780, 150), R(-174, 1)), ('Corredor', (-1470, 1050, 120), R(-83, 2)), ('CamaraFria', (1120, 640, 95), R(-28, 2)), ('Dentro', (1350, 640, 85), R(-62, 2)), ('Planta', (0, 2050, 1500), R(-90, -47))): a = A.spawn_actor_from_class(unreal.CameraActor, V(*p)); a.set_actor_rotation(r, False); a.set_actor_label('Cam_' + n); a.camera_component.set_field_of_view(78); a.set_folder_path('Cameras'); cams.append((n, a))
     # versoes leves dos personagens para longe da camera (so refaz quando o modelo muda)
     SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)

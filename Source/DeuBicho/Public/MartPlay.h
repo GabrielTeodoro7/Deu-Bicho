@@ -34,8 +34,14 @@ public:
     static AMartStage* Find(const UWorld* In);
     static constexpr double Ceiling = 498;
     int32 Walls = 0;
-    static FVector World(double X, double Y) { return FVector(X - 1600, Y - 1000, 0); } // rules cm to level cm
-    static FVector At(int32 Cell) { return World(Cell % Dock::Width * Dock::CellCm, Cell / Dock::Width * Dock::CellCm); }
+    // Rules centimetres to level centimetres and back, floors included. Only through DockFloor.h.
+    static FVector World(double X, double Y) { return FVector(Dock::WorldX(X), Dock::WorldY(Y), Dock::WorldZ(Y)); }
+    static FVector2D Rules(const FVector& Feet) { return FVector2D(Dock::RuleX(float(Feet.X)), Dock::RuleY(float(Feet.Y), float(Feet.Z) + 20)); }
+    static FVector At(int32 Cell) { return FVector(Dock::CentreX(Cell), Dock::CentreY(Cell), Dock::CentreZ(Cell)); }
+    static int32 CellOf(const FVector& Feet) { return Dock::CellAt(float(Feet.X), float(Feet.Y), float(Feet.Z) + 20); }
+    static double Ground(const FVector& Over) { const int32 c = CellOf(Over); return c < 0 ? 0 : Dock::CentreZ(c); }
+    static double Apart(const FVector& A, const FVector& B) { return FVector::Dist2D(A, B) + (FMath::Abs(A.Z - B.Z) > 420 ? 1.e5 : 0); } // another floor is far, whatever is above
+    static FVector Haul(const FVector& Was, const FVector& Goal, float Dt, float Rate); // a monster on his way there, by the ladder when it is another floor
     const UAnimSequence* Clip(const FName& Name) const;
     void Sound(USoundBase* What, const FVector& Where, float Volume, float Pitch = 1) const;
     FVector Grip() const; // his right fist
@@ -44,7 +50,7 @@ public:
     float GuardFacing() const { return GuardYaw; }
     FVector GuardStands() const { return GuardPos; }
     float Dread(const FVector& Where) const {
-        const double Near2D = FMath::Min(FVector::Dist2D(GuardPos, Where), bButcher ? FVector::Dist2D(ButcherPos, Where) : 1.e9);
+        const double Near2D = FMath::Min(Apart(GuardPos, Where), bButcher ? Apart(ButcherPos, Where) : 1.e9);
         return bPlaced ? FMath::Clamp(1.1f - float(Near2D) / 900, 0.f, 1.f) : 0;
     }
     USoundAttenuation* GetNear() const { return Near; }
@@ -76,7 +82,8 @@ public:
     const FVector* Prey(const FVector& From, float Reach);
     FVector PreyAt = FVector::ZeroVector;
     void Perform(int32 Who); // story scenes: who is speaking, -1 for nobody
-    void Scare(); // points the stage camera at his face
+    void Scare(); // he has just been caught: the scream
+    FVector GuardFace() const;
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UObject>> Furs; // strands and their bindings, so the packaged game brings them
@@ -99,6 +106,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cart;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Carton;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Skin;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UMaterialInterface>> Hides; // cloth, shine and leather of the four. Empty: looked for by name when the level starts
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Coat; // the crew's, with a colour for the hoodie
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Mannequin;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Promoter;
@@ -145,9 +153,11 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> FuseView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> DoorView;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Bars;
-    UPROPERTY() TObjectPtr<UStaticMeshComponent> Hinges[5];
-    float Swing[5] = {}, Ajar[5] = {};
-    int32 Inside[5] = {-1, -1, -1, -1, -1};
+    static constexpr int32 MostLockers = 24;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Hinges[24]; // MostLockers, the header tool wants the number
+    float Swing[MostLockers] = {}, Ajar[MostLockers] = {};
+    int32 Inside[MostLockers];
+    FVector ShutterAt = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UAudioComponent> Hum;
     UPROPERTY() TObjectPtr<UAudioComponent> Gloom; // what is left when the power goes
     UPROPERTY() TObjectPtr<UAudioComponent> Tune; // the trainee sings
@@ -214,7 +224,6 @@ private:
     FVector PhantomGo = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Slit[2]; // eyes between the products
     float SlitEnd = 0;
-    int32 Shot = 0; // which way the last capture was filmed
     int32 Jailed = 0;
     void Trick(const AHappyMartState& State);
     // The night's events, as seen from here.

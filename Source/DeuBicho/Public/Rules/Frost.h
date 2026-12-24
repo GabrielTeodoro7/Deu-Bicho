@@ -6,11 +6,12 @@ namespace deubicho {
 struct Frost {
   // Warmth per second: 25 s alone until it bites, 100 s side by side.
   static constexpr double Alone=4,Huddled=1,Thaw=12,Oven=40,Shiver=50,Numb=15,Again=40,Close=150;
-  static constexpr int Shelf=Dock::Index(16,6);
+  static constexpr int Shelf=Dock::At(0,31,5),Room=Dock::Named("Câmara fria"),Bakery=Dock::Named("Padaria");
+  static_assert(Dock::In(Room,Shelf));
   double warmth=100;
   int teeth=0;
-  static constexpr bool Cold(int c) { return c>=0 && c%Dock::Width>=15 && c/Dock::Width>=5 && c/Dock::Width<=8; }
-  static constexpr bool Warm(int c) { return c>=0 && c%Dock::Width>=14 && c/Dock::Width>=1 && c/Dock::Width<=4; } // the bakery ovens never cooled down
+  static constexpr bool Cold(int c) { return Dock::In(Room,c); }
+  static constexpr bool Warm(int c) { return Dock::In(Bakery,c); } // the bakery ovens never cooled down
   static constexpr bool Veiled(int a,int b) { return Cold(a)!=Cold(b); }
   enum Bite { None, Chatter, Loud, Wound };
   Bite Tick(int cell,bool friendNear) {

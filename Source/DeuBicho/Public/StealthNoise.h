@@ -6,7 +6,7 @@
 enum class EStealthMove : uint8 { Crouch, Walk, Run };
 
 namespace StealthNoise {
-constexpr float BaseHearingRadius = 1500.f; // alcance com loudness 1.0
+constexpr float BaseHearingRadius = 2200.f; // alcance com loudness 1.0
 constexpr float HeavyLootExtra = 0.25f;     // saque pesado soma ruído
 constexpr float ThrownObjectLoudness = 1.2f; // distração arremessada
 

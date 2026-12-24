@@ -8,8 +8,9 @@ enum class EButcherAct : uint8 { Away, Work, Listen, Go, Feel, Strike, Back };
 namespace deubicho {
 struct Butcher : Walker {
   // Ticks of 50 ms: 1.5 s frozen when the whistle stops, .6 s to raise the cleaver, 4 s feeling around in silence.
-  static constexpr int Freeze=30,Windup=12,Patience=80,Rest=50,Post=Dock::Index(3,0);
-  static constexpr double Pace=190,Reach=135,Swing=165,Touch=62,Ears=780;
+  static constexpr int Freeze=30,Windup=12,Patience=80,Rest=50,Post=Dock::At(0,40,5);
+  static_assert(Dock::In(Dock::Named("Açougue"),Post));
+  static constexpr double Pace=190,Reach=135,Swing=165,Touch=62,Ears=1100;
   EButcherAct act=EButcherAct::Away;
   int timer=0,heard=-1;
 

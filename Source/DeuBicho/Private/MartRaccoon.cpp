@@ -164,6 +164,11 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             if (On != INDEX_NONE) L::Touch(Arm[Touch.Hand & 1], In((AtRest.Inverse() * World.GetComponentSpaceTransform(FCompactPoseBoneIndex(On))).TransformPosition(AtRest.GetTranslation() + Touch.Offset)), Touch.Power);
         }
         Hold.Step(Body, Pose, Arm, Step);
+        Settle(Out, World, Now, Was, Arm);
+    }
+    // The bones follow where the arms went.
+    void Settle(FPoseContext& Out, FCSPose<FCompactPose>& World, const FTransform (&Now)[Joints], const deubicho::Limbs::FArm (&Was)[2], const deubicho::Limbs::FArm (&Arm)[2]) const {
+        const auto Back = [](const deubicho::Limbs::V& P) { return FVector(P.x, P.y, P.z); };
         for (int32 s = 0; s < 2; ++s) {
             const int32 J = UpperE + 3 * s;
             const FQuat A = FQuat::FindBetweenVectors(Back(Was[s].elbow - Was[s].shoulder), Back(Arm[s].elbow - Arm[s].shoulder)) * Now[J].GetRotation();
@@ -176,6 +181,30 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             Out.Pose[FCompactPoseBoneIndex(Joint[J + 2])].SetRotation((F.Inverse() * H).GetNormalized());
         }
     }
+    // First person: a second copy of his body hangs from the camera with no head on it, shoulders below the picture, and both wrists go where they are told.
+    void Stretch(FPoseContext& Out) const {
+        namespace L = deubicho::Limbs;
+        FCSPose<FCompactPose> World;
+        World.InitPose(Out.Pose);
+        FTransform Now[Joints];
+        for (int32 i = 0; i < Joints; ++i) Now[i] = World.GetComponentSpaceTransform(FCompactPoseBoneIndex(Joint[i]));
+        const auto In = [](const FVector& P) { return L::V{float(P.X), float(P.Y), float(P.Z)}; };
+        L::FArm Was[2], Arm[2];
+        for (int32 s = 0; s < 2; ++s) {
+            const int32 J = UpperE + 3 * s;
+            Was[s] = {In(Now[J].GetTranslation()), In(Now[J + 1].GetTranslation()), In(Now[J + 2].GetTranslation()), {}};
+            const float Upper = L::Long(Was[s].elbow - Was[s].shoulder), Fore = L::Long(Was[s].wrist - Was[s].elbow);
+            Was[s].tip = Was[s].wrist + L::Unit(Was[s].wrist - Was[s].elbow) * 9;
+            Arm[s] = Was[s];
+            Arm[s].wrist = In(Paws[s]);
+            L::Reach(Arm[s], Upper, Fore, Arm[s].shoulder + L::V{s ? -9.f : 9.f, 2, -20}); // elbows low and out
+            Arm[s].tip = Arm[s].wrist + L::Unit(L::Unit(Arm[s].wrist - Arm[s].elbow) + L::V{0, .7f, .15f}) * 9;
+        }
+        Settle(Out, World, Now, Was, Arm);
+        Out.Pose[FCompactPoseBoneIndex(Joint[Head])].SetScale3D(FVector::ZeroVector);
+    }
+    bool bPaws = false;
+    FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector};
     // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
     static void Bend(FPoseContext& Out, FCSPose<FCompactPose>& World, FName Name, const FVector& Axis, float Degrees) {
         const FBoneContainer& Container = Out.Pose.GetBoneContainer();
@@ -201,6 +230,9 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         ArmsWereAt = A->ArmsWereAt;
         ArmsMix = A->ArmsMix;
         Touch = A->Touch;
+        bPaws = A->bPaws;
+        Paws[0] = A->Paws[0];
+        Paws[1] = A->Paws[1];
         Build = A->Build;
         Since += Dt;
     }
@@ -213,6 +245,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
     virtual bool Evaluate(FPoseContext& Out) override {
         Out.ResetToRefPose();
         Learn(Out.Pose.GetBoneContainer());
+        if (bPaws) { if (bJoints) Stretch(Out); return true; }
         for (int32 i = 0; i < Layers.Num(); ++i) {
             const auto& L = Layers[i];
             FPoseContext Next(Out);
@@ -409,19 +442,24 @@ bool UMartAnim::Footfall() {
 // ---------------------------------------------------------------- movement
 class FMartSavedMove : public FSavedMove_Character {
 public:
-    bool bRun = false;
-    virtual void Clear() override { FSavedMove_Character::Clear(); bRun = false; }
-    virtual uint8 GetCompressedFlags() const override { return FSavedMove_Character::GetCompressedFlags() | (bRun ? FLAG_Custom_0 : 0); }
+    bool bRun = false, bClimb = false;
+    virtual void Clear() override { FSavedMove_Character::Clear(); bRun = bClimb = false; }
+    virtual uint8 GetCompressedFlags() const override { return FSavedMove_Character::GetCompressedFlags() | (bRun ? FLAG_Custom_0 : 0) | (bClimb ? FLAG_Custom_1 : 0); }
     virtual bool CanCombineWith(const FSavedMovePtr& Next, ACharacter* C, float MaxDelta) const override {
-        return bRun == static_cast<const FMartSavedMove*>(Next.Get())->bRun && FSavedMove_Character::CanCombineWith(Next, C, MaxDelta);
+        const auto* Then = static_cast<const FMartSavedMove*>(Next.Get());
+        return bRun == Then->bRun && bClimb == Then->bClimb && FSavedMove_Character::CanCombineWith(Next, C, MaxDelta);
     }
     virtual void SetMoveFor(ACharacter* C, float Dt, FVector const& Accel, FNetworkPredictionData_Client_Character& Data) override {
         FSavedMove_Character::SetMoveFor(C, Dt, Accel, Data);
-        bRun = CastChecked<UMartMovement>(C->GetCharacterMovement())->bRun;
+        const auto* M = CastChecked<UMartMovement>(C->GetCharacterMovement());
+        bRun = M->bRun;
+        bClimb = M->bClimb;
     }
     virtual void PrepMoveFor(ACharacter* C) override {
         FSavedMove_Character::PrepMoveFor(C);
-        CastChecked<UMartMovement>(C->GetCharacterMovement())->bRun = bRun;
+        auto* M = CastChecked<UMartMovement>(C->GetCharacterMovement());
+        M->bRun = bRun;
+        M->bClimb = bClimb;
     }
 };
 class FMartPrediction : public FNetworkPredictionData_Client_Character {
@@ -436,6 +474,48 @@ FNetworkPredictionData_Client* UMartMovement::GetPredictionData_Client() const {
 void UMartMovement::UpdateFromCompressedFlags(uint8 Flags) {
     Super::UpdateFromCompressedFlags(Flags);
     bRun = (Flags & FSavedMove_Character::FLAG_Custom_0) != 0;
+    bClimb = (Flags & FSavedMove_Character::FLAG_Custom_1) != 0;
+}
+// Ladders. The flag travels with the move and both ends work out the same climb: nobody sends a height.
+void UMartMovement::UpdateCharacterStateBeforeMovement(float DeltaSeconds) {
+    Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+    const auto* R = Cast<AMartRaccoon>(CharacterOwner);
+    if (!R || R->GetLocalRole() == ROLE_SimulatedProxy || bClimb == (MovementMode == MOVE_Custom)) return;
+    FVector Low, High, Out;
+    if (bClimb) {
+        if ((IsMovingOnGround() || IsFalling()) && R->Able() && !R->Cart && R->Rung(Low, High, Out)) SetMovementMode(MOVE_Custom);
+        else bClimb = false;
+    } else if (R->Rung(Low, High, Out) && FMath::Abs(R->Feet().Z - High.Z) < 45) { // a breath behind his own machine: let go where he let go
+        MoveUpdatedComponent(Out + FVector(0, 0, 2) - R->Feet(), UpdatedComponent->GetComponentQuat(), false);
+        SetMovementMode(MOVE_Walking);
+    } else SetMovementMode(MOVE_Falling);
+}
+void UMartMovement::PhysCustom(float deltaTime, int32 Iterations) {
+    if (deltaTime < MIN_TICK_TIME) return;
+    const auto* R = Cast<AMartRaccoon>(CharacterOwner);
+    FVector Low, High, Out;
+    if (!R || !R->Able() || !R->Rung(Low, High, Out)) { // knocked off
+        bClimb = false;
+        SetMovementMode(MOVE_Falling);
+        StartNewPhysics(deltaTime, Iterations);
+        return;
+    }
+    const FVector Was = R->Feet();
+    const float Want = FMath::Clamp(float(Acceleration.Z) / FMath::Max(1.f, GetMaxAcceleration()), -1.f, 1.f), Far = Rungs * FMath::Abs(Want) * deltaTime;
+    const bool bOver = Was.Z >= High.Z - 1; // chest over the edge: the rest is a step to the side
+    const FVector2D Side = bOver && Want > 0 ? FVector2D(Out) : FVector2D(Low);
+    FVector To = Was;
+    if (Want > 0 && !bOver) To.Z = FMath::Min(High.Z, Was.Z + Far);
+    if (Want < 0 && (!bOver || FVector2D::Distance(FVector2D(Was), FVector2D(Low)) < 6)) To.Z = FMath::Max(Low.Z, Was.Z - Far);
+    const FVector2D Slide = (Side - FVector2D(Was)).GetClampedToMaxSize((bOver ? FMath::Abs(Want) : 1.f) * 170 * deltaTime);
+    To += FVector(Slide.X, Slide.Y, 0);
+    Velocity = (To - Was) / deltaTime;
+    MoveUpdatedComponent(To - Was, UpdatedComponent->GetComponentQuat(), false); // the slab between two floors has no hole: nothing sweeps here
+    const bool bTop = Want > 0 && bOver && FVector2D::Distance(FVector2D(To), FVector2D(Out)) < 4;
+    if (!bTop && !(Want < 0 && To.Z <= Low.Z + .5)) return;
+    MoveUpdatedComponent(FVector(0, 0, 2), UpdatedComponent->GetComponentQuat(), false);
+    bClimb = false;
+    SetMovementMode(MOVE_Walking);
 }
 float UMartMovement::GetMaxSpeed() const {
     const auto* R = Cast<AMartRaccoon>(CharacterOwner);
@@ -457,6 +537,8 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, -46), FRotator(0, -90, 0)); // the model faces +Y
     GetMesh()->SetRelativeScale3D(FVector(.85));
     GetMesh()->SetAnimInstanceClass(UMartAnim::StaticClass());
+    GetMesh()->SetOwnerNoSee(true); // whoever looks through his eyes never sees him, in no state and for no frame. Everybody else does
+    GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones; // the chain and the shadow need his bones
     auto* M = GetCharacterMovement();
     M->bOrientRotationToMovement = true;
     M->RotationRate = FRotator(0, 620, 0);
@@ -476,13 +558,9 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
     Arm->SetupAttachment(GetCapsuleComponent());
     Arm->bUsePawnControlRotation = true;
-    Arm->TargetArmLength = 235;
-    Arm->SetRelativeLocation(FVector(0, 0, 32));
-    Arm->SocketOffset = FVector(0, 34, 16);
-    Arm->ProbeSize = 10;
-    Arm->bEnableCameraLag = true;
-    Arm->CameraLagSpeed = 11;
-    Arm->CameraLagMaxDistance = 60;
+    Arm->TargetArmLength = 0; // the neck: the camera is where the eyes are
+    Arm->bDoCollisionTest = false;
+    Arm->bEnableCameraLag = false;
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
     Camera->SetupAttachment(Arm);
     Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow")); // keeps the hero readable in the dark
@@ -512,7 +590,16 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Spill->SetCastShadows(false);
     Spill->SetVisibility(false);
     Paw = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Paw"));
-    Paw->SetupAttachment(Camera);
+    Hands = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Hands"));
+    Hands->SetupAttachment(Camera);
+    Hands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Hands->SetCastShadow(false);
+    Hands->SetOnlyOwnerSee(true);
+    Hands->SetVisibility(false);
+    Hands->SetAnimInstanceClass(UMartAnim::StaticClass());
+    Hands->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    Hands->BoundsScale = 4; // the arms leave the pose the bounds were made for
+    Paw->SetupAttachment(Hands, TEXT("maoD"));
     Paw->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Paw->SetCastShadow(false);
     Paw->SetOnlyOwnerSee(true);
@@ -521,6 +608,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Held->SetupAttachment(GetMesh(), TEXT("maoD"));
     Held->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Held->SetCastShadow(false);
+    Held->SetOwnerNoSee(true);
     Held->SetVisibility(false);
 }
 
@@ -544,7 +632,7 @@ void AMartRaccoon::BeginPlay() {
     if (!Stage) return;
     GetMesh()->SetSkeletalMesh(Stage->Raccoon);
     GetMesh()->bCastHiddenShadow = true; // his own shadow stays when his body is hidden from him
-    Paw->SetStaticMesh(Stage->Torch);
+    Paw->SetStaticMesh(Stage->Lantern);
     Held->SetStaticMesh(Stage->Lantern);
     GetMesh()->SetAnimInstanceClass(UMartAnim::StaticClass());
     if (Stage->Skin) for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) GetMesh()->SetMaterial(i, Stage->Coat ? Stage->Coat : Stage->Skin);
@@ -581,17 +669,39 @@ bool AMartRaccoon::Dragged() const {
 void AMartRaccoon::Enlist(int32 Personality) {
     Kind = Personality;
     bLed = true;
-    bEyes = false;
     Torch->SetCastShadows(false);
     GetCharacterMovement()->bRunPhysicsWithNoController = true;
 }
 
 void AMartRaccoon::Follow(const FBuddyMove& Move) {
     const bool bLow = Move.stance == EStealthMove::Crouch;
-    CastChecked<UMartMovement>(GetCharacterMovement())->bRun = Move.stance == EStealthMove::Run;
     if (bLow != bIsCrouched) { if (bLow) Crouch(); else UnCrouch(); }
-    Toward = AMartStage::World(Move.x, Move.y);
+    Go(AMartStage::World(Move.x, Move.y), Move.stance == EStealthMove::Run);
     bWalk = Move.move;
+}
+void AMartRaccoon::Go(const FVector& Where, bool bRun) {
+    CastChecked<UMartMovement>(GetCharacterMovement())->bRun = bRun;
+    Toward = Where;
+    bWalk = true;
+}
+
+FVector AMartRaccoon::Feet() const { return GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); }
+bool AMartRaccoon::Climbing() const { const auto* Me = Self(); return GetCharacterMovement()->MovementMode == MOVE_Custom || (Me && Me->Climb > 0); }
+void AMartRaccoon::Climb(bool bOn) { CastChecked<UMartMovement>(GetCharacterMovement())->bClimb = bOn; }
+bool AMartRaccoon::Rung(FVector& Low, FVector& High, FVector& Out) const {
+    if (Sit) return false;
+    const FVector P = Feet();
+    const int32 Here = Dock::CellAt(float(P.X), float(P.Y), float(P.Z) + 20), There = Dock::LinkOf(Here);
+    const auto* State = GetWorld()->GetGameState<AHappyMartState>();
+    if (There < 0 || (State && !State->View.bHatchOpen && Dock::FFloor::Hatch(Here))) return false;
+    Low = AMartStage::At(Here);
+    High = AMartStage::At(There);
+    int32 Top = There;
+    if (Low.Z > High.Z) { Swap(Low, High); Top = Here; }
+    Out = High;
+    const Dock::FFloor Plan;
+    for (int32 d = 0; d < 4; ++d) if (Plan.Pass(Top, Dock::Neighbor(Top, d))) { Out += FVector(Dock::DX[d], Dock::DY[d], 0) * 92; break; } // still in the same cell, clear of the hole
+    return true;
 }
 
 void AMartRaccoon::Say_Implementation(uint8 What) {
@@ -696,11 +806,10 @@ void AMartRaccoon::Wheel(float Dt) {
 
 bool AMartRaccoon::FirstPerson() const {
     const auto* Me = Self();
-    if (!Me && Sit) return bEyes || Sit > 1;
-    return bEyes && Me && (Upright(Me->Status) || Down(Me->Status) || (Me->Status == int32(EStatus::Captured) && !Dragged())); // behind the bars he looks through his own eyes
+    return Kind < 0 && (Me ? Me->Status != int32(EStatus::Dead) && Me->Status != int32(EStatus::Extracted) : Sit > 0);
 }
 
-void AMartRaccoon::ServerView_Implementation(bool bFirst, bool bLight, bool bTight) { bEyes = bFirst; bLamp = bLight; bNarrow = bLight && bTight; }
+void AMartRaccoon::ServerView_Implementation(bool bLight, bool bTight) { bLamp = bLight; bNarrow = bLight && bTight; }
 bool AMartRaccoon::Lights(const FVector& Where) const {
     const FVector To = Where - Torch->GetComponentLocation();
     return Torch->IsVisible() && To.SizeSquared() < FMath::Square(FMath::Lerp(1500.f, 2600.f, Squeeze)) && FVector::DotProduct(To.GetSafeNormal(), Aim.Vector()) > FMath::Lerp(.9f, .975f, Squeeze);
@@ -728,54 +837,91 @@ void AMartRaccoon::Drive(const FVector& Stick, bool bRun, bool bCrouch, float Fo
     if (!bLed) CastChecked<UMartMovement>(GetCharacterMovement())->bRun = bRun && !bCrouch;
     if (!bLed && bCrouch != bIsCrouched) { if (bCrouch) Crouch(); else UnCrouch(); }
     if (!Stick.IsNearlyZero()) AddMovementInput(Stick.GetSafeNormal());
+    Peer(GetWorld()->GetDeltaSeconds(), FovBase, bCalm, Fear);
+}
+
+void AMartRaccoon::Stretch(const FVector& To, float Long) {
+    ReachTo = To;
+    ReachLong = Long;
+    ReachEnd = GetWorld()->GetTimeSeconds() + Long;
+}
+
+void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     FearNow = Fear;
-    const float Dt = GetWorld()->GetDeltaSeconds(), Rush = IsRunning() ? 1 : 0;
+    const float Rush = IsRunning() ? 1 : 0;
     Trauma = FMath::Max(0.f, Trauma - Dt * 1.6f);
     const float T = GetWorld()->GetTimeSeconds(), S = bCalm ? 0 : Trauma * Trauma;
+    PeerAt = T;
     Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, FovBase + (bCalm ? 0 : Rush * 7), Dt, 4));
     Camera->SetRelativeRotation(FRotator(3 * S * FMath::PerlinNoise1D(T * 17), 3 * S * FMath::PerlinNoise1D(T * 19 + 40), 4 * S * FMath::PerlinNoise1D(T * 15 + 80)));
-    // One camera, two seats: behind his eyes, or behind his back.
     const auto* Me = Self();
-    const bool bFirst = FirstPerson(), bFlat = Me && Down(Me->Status), bTaken = Me && Me->Status == int32(EStatus::Captured);
-    EyeBlend = FMath::FInterpConstantTo(EyeBlend, bFirst ? 1.f : 0.f, Dt, 3.2f);
-    const float E = FMath::SmoothStep(0.f, 1.f, EyeBlend), Speed = GetVelocity().Size2D();
+    const bool bTowed = Dragged() && bPulled, bFlat = Me && Down(Me->Status), bUp = Climbing();
+    const float Speed = GetVelocity().Size2D();
     Stride += Dt * Speed / (bIsCrouched ? 21 : 31);
-    const float Bob = bCalm || GetCharacterMovement()->IsFalling() ? 0 : FMath::Clamp(Speed / 150, 0.f, 1.7f), Breath = bCalm ? 0 : FMath::Sin(T * (1.7f + Fear * 5)) * (.35f + Fear * .9f);
-    const float EyeZ = bFlat ? -27 : bIsCrouched ? 13 : 33;
-    const FVector Seat(E * 6, E * FMath::Sin(Stride) * 1.1f * Bob, FMath::Lerp(bTaken ? 26.f : 32.f, EyeZ + FMath::Abs(FMath::Sin(Stride)) * 2.1f * Bob + Breath, E));
-    FVector At = Arm->GetRelativeLocation();
-    At.Z = FMath::FInterpTo(At.Z, Seat.Z, Dt, 14);
-    Arm->SetRelativeLocation(FVector(GetActorRotation().UnrotateVector(FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(Seat.X, Seat.Y, 0)))) + FVector(0, 0, At.Z));
-    const float Behind = bTaken ? 285 : bIsCrouched ? 165 : 235 + Rush * 30 - Fear * 25;
-    Arm->TargetArmLength = Behind * (1 - E);
-    Arm->SocketOffset = FVector(0, 34, bTaken ? 44 : 16) * (1 - E);
-    Arm->bEnableCameraLag = E < .5f;
-    Arm->bDoCollisionTest = E < .95f;
-    RollSpeed += (((bFlat ? 21.f * E : 0.f) - Roll) * 60 - RollSpeed * 8) * FMath::Min(Dt, .03f);
+    const float Bob = bCalm || bUp || GetCharacterMovement()->IsFalling() ? 0 : FMath::Clamp(Speed / 150, 0.f, 1.7f), Breath = bCalm ? 0 : FMath::Sin(T * (1.7f + Fear * 5)) * (.35f + Fear * .9f);
+    // How tall he is decides how big the store looks. The height is taken from the floor, so a capsule that shrinks when he crouches does not jolt it.
+    const float Goal = bFlat ? 19 : bIsCrouched ? EyeTall * .6f : EyeTall;
+    EyeNow = EyeNow <= 0 ? Goal : FMath::FInterpTo(EyeNow, Goal, Dt, 11);
+    FVector Place = Feet() + FVector(0, 0, EyeNow + (FMath::Abs(FMath::Sin(Stride)) * 2.1f * Bob + Breath) * EyeTall / 80) + FRotator(0, GetViewRotation().Yaw, 0).RotateVector(FVector(3, FMath::Sin(Stride) * 1.1f * Bob, 0)); // 3 cm: against a wall the near plane stays on this side of it
+    if (bTowed) { // on his back behind the Fiscal, the head dragging on the tiles
+        Place = Head + FVector(0, 0, 5);
+        Place.Z = FMath::Max(Place.Z, AMartStage::Ground(Head) + 18);
+        if (!EyeWas.IsZero() && FVector::Dist(EyeWas, Place) < 250) Place = FMath::VInterpTo(EyeWas, Place, Dt, bCalm ? 6 : 15);
+    }
+    if (bTowed != bWasPulled) { // caught, or let go: the same eyes, one movement
+        bWasPulled = bTowed;
+        EyeSlip = EyeWas.IsZero() || FVector::Dist(EyeWas, Place) > 250 ? FVector::ZeroVector : EyeWas - Place;
+    }
+    EyeSlip *= FMath::Exp(-7 * Dt);
+    EyeWas = Place + EyeSlip;
+    Arm->SetWorldLocation(EyeWas);
+    RollSpeed += (((bFlat ? 21.f : bTowed ? 9.f : 0.f) - Roll) * 60 - RollSpeed * 8) * FMath::Min(Dt, .03f);
     Roll += RollSpeed * FMath::Min(Dt, .03f);
     NodSpeed += (-Nod * 70 - NodSpeed * 9) * FMath::Min(Dt, .03f);
     Nod += NodSpeed * FMath::Min(Dt, .03f);
-    Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob * E));
+    Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob));
     Glow->SetVisibility(true);
-    Glow->SetIntensity(Dragged() ? 420 : FMath::Lerp(260.f, 110.f, E));
-    Glow->SetAttenuationRadius(Dragged() ? 700 : 520);
-    // Seen from outside but squeezed against a wall, the camera would sit inside his head.
-    GetMesh()->SetOwnerNoSee(E > .55f || FVector::Dist(Camera->GetComponentLocation(), Arm->GetComponentLocation()) < 58);
-    const bool bPaw = E > .9f && !bFlat && Paw->GetStaticMesh();
-    Paw->SetVisibility(bPaw);
-    if (bPaw) { // the hand follows the eyes a moment late
-        const FQuat Now = Camera->GetComponentQuat();
-        Sway = FQuat::Slerp(Sway, Now, FMath::Min(1.f, Dt * 13));
-        const FQuat Late = Now.Inverse() * Sway;
-        const FVector Rest(29, 15, -14.5f + (bLamp ? 0 : -5));
-        Paw->SetRelativeScale3D(FVector(.72f));
-        Paw->SetRelativeLocationAndRotation(Rest + FVector(0, FMath::Sin(Stride) * .9f, FMath::Abs(FMath::Cos(Stride)) * .8f) * Bob + FVector(0, 0, Breath * .3f), Late * FRotator(bLamp ? 0 : -24, -90 - 5, 0).Quaternion());
-    }
-}
+    Glow->SetIntensity(110);
 
+    // His own two arms. Centimetres of a raccoon of one metre, from the eyes: forward, right, up.
+    const bool bArms = Hands->GetSkeletalMeshAsset() && Hands->GetBoneIndex(TEXT("bracoE")) != INDEX_NONE;
+    if (Hands->IsVisible() != bArms) Hands->SetVisibility(bArms);
+    if (!bArms) { Paw->SetVisibility(false); return; }
+    const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
+    const bool bHeavy = Me && Tonight->View.Loot.ContainsByPredicate([this](const FMartLootView& L) { return L.bHeavy && L.Owner == Slot && !L.bDelivered; });
+    const bool bBoth = bUp || bTowed || bHeavy || (Cart && !bRiding) || Sit == 2;
+    const bool bBusy = Me && ((Me->Status == int32(EStatus::Captured) && Me->Picking > 0 && !bTowed) || Tonight->View.Crew.ContainsByPredicate([this](const FMartMemberView& M) { return M.Helper == Slot; }));
+    FVector Left(14, -13, -27), Right = bLamp ? FVector(21, 13, -13) : FVector(15, 13, -25);
+    if (bUp) { const float Hand = float(Feet().Z) / 26; Left = FVector(24, -9, -3 + 9 * FMath::Sin(Hand)); Right = FVector(24, 9, -3 - 9 * FMath::Sin(Hand)); }
+    else if (bTowed) { Left = FVector(20, -12, -6 + 7 * FMath::Sin(T * 9)); Right = FVector(20, 12, -6 + 7 * FMath::Cos(T * 8)); }
+    else if (bBoth) { Left = FVector(24, -11, -14); Right = FVector(24, 11, -14); }
+    else if (bBusy) Left = FVector(26 + 1.5f * FMath::Sin(T * 17), -4 + 2 * FMath::Sin(T * 11), -9);
+    else if (bFlat) Left = FVector(20 + 6 * FMath::Sin(Stride), -10, -12);
+    else if (Fear > .35f) Left = FVector(14, -6, -9) + (bCalm ? FVector::ZeroVector : FVector(0, FMath::PerlinNoise1D(T * 9), FMath::PerlinNoise1D(T * 11 + 9)) * 1.5f); // he hears him: the paw goes to the mouth
+    if (T < ReachEnd && !bBoth) Left = FMath::Lerp(Left, ReachTo, FMath::Sin(PI * FMath::Clamp(1 - float(ReachEnd - T) / ReachLong, 0.f, 1.f)));
+    FHitResult Wall; // no paws through a shelf
+    const float Room = GetWorld()->LineTraceSingleByObjectType(Wall, EyeWas, EyeWas + Camera->GetForwardVector() * 42, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Wall.Distance / 42 : 1;
+    const FVector Swing = FVector(0, FMath::Sin(Stride) * .9f, FMath::Abs(FMath::Cos(Stride)) * .8f) * Bob + FVector(0, 0, Breath * .3f);
+    auto* A = Cast<UMartAnim>(Hands->GetAnimInstance());
+    static const FVector Neck(0, 4, 84); // of the model: the camera sits here, 18 cm over the shoulders and a hand in front of them
+    for (int32 s = 0; s < 2; ++s) {
+        FVector Goal4 = (s ? Right : Left) + Swing;
+        Goal4.X *= FMath::Lerp(.55f, 1.f, Room);
+        PawAt[s] = FMath::VInterpTo(PawAt[s], Goal4, Dt, bUp || bTowed ? 20 : 12);
+        if (A) { A->bPaws = true; A->Paws[s] = Neck + FVector(-PawAt[s].Y, PawAt[s].X, PawAt[s].Z); }
+    }
+    const FQuat Now = Camera->GetComponentQuat(); // the hands follow the eyes a moment late
+    Sway = FQuat::Slerp(Sway, Now, FMath::Min(1.f, Dt * 13));
+    const FQuat Turn = (bCalm ? FQuat::Identity : Now.Inverse() * Sway) * FRotator(0, -90, 0).Quaternion(); // the model looks along +Y
+    Hands->SetRelativeLocationAndRotation(-Turn.RotateVector(Neck) * Hands->GetRelativeScale3D().Z, Turn);
+    Paw->SetVisibility(bLamp && !bBoth && (!Me || Me->Status != int32(EStatus::Captured)));
+    Paw->SetWorldRotation(Aim + FRotator(0, -90, 0));
+}
 
 void AMartRaccoon::ShowOnce_Implementation(uint8 Move) {
     auto* A = Cast<UMartAnim>(GetMesh()->GetAnimInstance());
+    if (FirstPerson() && Move != 1) Stretch(Move == 2 ? FVector(27, -3, -3) : FVector(25, -3, -15));
+    if (FirstPerson() && Move == 1) Stretch(FVector(26, -7, 3), .4f);
     if (A && Stage) A->Once(Stage->Clip(Move == 2 ? TEXT("PegarPrateleira") : TEXT("Pegar")), Move == 1 ? 2.2f : 1.4f);
 }
 
@@ -819,6 +965,16 @@ void AMartRaccoon::Tailor(USkeletalMeshComponent* Body, int32 Hero, const AMartS
         static const float Tall[] = {.94f, .74f, .86f, .62f}; // 00_Escala.png: the leader, the round one, the lean one, the little one
         Body->SetRelativeScale3D(FVector(Tall[h]));
         Body->EmptyOverrideMaterials();
+        Body->SetForcedLOD(1); // shortcut: the most detailed level always, the reduced ones came out white. Take it off when mapa.py makes levels that keep the vertex colours
+        if (From->Hides.Num() == 3) { // cloth, shine, leather, by the name of the slot: the same rule as veste() in mapa.py, for a mesh that was saved without them
+            const TArray<FName> Slots = Body->GetMaterialSlotNames();
+            const auto Has = [](const FString& In, std::initializer_list<const TCHAR*> Any) { for (const TCHAR* W : Any) if (In.Contains(W)) return true; return false; };
+            for (int32 i = 0; i < Slots.Num(); ++i) {
+                const FString Name = Slots[i].ToString();
+                const int32 Which = Has(Name, {TEXT("olho"), TEXT("nariz"), TEXT("dente"), TEXT("boca")}) ? 1 : Has(Name, {TEXT("couro"), TEXT("plastico"), TEXT("metal"), TEXT("lata")}) ? 2 : 0;
+                if (From->Hides[Which]) Body->SetMaterial(i, From->Hides[Which]);
+            }
+        }
         const TArray<USceneComponent*> Children = Body->GetAttachChildren();
         for (USceneComponent* C : Children) if (auto* Old = Cast<UGroomComponent>(C)) Old->DestroyComponent();
         for (UObject* O : From->Furs) if (const auto* G = Cast<UGroomAsset>(O)) if (const FString Name = G->GetName().RightChop(2); Body->GetSkeletalMeshAsset()->GetPathName().Contains(Name)) { UMartFur::Wear(Body, FPackageName::GetLongPackagePath(G->GetOutermost()->GetName()), Name, From->Hair); break; }
@@ -856,9 +1012,18 @@ void AMartRaccoon::Tick(float Dt) {
         for (auto& W : Worn) if (W) W->DestroyComponent();
         Worn.Empty();
         Tailor(GetMesh(), Hero, Stage, &Worn);
+        Hands->SetSkeletalMesh(GetMesh()->GetSkeletalMeshAsset());
+        Hands->SetRelativeScale3D(FVector(GetMesh()->GetRelativeScale3D().Z));
+        Hands->SetForcedLOD(1);
+        for (int32 i = 0; i < Hands->GetNumMaterials(); ++i) Hands->SetMaterial(i, GetMesh()->GetMaterial(i));
+        if (const auto* Asset = GetMesh()->GetSkeletalMeshAsset()) {
+            const bool bOwnEyes = GetMesh()->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE;
+            EyeTall = FMath::Clamp(float(Asset->GetComposedRefPoseMatrix(bOwnEyes ? TEXT("olhoE") : TEXT("cabeca")).GetOrigin().Z + (bOwnEyes ? 0 : 17)) * float(GetMesh()->GetRelativeScale3D().Z), 40.f, 86.f); // a capsule is 92
+        }
     }
-    for (auto& W : Worn) if (W) { W->SetOwnerNoSee(GetMesh()->bOwnerNoSee); W->SetHiddenInGame(GetMesh()->bHiddenInGame); }
-    for (USceneComponent* C : GetMesh()->GetAttachChildren()) if (auto* Strands = Cast<UGroomComponent>(C)) { Strands->SetOwnerNoSee(GetMesh()->bOwnerNoSee); Strands->SetHiddenInGame(GetMesh()->bHiddenInGame); }
+    if (Hands->IsVisible() && GetWorld()->GetTimeSeconds() - PeerAt > .2) { Hands->SetVisibility(false); Paw->SetVisibility(false); Glow->SetVisibility(false); } // nobody is in this head now
+    for (auto& W : Worn) if (W) { W->SetOwnerNoSee(true); W->SetCastHiddenShadow(true); W->SetHiddenInGame(GetMesh()->bHiddenInGame); }
+    for (USceneComponent* C : GetMesh()->GetAttachChildren()) if (auto* Strands = Cast<UGroomComponent>(C)) { Strands->SetOwnerNoSee(true); Strands->SetCastHiddenShadow(true); Strands->SetHiddenInGame(GetMesh()->bHiddenInGame); }
     if (Sit > 1) if (const auto* Y = AMartYard::Find(GetWorld())) { // both machines put him in the seat
         const FTransform At = Y->SeatAt(Sit - 2);
         SetActorLocationAndRotation(At.GetLocation() + FVector(0, 0, GetDefaultHalfHeight()), At.GetRotation());
@@ -868,7 +1033,14 @@ void AMartRaccoon::Tick(float Dt) {
         Voice = T < WordsEnd - 1 ? uint8(130 + 110 * FMath::Abs(FMath::Sin(T * 13))) : 0;
     }
     const FVector Off = (Toward - GetActorLocation()) * FVector(1, 1, 0);
-    if (bLed && HasAuthority() && bWalk && bDriven && Off.Size() > 8) AddMovementInput(Off.GetSafeNormal());
+    if (bLed && HasAuthority() && bWalk && bDriven) {
+        auto* Legs = CastChecked<UMartMovement>(GetCharacterMovement());
+        const double Rise = Toward.Z - Feet().Z;
+        FVector Low, High, Out;
+        if (Legs->MovementMode == MOVE_Custom) AddMovementInput(FVector::UpVector, Rise > -5 ? 1 : -1);
+        else if (FMath::Abs(Rise) > 120 && Off.Size() < 95 && Rung(Low, High, Out)) Legs->bClimb = true;
+        else if (Off.Size() > 8) AddMovementInput(Off.GetSafeNormal());
+    }
     if (!IsLocallyControlled()) { // a friend standing on the camera must not fill the screen with fur
         const auto* Lens = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager.Get() : nullptr;
         const bool bClose = Lens && FVector::Dist(Lens->GetCameraLocation(), GetActorLocation() + FVector(0, 0, 20)) < 62;
@@ -886,8 +1058,8 @@ void AMartRaccoon::Tick(float Dt) {
 // Ice underfoot, teeth that will not stay quiet and breath that shows.
 void AMartRaccoon::Chill() {
     const auto* Me = Self();
-    const FVector P = GetActorLocation() - AMartStage::World(0, 0);
-    const bool bCold = !Sit && deubicho::Frost::Cold(deubicho::Walker::CellAt({P.X, P.Y}));
+    const FVector P = Feet();
+    const bool bCold = !Sit && deubicho::Frost::Cold(Dock::CellAt(float(P.X), float(P.Y), float(P.Z) + 20));
     auto* M = GetCharacterMovement(); // worked out from where he stands, so both machines slide the same
     M->GroundFriction = bCold ? 1.1f : 5;
     M->BrakingFriction = bCold ? .25f : 1.2f;
@@ -930,12 +1102,13 @@ void AMartRaccoon::Chill() {
 bool AMartRaccoon::Weigh(FVector& At, FVector& Speed, const FVector& Anchor, float Length, float Dt) {
     constexpr float Thick = 13;
     const FVector Was = At;
+    const double Tiles = AMartStage::Ground(At);
     Speed.Z -= 980 * Dt;
-    if (At.Z < Thick + 4) { Speed.X *= FMath::Exp(-3.5f * Dt); Speed.Y *= FMath::Exp(-3.5f * Dt); } // floor friction
+    if (At.Z < Tiles + Thick + 4) { Speed.X *= FMath::Exp(-3.5f * Dt); Speed.Y *= FMath::Exp(-3.5f * Dt); } // floor friction
     FVector To = At + Speed * Dt;
     for (int32 i = 0; i < 2; ++i) {
         To = Anchor + (To - Anchor).GetSafeNormal() * FMath::Min(Length, float(FVector::Dist(To, Anchor)));
-        To.Z = FMath::Max(To.Z, Thick);
+        To.Z = FMath::Max(To.Z, Tiles + Thick);
     }
     FHitResult Hit;
     FCollisionQueryParams Skip(TEXT("Pull"), false, this);
@@ -969,7 +1142,7 @@ void AMartRaccoon::Pull(float Dt) {
     const FVector Body = (Head - Foot).GetSafeNormal(), Belly = FMath::Abs(Body.Z) > .95f ? FRotator(0, Stage->GuardFacing(), 0).Vector() : -FVector::UpVector;
     const FQuat Turn = FRotationMatrix::MakeFromZY(Body, Belly).ToQuat();
     const FVector Mid = (Foot + Head) / 2;
-    SetActorLocationAndRotation(FVector(Mid.X, Mid.Y, FMath::Max(Mid.Z, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2)), FRotator(0, Body.Rotation().Yaw, 0));
+    SetActorLocationAndRotation(FVector(Mid.X, Mid.Y, FMath::Max(Mid.Z, AMartStage::Ground(Mid) + GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2)), FRotator(0, Body.Rotation().Yaw, 0));
     const FVector Ankle = M->GetSocketTransform(TEXT("peD"), RTS_Component).GetLocation() * M->GetComponentScale();
     const FVector Origin = Foot - Turn.RotateVector(Ankle);
     Grab = FMath::Min(1.f, Grab + Dt / .24f);
@@ -993,7 +1166,7 @@ void AMartRaccoon::Shine(float Dt) {
     const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
     const bool bOn = bLamp && (Me ? !(Tonight && Tonight->View.bDead) && (Upright(Me->Status) || Down(Me->Status)) : Sit == 1) && !IsHidden();
     if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn, true);
-    Held->SetVisibility(bOn && !GetMesh()->bOwnerNoSee && !IsHidden());
+    Held->SetVisibility(bOn && !Climbing() && !IsHidden());
     if (!bOn) { Squeeze = 0; return; }
     // The beam lives in the hand: it arrives after the eyes, and it shakes when he is close.
     const float Scared = Stage->Dread(GetActorLocation()), Clock = GetWorld()->GetTimeSeconds() + GetUniqueID() % 31;
@@ -1005,7 +1178,7 @@ void AMartRaccoon::Shine(float Dt) {
     Torch->SetOuterConeAngle(FMath::Lerp(18.f, 8.f, Squeeze));
     Torch->SetAttenuationRadius(FMath::Lerp(2400.f, 4000.f, Squeeze));
     const bool bFlat = Me && Down(Me->Status);
-    Torch->SetWorldLocationAndRotation(GetActorLocation() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? -24 : bIsCrouched ? 8 : 28)) + Aim.Vector() * 26, Aim); // from in front of the lens, or his own paw burns white
+    Torch->SetWorldLocationAndRotation(Feet() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? 22 : EyeTall * (bIsCrouched ? .6f : 1.f) - 5)) + Aim.Vector() * 26, Aim); // from in front of the lens, or his own paw burns white
     // It fails when he is close, the same way the ceiling lights do.
     const float N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11), Clock2 = GetWorld()->GetTimeSeconds();
     const bool bCut = IsLocallyControlled() && IsPlayerControlled() && ((Clock2 > Stage->BlindFrom && Clock2 < Stage->BlindEnd) || (Clock2 > Stage->BlindEnd + .35 && Clock2 < Stage->BlindEnd + .6)); // dark, him, dark, nothing
@@ -1044,6 +1217,7 @@ void AMartRaccoon::Animate(float Dt) {
         else if (!Pose.IsNone() && GetWorld()->GetTimeSeconds() < PoseEnd) A->Loop(Stage->Clip(Pose), 1, .25f);
         else if (bTowed) A->Loop(Clip(TEXT("Puxado")), 1.5f, .2f); // kicking with the free leg, clawing at the floor
         else if (bFlat) A->Loop(Clip(Speed > 10 ? TEXT("Rastejar") : TEXT("Caido")), Speed > 10 ? Speed / FMart::CrawlPace : 1, .25f);
+        else if (Climbing()) A->Loop(Clip(Stage->Clip(TEXT("Escalar")) ? TEXT("Escalar") : TEXT("Rastejar")), GetVelocity().Size() > 10 || (Me && Me->Climb > 0) ? 1.6f : 0, .15f);
         else if (!bRiding && GetCharacterMovement()->IsFalling()) A->Loop(Clip(TEXT("Ar")), 1, .12f);
         else if (bRiding) A->Loop(Clip(Cart && Cart->GetVelocity().Size2D() > 240 ? TEXT("Ar") : TEXT("FurtivoParado")), 1, .2f); // paws up when it gets fast
         else if (bIsCrouched) Speed > 12 ? A->Loop(Clip(TEXT("Furtivo")), FMath::Max(.5f, Speed / 80) * Quick, .22f, true) : A->Loop(Clip(TEXT("FurtivoParado")), 1, .25f);

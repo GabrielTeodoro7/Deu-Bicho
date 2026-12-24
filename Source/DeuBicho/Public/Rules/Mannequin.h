@@ -9,11 +9,11 @@ namespace deubicho {
 struct Mannequin : Walker {
   // Ticks of 50 ms: .3 s before it dares after a glance, 2.5 s breathing down a neck, .4 s until both hands land,
   // .8 s to finish the blow, 25 s out of the store.
-  static constexpr int Settle=6,Looming=50,Windup=8,Follow=16,Absence=500,Poses=6,Scent=6;
+  static constexpr int Settle=6,Looming=50,Windup=8,Follow=16,Absence=500,Poses=6,Scent=9;
   static constexpr double Pace=260,Near=150,Lost=210,Swing=220,Distance=800;
-  static constexpr int Dock7=Dock::Index(1,9);
-  // Shelf ends with a free aisle in front.
-  static constexpr int Spots[]={Dock::Index(1,2),Dock::Index(15,2),Dock::Index(5,6),Dock::Index(11,7),Dock::Index(15,7),Dock::Index(1,6)};
+  static constexpr int Dock7=Dock::Planta::Van;
+  // Grocery shelf ends and the toy aisle.
+  static constexpr int Spots[]={Dock::At(0,16,15),Dock::At(0,19,19),Dock::At(0,16,24),Dock::At(0,50,24),Dock::At(0,54,25),Dock::At(0,57,28)};
   EMannequinAct act=EMannequinAct::Away;
   int pose=0,timer=0,mark=-1;
   bool fed=false;
@@ -94,11 +94,11 @@ private:
   int Quarry(const Dock::FFloor& f,const Point* crew,const bool* prey,int count) const {
     Dock::FFloor round=f;
     round.ClosedDoor=Dock7;
-    const auto path=f.Route(guard),dock=round.Route(guard);
+    const auto &path=f.Route(guard),&dock=round.Route(guard);
     int best=-1;
     for (int i=0;i<count;++i) {
       const int cell=CellAt(crew[i]);
-      if (!prey[i] || cell==Dock7 || !path.Valid(cell) || std::max(path.Distance[cell],dock.Distance[cell])>Scent) continue;
+      if (!prey[i] || cell==Dock7 || Dock::Floor(cell)!=Dock::Floor(guard) || !path.Valid(cell) || std::max(path.Distance[cell],dock.Distance[cell])>Scent) continue;
       if (best<0 || Gap(body,crew[i])<Gap(body,crew[best])) best=i;
     }
     return best;

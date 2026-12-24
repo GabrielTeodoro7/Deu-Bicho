@@ -54,6 +54,8 @@ public:
     float ArmsWereAt = 0, ArmsMix = 1;
     struct FTouch { FName Bone; FVector Offset = FVector::ZeroVector; int32 Hand = 0; float Power = 0; } Touch; // fingertips on a spot of his own body; the offset is of the body at rest
     int32 Build = INDEX_NONE; // which of the measured bodies in Rules/Bodies.h: his arms do not go through it
+    bool bPaws = false; // only two arms in front of somebody's own eyes, see AMartRaccoon::Peer
+    FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector}; // where the wrists go, in the space of the model: 0 the left one, 1 the right
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;
@@ -84,8 +86,11 @@ UCLASS()
 class DEUBICHO_API UMartMovement : public UCharacterMovementComponent {
     GENERATED_BODY()
 public:
-    bool bRun = false;
+    bool bRun = false, bClimb = false; // bClimb: both paws on a ladder of Dock::Planta::Links, up and down with the stick
+    static constexpr float Rungs = 230; // cm a second
     virtual float GetMaxSpeed() const override;
+    virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
+    virtual void PhysCustom(float deltaTime, int32 Iterations) override;
     virtual bool CanAttemptJump() const override;
     virtual void UpdateFromCompressedFlags(uint8 Flags) override;
     virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
@@ -122,12 +127,20 @@ public:
     bool Able() const; // on his feet and free to use his hands
     UPROPERTY(Replicated) bool bLamp = true;
     UPROPERTY(Replicated) bool bNarrow = false; // squeezing the beam
-    UFUNCTION(Server, Reliable) void ServerView(bool bFirst, bool bLight, bool bTight);
+    UFUNCTION(Server, Reliable) void ServerView(bool bLight, bool bTight);
     static void Tailor(class USkeletalMeshComponent* Body, int32 Hero, const AMartStage* From, TArray<TObjectPtr<UStaticMeshComponent>>* Out = nullptr); // hood, build and what he wears on his head
-    void Look(bool bFirst, bool bLight, bool bTight = false) { bEyes = bFirst; bLamp = bLight; bNarrow = bLight && bTight; ServerView(bFirst, bLight, bNarrow); }
+    void Look(bool bLight, bool bTight = false) { bLamp = bLight; bNarrow = bLight && bTight; ServerView(bLight, bNarrow); }
     bool Lights(const FVector& Where) const; // whether his beam is on that point
-    bool Eyes() const { return bEyes; }
-    bool FirstPerson() const; // seen from inside his head right now
+    bool FirstPerson() const; // a person's raccoon that is still in the game: always seen from inside his head
+    // The camera of whoever looks through this raccoon, his player or a dead friend. Nothing else in a shift has a camera.
+    void Peer(float Dt, float FovBase, bool bCalm, float Fear);
+    void Stretch(const FVector& To, float Long = .6f); // the free paw goes out: centimetres from the eyes, forward, right, up
+    FVector Feet() const;
+    FVector EyeAt() const { return Feet() + FVector(0, 0, EyeTall * (bIsCrouched ? .6f : 1.f)); }
+    bool Rung(FVector& Low, FVector& High, FVector& Out) const; // the ladder of the cell he stands in, and where it lets go upstairs
+    bool Climbing() const;
+    void Climb(bool bOn); // his own player, or the server for the computer
+    void Go(const FVector& Where, bool bRun = false); // computer raccoon: walk there
     void Struck(const FVector& From); // server: thrown back by a blow
     void Jolt(const FVector& From); // owner: the head snaps with it
     // Carts: hold the handle, or climb in and kick.
@@ -152,11 +165,11 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 private:
-    bool bEyes = true, bPulled = false, bWalk = false;
+    bool bPulled = false, bWalk = false, bWasPulled = false;
     FName Pose;
     double PoseEnd = 0;
     FVector Toward = FVector::ZeroVector;
-    float Iris = 1, EyeBlend = 1, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
+    float Iris = 1, EyeTall = 80, EyeNow = 0, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
     FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector, Foot = FVector::ZeroVector, FootSpeed = FVector::ZeroVector; // the two ends of a body on a chain
     FRotator Aim = FRotator::ZeroRotator;
     FQuat Sway = FQuat::Identity;
@@ -164,6 +177,10 @@ private:
     UPROPERTY() TObjectPtr<USpotLightComponent> Spill; // and the weak edge around it
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Held; // the torch everybody else sees in his hand
+    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Hands; // his own two arms, for his own eyes
+    FVector EyeWas = FVector::ZeroVector, EyeSlip = FVector::ZeroVector, PawAt[2] = {FVector(14, -13, -27), FVector(21, 11, -13)}, ReachTo = FVector::ZeroVector;
+    double PeerAt = -9, ReachEnd = 0;
+    float ReachLong = .6f;
     float Squeeze = 0;
     int32 Dressed = -1;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Worn;

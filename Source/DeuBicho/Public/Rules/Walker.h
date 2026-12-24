@@ -11,12 +11,14 @@ struct Walker {
   Point body;
   double heading=1.5707963267948966; // radians, 0 = +x, facing the shop floor
   int guard=0,facing=Dock::Down;     // cell and side, for the sense checks
+  static constexpr int Climbing=70;  // 3.5 s of heavy boots on a ladder: time to get away from the top of it
+  int climb=0;
   static Point Centre(int c) { return {double(c%Dock::Width)*Dock::CellCm,double(c/Dock::Width)*Dock::CellCm}; }
   static int CellAt(Point p) {
     const int x=int(std::floor(p.x/Dock::CellCm+.5)),y=int(std::floor(p.y/Dock::CellCm+.5));
     return Dock::Index(x,y);
   }
-  static double Gap(Point a,Point b) { return std::hypot(a.x-b.x,a.y-b.y); }
+  static double Gap(Point a,Point b) { return std::hypot(a.x-b.x,a.y-b.y)+(Dock::RuleFloor(a.y)==Dock::RuleFloor(b.y) ? 0 : 1e5); } // nothing reaches through a ceiling
   void Turn(Point to,double most=.3) {
     const double want=std::atan2(to.y-body.y,to.x-body.x);
     Face(heading+std::clamp(std::remainder(want-heading,2*3.14159265358979),-most,most));
@@ -28,12 +30,13 @@ struct Walker {
   }
   // Straight line with room for his shoulders.
   static bool Wide(const Dock::FFloor& f,Point a,Point b) {
+    if (Gap(a,b)>2400) return false; // no aisle is worth measuring farther than this
     const int n=1+int(Gap(a,b)/20);
     int was[4];
     for (int i=0;i<=n;++i) for (int k=0;k<4;++k) {
       const Point p{a.x+(b.x-a.x)*i/n+(k%2?42:-42),a.y+(b.y-a.y)*i/n+(k/2?42:-42)};
       const int c=CellAt(p);
-      if (!f.Open(c) || (i && Dock::FFloor::Walled(was[k],c)) || (k && Dock::FFloor::Walled(was[k-1],c))) return false;
+      if (!f.Open(c) || (i && Dock::FFloor::Walled(was[k],c)) || (k && Dock::FFloor::Walled(was[k-1],c)) || (k>1 && Dock::FFloor::Walled(was[k-2],c))) return false;
       was[k]=c;
     }
     return true;
@@ -41,15 +44,21 @@ struct Walker {
   // Turns a far goal into the farthest point he can walk to in a straight line.
   bool Toward(const Dock::FFloor& f,int cell,Point& to) const {
     if (guard==cell || Wide(f,body,to)) return true;
-    const auto path=f.Route(cell);
+    const auto& path=f.Route(cell);
     if (!path.Valid(guard)) return false;
     int n=path.Step(guard);
+    if (Dock::Floor(n)!=Dock::Floor(guard)) { to=Centre(Gap(body,Centre(guard))>8 ? guard : n); return true; } // to the foot of the ladder, then up
     to=Wide(f,body,Centre(n)) ? Centre(n) : Centre(guard);
     if (Gap(body,to)<1) to=Centre(n);
     while (n!=cell && Wide(f,body,Centre(path.Step(n)))) to=Centre(n=path.Step(n));
     return true;
   }
   void Advance(const Dock::FFloor& floor,Point to,double pace) {
+    if (const int c=CellAt(to); Dock::Floor(c)!=Dock::Floor(guard)) {
+      if (++climb>=Climbing) { climb=0; body=to; guard=c; }
+      return;
+    }
+    climb=0;
     const double left=Gap(body,to);
     Turn(to);
     const double ahead=std::cos(std::atan2(to.y-body.y,to.x-body.x)-heading);

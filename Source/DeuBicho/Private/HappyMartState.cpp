@@ -10,6 +10,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 
+static deubicho::Point Rule(const FVector& Feet) { const FVector2D P=AMartStage::Rules(Feet); return {P.X,P.Y}; }
+
 // ---------------------------------------------------------------- the family's book
 static_assert(sizeof(deubicho::Campaign)%sizeof(int32)==0 && std::is_trivially_copyable_v<deubicho::Campaign>);
 deubicho::Campaign UMartSave::Open(const TArray<int32>& Pages) {
@@ -163,6 +165,7 @@ void AHappyMartState::Apply(AMartController* Sender,EMartAction Action,int32 Tar
     static_assert(uint8(EMartAction::Throw)==uint8(Cmd::Throw));
     for (int32 i=0;i<Slots.Num();++i) if (Slots[i].Get()==Sender) {
         const auto& Me=Mission.State().Crew[i];
+        if (const auto* R=Sender->GetPawn<AMartRaccoon>(); R && R->Climbing() && Action!=EMartAction::Help) return; // both paws on the ladder
         const int32 Before=Mission.State().Bags[i].Carried;
         if (Action==EMartAction::Throw) {
             if (auto* R=Sender->GetPawn<AMartRaccoon>(); R && Mission.Toss(i)) R->Throw();
@@ -228,23 +231,23 @@ void AHappyMartState::Shadow(float Dt) {
         }
         View.DoubleAt=AMartStage::At(Best);
     }
-    const FVector Zero=AMartStage::World(0,0);
     int32 Prey=-1; double Near=1e9;
     for (int32 i=0;i<G.Humans;++i) if (i!=N.target && G.Crew[i].Standing()) {
         const auto P=Mission.Stands(i);
-        if (const double D=FVector::Dist2D(View.DoubleAt,AMartStage::World(P.x,P.y)); D<Near) { Near=D; Prey=i; }
+        if (const double D=AMartStage::Apart(View.DoubleAt,AMartStage::World(P.x,P.y)); D<Near) { Near=D; Prey=i; }
     }
     if (Prey<0) return;
     const auto P=Mission.Stands(Prey);
     const FVector Mark=AMartStage::World(P.x,P.y);
     View.DoubleYaw=(Mark-View.DoubleAt).Rotation().Yaw;
-    const int32 Here=deubicho::Walker::CellAt({View.DoubleAt.X-Zero.X,View.DoubleAt.Y-Zero.Y});
+    const int32 Here=AMartStage::CellOf(View.DoubleAt);
     if (Near>330) {
         const int32 Next=Floor.Route(G.Crew[Prey].cell).Step(Here);
         if (Next>=0) {
             const FVector To=Next==Here ? Mark : AMartStage::At(Next);
             View.DoubleYaw=(To-View.DoubleAt).Rotation().Yaw;
-            View.DoubleAt+=(To-View.DoubleAt).GetSafeNormal2D()*FMath::Min(double(150*Dt),FVector::Dist2D(To,View.DoubleAt));
+            if (const double Rise=To.Z-View.DoubleAt.Z; FMath::Abs(Rise)>1) View.DoubleAt.Z+=FMath::Clamp(Rise,-230.*Dt,230.*Dt); // it uses the ladder too
+            else View.DoubleAt+=(To-View.DoubleAt).GetSafeNormal2D()*FMath::Min(double(150*Dt),FVector::Dist2D(To,View.DoubleAt));
         }
     }
     bool bCaught=Near<120;
@@ -252,7 +255,8 @@ void AHappyMartState::Shadow(float Dt) {
     for (int32 i=0;i<G.Humans;++i) if (const auto* R=Hero(i); R && i!=N.target && R->Lights(View.DoubleAt+FVector(0,0,60)) && FVector::Dist2D(R->GetActorLocation(),View.DoubleAt)<700) bOn=true;
     Lit=bOn ? Lit+Dt : 0;
     if (!bCaught && Lit<.9) return;
-    Mission.Clatter(View.DoubleAt.X-Zero.X,View.DoubleAt.Y-Zero.Y); // it screams, and he hears
+    const auto Cry=Rule(View.DoubleAt);
+    Mission.Clatter(Cry.x,Cry.y); // it screams, and he hears
     Mission.Unmask();
 }
 
@@ -289,9 +293,8 @@ void AHappyMartState::Remember() {
     auto All=UMartSave::Recall(Save->Scars);
     All.Forget(deubicho::EScar::Cart); // they are wherever they were left last
     for (const auto& S:Tonight.scars) All.Add(S);
-    const FVector Zero=AMartStage::World(0,0);
     for (TActorIterator<AMartProp> It(GetWorld());It;++It) if (It->Kind==AMartProp::Cart) {
-        const FVector P=It->GetActorLocation()-Zero;
+        const FVector2D P=AMartStage::Rules(It->GetActorLocation());
         All.Add({View.Night,int(deubicho::EScar::Cart),0,int(P.X),int(P.Y)});
     }
     for (int32 c=0;c<Dock::Count;++c) if (Mission.Habit(c)>=2) {
@@ -331,7 +334,7 @@ void AHappyMartState::Lead(int32 Index) {
     if (!R) return;
     FBuddyMove Next=Minds[Index].Think(Mission);
     // A table is only passed on all fours. The cage shares its tile but has room to stand.
-    const auto Table=[](int32 Cell) { return Cell>=0 && Cell!=Dock::Index(0,0) && Dock::FFloor{}.Tile(Cell)=='H'; };
+    const auto Table=[](int32 Cell) { return Cell>=0 && Cell!=Dock::Planta::Cage && Dock::FFloor{}.Tile(Cell)=='H'; };
     if (Table(Mission.State().Crew[Index].cell) || Table(deubicho::HappyMart::CellAt({Next.x,Next.y}))) Next.stance=EStealthMove::Crouch;
     if (const auto& Up=Mission.Above(); Up.act==EDanglerAct::Lower && Up.Down()>.45) { // rope creaking overhead: even a computer steps aside
         const auto P=Mission.Stands(Index);
@@ -396,7 +399,7 @@ void AHappyMartState::Portend(int32 What) {
     if (What==0) { // something falls off a shelf behind him
         int32 Best=-1;
         double Near=1.e9;
-        for (int32 c=0;c<Dock::Count;++c) if (Dock::FFloor{}.Tile(c)=='#') {
+        for (int32 c=0;c<Dock::Count;++c) if (Dock::FFloor{}.Tile(c)=='#' && Dock::Floor(c)==Dock::Floor(AMartStage::CellOf(R->Feet()))) {
             const FVector To=AMartStage::At(c)-Me;
             if ((To.GetSafeNormal2D()|Behind)>.3 && To.Size2D()>220 && To.Size2D()<Near) { Near=To.Size2D(); Best=c; }
         }
@@ -476,7 +479,7 @@ void AHappyMartState::Glance() {
             const auto* R=Hero(i);
             const auto& M=Mission.State().Crew[i];
             if (!R || (!M.Standing() && !M.Fallen())) continue;
-            const FVector Eye=R->GetActorLocation()+FVector(0,0,30), To=At-Eye;
+            const FVector Eye=R->EyeAt(), To=At-Eye;
             const double Far=To.Size();
             if (Far>(Mission.Narrow(i) ? 2000 : R->bLamp ? 1300 : 260)) continue;
             const double Wide=R->bLamp ? .82 : .5; // only the beam counts
@@ -495,10 +498,10 @@ void AHappyMartState::Glance() {
         const auto* R=Hero(i);
         const bool bTight=Mission.Narrow(i);
         if (!R || !R->bLamp || (!Mission.State().Crew[i].Standing() && !Mission.State().Crew[i].Fallen())) continue;
-        const FVector Eye=R->GetActorLocation()+FVector(0,0,30), To=Face-Eye;
+        const FVector Eye=R->EyeAt(), To=Face-Eye;
         const FVector Way=R->GetViewRotation().Vector();
         // He stoops and crawls, so any height of him will do.
-        if (To.Size2D()>(bTight ? 900 : 600) || FVector::DotProduct(Way.GetSafeNormal2D(),To.GetSafeNormal2D())<(bTight ? .985 : .96) || FMath::Abs(Eye.Z+Way.Z/FMath::Max(Way.Size2D(),.1)*To.Size2D()-150)>110) continue;
+        if (To.Size2D()>(bTight ? 900 : 600) || FMath::Abs(To.Z)>420 || FVector::DotProduct(Way.GetSafeNormal2D(),To.GetSafeNormal2D())<(bTight ? .985 : .96) || FMath::Abs(Eye.Z+Way.Z/FMath::Max(Way.Size2D(),.1)*To.Size2D()-(Face.Z-55))>110) continue;
         if (FVector::DotProduct(FRotator(0,FMath::RadiansToDegrees(Mission.Heading()),0).Vector(),-To.GetSafeNormal2D())<.2) continue;
         const double Gain=bTight ? FMath::Lerp(1.,.6,FMath::Clamp((To.Size2D()-450)/450,0.,1.)) : FMath::Lerp(.25,.1,FMath::Clamp((To.Size2D()-200)/400,0.,1.));
         FHitResult Hit;
@@ -523,7 +526,7 @@ void AHappyMartState::Glance() {
         for (int32 i=0;i<Mission.State().Humans && !bShone;++i) {
             const auto* R=Hero(i);
             if (!R || !Mission.State().Crew[i].Standing() || !R->bLamp) continue;
-            const FVector Eye=R->GetActorLocation()+FVector(0,0,30), To=Head-Eye;
+            const FVector Eye=R->EyeAt(), To=Head-Eye;
             if (To.Size()>1100 || FVector::DotProduct(R->GetViewRotation().Vector(),To.GetSafeNormal())<.93) continue;
             FHitResult Hit;
             bShone=!GetWorld()->LineTraceSingleByObjectType(Hit,Eye,Head,FCollisionObjectQueryParams(ECC_WorldStatic));
@@ -563,6 +566,12 @@ void AHappyMartState::Drive(int32 Index) {
             R->Struck(AMartStage::World(By.x,By.y));
         }
     }
+    if (const double Up=Mission.Climbing(Index); Up>0) { // the rules take this one up or down: the computer's, or whoever pressed at the edge of the cell
+        if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->StopMovementImmediately(); R->GetCharacterMovement()->DisableMovement(); }
+        const int32 Next=Dock::LinkOf(M.cell);
+        R->SetActorLocation(FMath::Lerp(AMartStage::At(M.cell),Next>=0 ? AMartStage::At(Next) : AMartStage::At(M.cell),Up)+FVector(0,0,R->GetDefaultHalfHeight()+2));
+        return;
+    }
     if (Mission.Locker(Index)>=0) {
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->StopMovementImmediately(); R->GetCharacterMovement()->DisableMovement(); }
         if (FVector::DistSquared2D(R->GetActorLocation(),Home)>1) R->SetActorLocation(Home);
@@ -571,7 +580,7 @@ void AHappyMartState::Drive(int32 Index) {
     if (!M.Standing() && !M.Fallen()) {
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
         if (bCarried) R->SetActorLocation(Home+FVector(0,0,52));
-        else if (FVector::DistSquared2D(R->GetActorLocation(),Home)>FMath::Square(120)) R->TeleportTo(Home,R->GetActorRotation(),false,true);
+        else if (FVector::DistSquared(R->GetActorLocation(),Home)>FMath::Square(130)) R->TeleportTo(Home,R->GetActorRotation(),false,true);
         return;
     }
     if (!R->bDriven) {
@@ -579,22 +588,22 @@ void AHappyMartState::Drive(int32 Index) {
         if (FVector::DistSquared(R->GetActorLocation(),Home)>FMath::Square(60)) R->TeleportTo(Home,R->GetActorRotation(),false,true);
         R->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     }
-    const FVector At=R->GetActorLocation()-AMartStage::World(0,0);
+    const FVector2D At=AMartStage::Rules(R->Feet());
     const bool bRide=R->Cart && R->bRiding;
     const float Speed=bRide ? 0 : R->GetVelocity().Size2D(); // riding costs no breath, the cart makes its own noise
     Mission.Place(Index,At.X,At.Y,R->IsCrouched() ? EStealthMove::Crouch : R->IsRunning() ? EStealthMove::Run : EStealthMove::Walk,Speed>10);
 }
 
 void AHappyMartState::Clatter(const FVector& Where) {
-    const FVector P=Where-AMartStage::World(0,0);
+    const auto P=Rule(Where);
     if (!HasAuthority() || View.Crew.IsEmpty()) return; // in the car park nobody listens
-    Mission.Clatter(P.X,P.Y);
+    Mission.Clatter(P.x,P.y);
     const double T=GetWorld()->GetTimeSeconds();
-    for (int32 i=0;i<Mission.State().Humans;++i) if (const auto* R=Hero(i); R && T>Loud[i] && FVector::Dist2D(R->GetActorLocation(),Where)<220) { Ledger.Noise(i); Loud[i]=T+2; break; }
+    for (int32 i=0;i<Mission.State().Humans;++i) if (const auto* R=Hero(i); R && T>Loud[i] && AMartStage::Apart(R->GetActorLocation(),Where)<220) { Ledger.Noise(i); Loud[i]=T+2; break; }
 }
 void AHappyMartState::Spill(const FVector& Where) {
-    const FVector P=Where-AMartStage::World(0,0);
-    if (HasAuthority()) Mission.Spill(P.X,P.Y);
+    const auto P=Rule(Where);
+    if (HasAuthority()) Mission.Spill(P.x,P.y);
 }
 void AHappyMartState::Trip() { if (HasAuthority() && Mission.Trip()) Ledger.cart=true; }
 
@@ -630,6 +639,7 @@ void AHappyMartState::Publish() {
         V.Tosses=Mission.Tosses(i);
         V.Gait=float(Mission.Gait(i));
         V.bSwept=Mission.Swept(i);
+        V.Climb=float(Mission.Climbing(i));
     }
     View.Loot.Reset();
     for (int i=0;i<G.Loot.Count;++i) {
@@ -699,4 +709,7 @@ void AHappyMartState::Publish() {
     View.bFading=Mission.Fading();
     View.bCameras=G.Power.powered(deubicho::PowerGrid::Circuit::Cameras);
     View.bFuse=G.Fuse;
+    View.LockWays=uint8(Mission.LockWays());
+    View.CardHolder=Mission.CardHolder();
+    View.bHatchOpen=Mission.HatchOpen();
 }

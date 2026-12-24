@@ -18,6 +18,7 @@ enum class EPingKind : uint8 { Help, Danger, Objective };
 namespace deubicho {
 struct Tuning {
   double bleed = 40, revive = 3, hold = 3, grace = 15, vulnerable = 5;
+  int captive = -1; // who starts the night in the cage, -1 for nobody
   bool soloKit = true, events = true; // events: the director may change the night
   bool Valid() const {
     for (double t : {bleed, revive, hold, grace, vulnerable})
@@ -58,6 +59,8 @@ struct FHeistSession {
   int Humans = 0, Score = 0;
   int Cage = -1, Vault = -1; // where the store keeps raccoons and what they carried. Without a cage the fallen die
   EEscape Outcome = EEscape::None;
+  double Force = 1;  // how much longer the cage lock takes without the card
+  int Card = -1;     // who has the card of the cage, -1 for nobody
   bool Evidence = false, Emergency = false, Fuse = false, Returned = false;
 
   void Start(int target, int count, deubicho::Tuning tuning = {}) {
@@ -220,6 +223,11 @@ struct FHeistSession {
     Recover(m);
     return true;
   }
+  // Seconds of help this one needs: from the floor, or from behind the lock.
+  double Need(int m) const {
+    const auto& t=Crew[m];
+    return Rules.revive*(!AtCage(t) ? 1 : t.helper>=0 && t.helper==Card ? .4 : t.Lock()*Force);
+  }
   bool Caged(int m) const { return Valid(m) && AtCage(Crew[m]); }
   // The lock gave way from the inside.
   bool Escape(int m) {
@@ -292,7 +300,7 @@ struct FHeistSession {
       const int h=t.helper;
       if (h<0) continue;
       if ((danger && (pressed>>i&1)) || !Active(h) || !Reaches(h,i) || !Rescuable(t)) { Interrupt(i); continue; }
-      if ((t.progress+=dt)+1e-9 >= Rules.revive*t.Lock()) Recover(i);
+      if ((t.progress+=dt)+1e-9 >= Need(i)) Recover(i);
     }
     Resolve();
     if (!Running()) return;

@@ -15,20 +15,21 @@ struct ModeInfo {
   int known;     // uses until he puts a hiding place on his round
   double resist; // seconds he covers his eyes after being blinded
   int fine;      // delivered items he takes back for each one he locks up
+  double nose;   // seconds without a trace of anybody until something tells him where to look, on the first night
   int tosses,glow; // things to throw; cells away at which an open torch shows
 };
 inline constexpr ModeInfo ModeTable[Modes]={
   {"FÁCIL","Turno do estagiário","O Fiscal é novo na firma. E assobia de nervoso.",
    "Ele cantarola: dá para ouvir de onde vem","Anda mais devagar e enxerga menos","A lanterna nunca esquenta",
-   .8,600,120,14,0,3,6,0,3,6},
+   .8,900,240,14,0,3,6,0,30,3,6},
   {"MÉDIO","Hora extra","Ninguém pediu para ele ficar. Ele ficou.",
-   "Acendeu a luz? Em um minuto ele vem apagar","Cada captura devolve um item para a prateleira","Luz na cara cega, e depois ele cobre os olhos",
-   1,600,60,16,80,3,7,1,2,8},
+   "Acendeu a luz? Em dois minutos ele vem apagar","Cada captura devolve um item para a prateleira","Luz na cara cega, e depois ele cobre os olhos",
+   1,900,150,16,80,3,7,1,15,2,8},
   {"DIFÍCIL","Balanço de estoque","Hoje ele conta tudo. Duas vezes.",
    "Pegou um item, ele vai conferir a prateleira","Um monstro a mais no turno","Dois usos e ele conhece o esconderijo",
-   1.06,600,35,24,80,2,10,1,2,10},
+   1.04,900,120,24,80,2,10,1,8,2,10},
   {"BLACK FRIDAY","Tudo pela metade","Tudo pela metade. Até você.",
    "Metade da noite, da cota e da sua resistência","Todos os monstros, desde a primeira noite","O gerador não aguenta: religou, cai de novo",
-   1,300,30,24,40,3,7,0,2,8},
+   1,450,100,24,40,3,7,0,8,2,8},
 };
 }

@@ -9,8 +9,8 @@ namespace deubicho {
 struct Dangler : Walker {
   // Ticks of 50 ms: 9 s still, 3.5 s coming down, 1.2 s with his hands full, 15 s away, 20 s at most after somebody, .4 s of light in the face.
   static constexpr int Rest=180,Drop=70,Grab=24,Escape=300,Hunt=400,Dazzle=8,Nests=5;
-  static constexpr double Pace=125,Dash=430,Sight=1300,Reach=100;
-  static constexpr int Spots[Nests]={Dock::Index(1,1),Dock::Index(15,1),Dock::Index(8,4),Dock::Index(15,9),Dock::Index(4,9)};
+  static constexpr double Pace=125,Dash=430,Sight=2200,Reach=100;
+  static constexpr int Spots[Nests]={Dock::At(0,53,14),Dock::At(0,6,26),Dock::At(0,17,22),Dock::At(0,50,28),Dock::At(0,30,31)}; // all on the shop floor: he does not take ladders;
   EDanglerAct act=EDanglerAct::Away;
   int timer=0,mark=-1,glare=0,spot=0;
   Point nest;
@@ -41,7 +41,7 @@ struct Dangler : Walker {
       return false;
     }
     if (act==EDanglerAct::Crawl) {
-      if (!timer || mark>=count || !prey[mark]) { Begin(EDanglerAct::Perch,Rest); return false; }
+      if (!timer || mark>=count || !prey[mark] || Gap(body,crew[mark])>1e5) { Begin(EDanglerAct::Perch,Rest); return false; }
       if (Gap(body,crew[mark])<25) Begin(EDanglerAct::Lower,Drop); else Creep(crew[mark],Pace);
       return false;
     }
