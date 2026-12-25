@@ -26,7 +26,7 @@ Cada um entra numa hora da noite, e o alto-falante avisa. Valores tirados de Rul
 
 Às 05:00 entra mais um dos quatro antigos que ainda não estiver na noite ("Hora extra liberada para mais um colaborador."). No máximo 2 monstros vão atrás do mesmo guaxinim, e depois que alguém passa por um susto ninguém novo vai atrás dele por 12 s.
 
-Em aberto: o Gabriel pediu seguranças entrando junto com o Fiscal. No código o mais perto é o Vigia, que chama o Fiscal; falta ele dizer se o Vigia é o segurança ou se vem outro monstro.
+Decidido em 25/12: o Vigia é o segurança que entra junto com o Fiscal. Não vem outro monstro para esse papel.
 
 ## Quando cada um aparece
 Noite 1: o Fiscal. Noite 2: o Manequim. Noite 3: o Açougueiro. Noite 4: a Promotora. Noite 5: o Pendurado, sem o Manequim. Da noite 6 em diante, todos juntos, com menos lâmpadas acesas e mais neblina a cada noite.
