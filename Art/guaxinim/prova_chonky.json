@@ -42,7 +42,13 @@
   ]
  },
  "convencoes": {"lados": "E = esquerda dele, D = direita dele, como nos ossos", "giro": "graus, positivo para a esquerda; quadril, peito, cabeca e olhos somam", "inclina": "graus, positivo para a frente", "tomba": "graus, positivo para o ombro esquerdo", "palpebras": "0 aberta, 1 fechada, abaixo de 0 arregalada", "sobr_gira": "positivo sobe a ponta de dentro", "orelhas": "positivo para tras", "boca": "0 a .30; 1 seriam 26 graus de queixo", "alvos_m": "metros no corpo: esquerda, frente, altura", "gestos": "so os bracos do clipe, sobre Parado; ritmo 0 segura a pose", "entre_chaves": "u*u*(3-2u); os 240 quadros saem de Tools/prova_tabela.py"},
- "batidas": [[0, 1.35, "so ele e o biscoito"], [1.35, 2.3, "ouve; abraca o biscoito e vira o ombro"], [2.3, 4.3, "indignado com quem duvida"], [4.3, 5.6, "a frase o alcanca"], [5.6, 7.7, "se emociona de verdade"], [7.7, 8.8, "oferece"], [8.8, 10, "pensa melhor"]],
+ "batidas": [
+  {"em": 0, "clipe": "SegurarBiscoito", "desde": 0, "ritmo": 1, "entra": 0.2, "motivo": "biscoito nas duas maos, na frente do peito"},
+  {"em": 1.6, "clipe": "SegurarBiscoito", "desde": 0.5, "ritmo": 0, "entra": 0.18, "motivo": "para de mexer e protege o biscoito"},
+  {"em": 2.6, "clipe": "SegurarBiscoito", "desde": 0.5, "ritmo": 1, "entra": 0.3, "motivo": "fala sem largar"},
+  {"em": 7.5, "clipe": "OferecerBiscoito", "desde": 0, "ritmo": 1, "entra": 0.45, "motivo": "estende ao parceiro"},
+  {"em": 8.82, "clipe": "SegurarBiscoito", "desde": 0, "ritmo": 0, "entra": 0.14, "motivo": "e recolhe"}
+ ],
  "expressoes": [
   {"em": 0, "expressao": "Fome", "intensidade": 0.7, "motivo": "apaixonado"},
   {"em": 1.5, "expressao": "Medo", "intensidade": 0.5, "motivo": "barulho de pacote"},

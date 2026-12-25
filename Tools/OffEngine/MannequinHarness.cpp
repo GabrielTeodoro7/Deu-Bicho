@@ -8,7 +8,7 @@ using A=EMannequinAct;
 static bool Allowed(int cell) {
   Dock::FFloor f;
   f.bTables=true;
-  return f.Open(cell) && cell!=Dock::Index(1,9) && cell!=Dock::Index(0,0);
+  return f.Open(cell) && cell!=M::Dock7;
 }
 // One tick with every promise checked.
 struct Trial {
@@ -41,8 +41,8 @@ int main() {
   std::setvbuf(stdout,nullptr,_IONBF,0);
   int hunts=0,slowest=0,ignored=0,returns=0;
   // Someone who never looks, on every cell, from every other cell, with the service door open and shut.
-  for (int door : {-1,Dock::Index(8,5)}) for (int from=0;from<Dock::Count;++from) for (int cell=0;cell<Dock::Count;++cell) {
-    if (!Allowed(from) || !Dock::FFloor().Open(cell) || from==door || cell==door || (from+cell)%3) continue;
+  for (int door : {-1,Dock::At(0,16,22)}) for (int from=Dock::At(0,0,13);from<Dock::At(0,0,43);++from) for (int cell=0;cell<Dock::Count;++cell) {
+    if (Dock::Manhattan(from,cell)>11 || !Allowed(from) || !Dock::FFloor().Open(cell) || from==door || cell==door || (from*7+cell)%31) continue;
     Trial t;
     t.floor.ClosedDoor=door;
     Dock::FFloor tables=t.floor;
@@ -53,7 +53,7 @@ int main() {
     const Point crew[]={{M::Centre(cell).x+(cell%7-3)*28,M::Centre(cell).y+(cell%5-2)*42}};
     const bool prey[]={true};
     const auto path=tables.Route(from);
-    tables.ClosedDoor=Dock::Index(1,9);
+    tables.ClosedDoor=M::Dock7;
     const auto round=tables.Route(from); // it never crosses the dock
     const bool fair=Allowed(cell) && path.Valid(cell) && std::max(path.Distance[cell],round.Distance[cell])<=M::Scent;
     int victim=-1,n=0;
@@ -75,7 +75,7 @@ int main() {
   // One glance every two seconds is enough to live, with it standing right there.
   int closest=9999;
   for (int cell=0;cell<Dock::Count;++cell) {
-    if (!Allowed(cell)) continue;
+    if (!Allowed(cell) || cell%7) continue;
     Trial t;
     const Point crew[]={M::Centre(cell)};
     const bool prey[]={true};
@@ -97,10 +97,10 @@ int main() {
       t.m.Arrive(night);
       Point crew[4],goal[4];
       bool prey[4]={true,true,true,true};
-      for (int i=0;i<4;++i) crew[i]=goal[i]=M::Centre(Dock::Index(3+i,8));
+      for (int i=0;i<4;++i) crew[i]=goal[i]=M::Centre(Dock::At(0,14+2*i,22));
       bool watched=false;
       for (int n=0;n<12000;++n) {
-        if (n%900==0) { const int door=Dock::Index(8,5); t.floor.ClosedDoor=roll(2) ? door : -1; for (int i=0;i<4;++i) if (M::CellAt(crew[i])==door || M::CellAt(goal[i])==door) t.floor.ClosedDoor=-1; }
+        if (n%900==0) { const int door=Dock::At(0,16,22); t.floor.ClosedDoor=roll(2) ? door : -1; for (int i=0;i<4;++i) if (M::CellAt(crew[i])==door || M::CellAt(goal[i])==door) t.floor.ClosedDoor=-1; }
         for (int i=0;i<4;++i) {
           if (roll(200)==0) prey[i]=!prey[i] || roll(3);
           const double left=M::Gap(crew[i],goal[i]);

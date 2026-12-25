@@ -22,13 +22,14 @@ def ossos_(cab=CAB, RABO=RABO):                    # dom.py pede o esqueleto ant
     for i in range(4): B['rabo%d' % (i+1)] = ('rabo%d' % i if i else 'quadril', RABO[i], RABO[i+1])
     for s, n in ((1, 'E'), (-1, 'D')):              # rosto: so no fim, para os 22 primeiros nao mudarem de lugar
         J = lambda x, y, z: (s*x, y, z); o = J(*EYE); B['olho'+n] = ('cabeca', o, J(EYE[0], EYE[1]-.05, EYE[2])); B['palp'+n] = ('cabeca', o, J(EYE[0], EYE[1]-.05, EYE[2])); B['sobr'+n] = ('cabeca', J(.068, -.125, .893), J(.110, -.110, .893)); B['orelha'+n] = ('cabeca', J(.135, .0, .925), J(.155, 0, 1.0)); B['canto'+n] = ('cabeca', J(.075, -.110, .775), J(.085, -.095, .780))
-    B['oculos'] = ('cabeca', (0, -.150, .846), (0, -.200, .846))
+    B['oculos'] = ('cabeca', (0, -.150, .846), (0, -.200, .846)); B['bone'] = ('cabeca', (0, .022, .900), (0, .022, 1.018)); B['fones'] = ('peito', (0, .060, .690), (0, -.120, .650)); B['mochila'] = ('peito', (0, .050, .610), (0, .090, .420))
+    for s, n in ((1, 'E'), (-1, 'D')): B['cordao'+n] = ('peito', (s*.036, -.165, .632), (s*.036, -.175, .574)); B['cordao'+n+'2'] = ('cordao'+n, (s*.036, -.175, .574), (s*.036, -.180, .505))
     f = lambda p: (p[0], .02+(p[1]-.02)*cab, .67+(p[2]-.67)*cab); g = lambda p: (p[0]*cab, *f(p)[1:])
     return {n: (p, g(a), g(b)) if p == 'cabeca' else (p, a, b) for n, (p, a, b) in B.items()}
 def rosto_(P, B, J, orelha, lat=None):             # pesos do rosto pela posicao: pele, sobrancelha e fio no mesmo lugar andam juntos. lat: 1 na divisa da mandibula
-    ix = {n: i for i, n in enumerate(B)}; W = np.zeros((len(P), len(B)), np.float32); q = mir(P); x, y, z = q.T; c, _, zc = J['boca']; zo = J['ore'][1]; frente = y < .02
+    ix = {n: i for i, n in enumerate(B)}; W = np.zeros((len(P), len(B)), np.float32); q = mir(P); x, y, z = q.T; c, _, zc = J['boca']; frente = y < .02
     s0 = np.array(J['sob']); d = np.abs(z-np.interp(x, s0[:, 0], s0[:, 1])); sob = sm(.030, .010, d)*sm(.004, .022, x)*sm(.155, .125, x)*frente*sm(1.0, 1.5, np.hypot((x-EYE[0])/J['ab'][0], (z-EYE[2]-J['cz'])/J['ab'][1])+1.0*(z < EYE[2]))
-    can = np.exp(-(((x-c)/.046)**2+((z-zc)/.034)**2+((y-J['yc'])/.050)**2)**1.2)*.96; ore = sm(.010, .045, z-zo)*sm(.016, .004, orelha(P)); qx = 0 if lat is None else sm(.93, .48, lat)*(1-can)
+    can = np.exp(-(((x-c)/.046)**2+((z-zc)/.034)**2+((y-J['yc'])/.050)**2)**1.2)*.96; ore = sm(.010, .045, orelha.v(P))*sm(.016, .004, orelha(P)); qx = 0 if lat is None else sm(.93, .48, lat)*(1-can)
     r = 1-sm(.62, .70, z); W[:, ix['peito']] = r; W[:, ix['queixo']] = qx; dn = x*0+1
     for s, n in ((1, 'E'), (-1, 'D')):
         l = P[:, 0]*s > 0
@@ -168,10 +169,33 @@ def titulo(B, f, n, quem):                           # tela de titulo: quatro no
     return P, O
 TITULO = (120, 90, 150, 132)
 def clipes_titulo(B): return [('Titulo%d' % k, FPS, [titulo(B, f % n, n, k) for f in range(n+1)], 'LINEAR') for k, n in enumerate(TITULO)]
-def clipes(B):
+def clipes(B): return [(n, f, cauda_livre(B, ps), m) for n, f, ps, m in clipes_(B)]
+def clipes_(B):
     laco = lambda g, n: [g(k % n) for k in range(n+1)]; o = [('Parado', FPS, laco(lambda f: parado(B, f, 90), 90), 'LINEAR'), ('FurtivoParado', FPS, laco(lambda f: parado(B, f, 60, True), 60), 'LINEAR')]
     o += [(k, FPS, laco(lambda f, k=k: marcha(B, k, f), CICLO[k][0]), 'LINEAR') for k in ('Andar', 'Correr', 'Furtivo')]+[('Mancar', FPS, laco(lambda f: mancar(B, f), 14), 'LINEAR'), ('Tremer', FPS, laco(lambda f: tremer(B, f), 48), 'LINEAR'), ('Ofegar', FPS, laco(lambda f: ofegar(B, f), 24), 'LINEAR'), ('Puxado', FPS, laco(lambda f: puxado(B, f), 24), 'LINEAR'), ('Segurar', FPS, [segurar(B, 0)]*2, 'LINEAR'), ('Ar', FPS, laco(lambda f: no_ar(B, f), 30), 'LINEAR'), ('Caido', FPS, laco(lambda f: chao_(B, f, 60, False), 60), 'LINEAR'), ('Rastejar', FPS, laco(lambda f: chao_(B, f, 30, True), 30), 'LINEAR')]
     return o+[(k, FPS, [g(B, f) for f in range(n+1)], 'LINEAR') for k, g, n in (('Cocar', cocar, 75), ('PegarPrateleira', prateleira, 22), ('Cair', cair, 24), ('Levantar', levantar, 30), ('Pegar', pegar, 16), ('Apanhar', apanhar, 16))]+clipes_titulo(B)
+def cauda_pontos(B, ps, F=1):                      # secoes da cauda (z, raio) e folga contra as pernas, em metros
+    nm = list(B); K = [(i, k) for i in range(4) for k in (0, .5)]+[(3, 1)]; X = [np.r_[np.float64(B['rabo%d' % (i+1)][1])*(1-k)+np.float64(B['rabo%d' % (i+1)][2])*k, 1] for i, k in K]; r = np.interp(np.linspace(0, 1, 9), np.linspace(0, 1, 6), [.040, .076, .101, .105, .088, .038])*1.05*F
+    M = ps if isinstance(ps, np.ndarray) else np.stack([matrizes(B, p, z) for p, z in ps]); T = np.stack([(M[:, nm.index('rabo%d' % (i+1))]@x)[:, :3] for (i, _), x in zip(K, X)], 1); pe = np.full(len(M), 9.)
+    for l in 'ED':
+        for o, rp in (('coxa', .060), ('canela', .045)):
+            m = M[:, nm.index(o+l)]; a, b = ((m@np.r_[B[o+l][q], 1])[:, :3] for q in (1, 2)); e = b-a; t = np.clip(np.einsum('kvi,ki->kv', T[:, 4:]-a[:, None], e)/(e*e).sum(1)[:, None], 0, 1); pe = np.minimum(pe, (np.sqrt(((T[:, 4:]-a[:, None]-t[..., None]*e[:, None])**2).sum(-1))-rp-r[4:]*.8).min(1))
+    return (T[..., 2]-r*np.sqrt(np.clip(1-0*r, 0, 1))*.95).min(1), pe
+def cauda_livre(B, ps, pernas=True):               # desvia a cauda, com folga no tempo, nos quadros em que ela entraria no chao ou numa perna
+    from scipy.ndimage import gaussian_filter1d
+    def gira_(a): return [({**p, 'rabo1': (rot('z', z)@rot('x', x)@p.get('rabo1', (np.eye(3), O))[0], p.get('rabo1', (0, O))[1])}, q) for (p, q), (x, z) in zip(ps, a)]
+    def custo(a): z, l = cauda_pontos(B, gira_(a)); return np.maximum(-.004-z, 0)*3+(np.maximum(.004-l, 0) if pernas else 0)
+    n = len(ps); base = custo(np.zeros((n, 2)))
+    if base.max() < .006: return ps
+    G_ = np.array([(x, z) for x in range(-60, 61, 15) for z in range(-75, 76, 15)], float); K = np.stack([custo(np.tile(g, (n, 1))) for g in G_], 1)+3e-5*np.abs(G_).sum(1)
+    ciclo = np.abs(matrizes(B, *ps[0])-matrizes(B, *ps[-1])).max() < 1e-6; muda = 2.2e-3*np.abs(G_[:, None]-G_[None]).sum(-1)/15; F = K[0]; tr = []       # caminho mais barato e continuo entre os desvios
+    for f in range(1, n): q = F[:, None]+muda; tr.append(q.argmin(0)); F = q.min(0)+K[f]
+    i = int(F.argmin()); c = [i]
+    for t in tr[::-1]: i = int(t[i]); c.append(i)
+    a = G_[c[::-1]]; md = 'wrap' if ciclo else 'nearest'; a = np.r_[gaussian_filter1d(a[:-1], 2.5, 0, mode=md), a[:1]] if ciclo else gaussian_filter1d(a, 2.5, 0, mode=md); a = a if not ciclo else np.r_[a[:-1], a[:1]]; o = gira_(a); return o if custo(a).max() < base.max() else ps
+def cauda_mede(B, L):
+    z0, p0 = cauda_pontos(B, [(parado(B, 0, 90)[0], O)]); o = [(n, *cauda_pontos(B, ps)) for n, ps in L]; c = min(o, key=lambda q: q[1].min()); p = min(o, key=lambda q: q[2].min())
+    return [('no chao: pior %.1f cm em %s q%d (parado %.1f)' % (-100*c[1].min(), c[0], c[1].argmin(), -100*z0[0]),), ('nas pernas: pior %.1f cm em %s q%d (parado %.1f)' % (-100*p[2].min(), p[0], p[2].argmin(), -100*p0[0]),), ('Cair: %.1f cm no chao' % (-100*dict((n, z) for n, z, _ in o)['Cair'].min()),)]
 def confere(B):
     """o pe apoiado anda para tras na velocidade do corpo e nao afunda"""
     nm = list(B)

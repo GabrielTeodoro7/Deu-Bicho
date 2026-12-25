@@ -47,7 +47,13 @@
   ]
  },
  "convencoes": {"lados": "E = esquerda dele, D = direita dele, como nos ossos", "giro": "graus, positivo para a esquerda; quadril, peito, cabeca e olhos somam", "inclina": "graus, positivo para a frente", "tomba": "graus, positivo para o ombro esquerdo", "palpebras": "0 aberta, 1 fechada, abaixo de 0 arregalada", "sobr_gira": "positivo sobe a ponta de dentro", "orelhas": "positivo para tras", "boca": "0 a .30; 1 seriam 26 graus de queixo", "alvos_m": "metros no corpo: esquerda, frente, altura", "gestos": "so os bracos do clipe, sobre Parado; ritmo 0 segura a pose", "entre_chaves": "u*u*(3-2u); os 240 quadros saem de Tools/prova_tabela.py"},
- "batidas": [[0, 1.5, "mexe no aparelho, no mundo dele"], [1.5, 2.3, "percebe que perguntaram"], [2.3, 5.9, "explica tudo de uma vez"], [5.9, 7.55, "o aparelho morre; aperta os fones"], [7.55, 8.75, "abre um olho"], [8.75, 10, "sorri e quase convence"]],
+ "batidas": [
+  {"em": 0, "clipe": "Digitar", "desde": 0, "ritmo": 1.2, "entra": 0.2, "motivo": "mexe no aparelho com as duas maos"},
+  {"em": 1.62, "clipe": "Titulo1", "desde": 0, "ritmo": 0, "entra": 0.16, "motivo": "recolhe as maos: foi pego"},
+  {"em": 2.45, "clipe": "FalarBravo", "desde": 0, "ritmo": 1.45, "entra": 0.2, "motivo": "as maos correm mais que a fala"},
+  {"em": 6.08, "clipe": "ApertarFones", "desde": 0, "ritmo": 1, "entra": 0.14, "motivo": "agarra as conchas no pescoco e se encolhe na gola"},
+  {"em": 8.3, "clipe": "Ofegar", "desde": 0, "ritmo": 0.6, "entra": 0.5, "motivo": "desce as maos devagar"}
+ ],
  "expressoes": [
   {"em": 0, "expressao": "Neutro", "intensidade": 1, "motivo": "curioso, lingua presa no trabalho"},
   {"em": 1.55, "expressao": "Surpresa", "intensidade": 0.6, "motivo": "e comigo?"},

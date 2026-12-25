@@ -3,7 +3,7 @@ python3 atuacao.py Guaxinim.glb saida.glb          acrescenta ao GLB (malha, pel
 python3 atuacao.py previa Guaxinim.glb pasta Clipe quadro,quadro,...
 Poses-chave passam por molas: o quadril puxa, cabeca e maos chegam depois, a cauda por ultimo; os pes voltam para o chao no fim.
 O esqueleto nao tem orelha, sobrancelha, palpebra nem dedo: a atuacao e de cabeca, queixo, tronco, bracos e cauda."""
-import sys
+import math, sys
 from titulo import *
 from titulo import B_ as B
 from esqueleto import matrizes, posar, membro
@@ -30,6 +30,7 @@ def pose(q=O, dq=O, col=O, pei=O, cab=O, bico=0, E=None, D=None, rabo=O):   # an
     for i in range(4): P['rabo%d' % (i+1)] = (R3(rx*(1-.1*i), ry, rz*(1+.15*i)), O)
     return P
 MOLA = dict(quadril=(5, .78, -1.6), coluna=(6, .72, -1.), peito=(7, .64, -.6), braco=(8.5, .62, -.2), antebraco=(10, .55, .3), mao=(9, .45, .8), cabeca=(7, .55, .3), queixo=(12, .7, -.4), rabo1=(4.2, .5, 1.5), rabo2=(3.8, .42, 3), rabo3=(3.4, .38, 4.5), rabo4=(3, .34, 6))
+def vezes(a, b): return (a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1], a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0], a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3], a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2])
 def molas(chaves, n, laco=False, calma=1.):          # n+1 poses; em laco, roda tres voltas e fica com a ultima
     if laco: v = 3; ch = [(k+n*j, p) for j in range(v) for k, p in chaves if k < n]+[(n*v, chaves[0][1])]; N = n*v
     else: ch, N = chaves, n
@@ -37,11 +38,13 @@ def molas(chaves, n, laco=False, calma=1.):          # n+1 poses; em laco, roda 
     for nome in B:
         if nome not in MOLA and nome.rstrip('ED') not in MOLA: continue   # raiz, pernas (membro) e rosto (UMartAnim)
         q = [p.get(nome, (np.eye(3), O)) for _, p in ch]; S = Slerp(t, R_.from_matrix(np.stack([a for a, _ in q]))); T = np.array([A(*b) for _, b in q], float); hz, z, at = MOLA.get(nome) or MOLA[nome.rstrip('ED')]; hz *= calma
-        def alvo(f): f = float(np.clip(f-at+1.6*7/hz, t[0], t[-1])); i = min(np.searchsorted(t, f, 'right')-1, len(t)-2); u = (f-t[i])/(t[i+1]-t[i]); u = u*u*(3-2*u); return S(t[i]+u*(t[i+1]-t[i])), T[i]*(1-u)+T[i+1]*u
-        w2 = (2*np.pi*hz)**2; c = 2*z*2*np.pi*hz; r, p = R_.from_matrix(q[0][0]), T[0].copy(); w, v = np.zeros(3), np.zeros(3)
-        for f in range(N+1):
-            o[f][nome] = (r.as_matrix(), tuple(p))
-            for k in range(6): a, b = alvo(f+k/6); w += ((a*r.inv()).as_rotvec()*w2-w*c)*H; r = R_.from_rotvec(w*H)*r; v += ((b-p)*w2-v*c)*H; p = p+v*H
+        w2 = (2*np.pi*hz)**2; c = 2*z*2*np.pi*hz; f_ = np.clip(np.arange((N+1)*6)/6-at+1.6*7/hz, t[0], t[-1]); i_ = np.clip(np.searchsorted(t, f_, 'right')-1, 0, len(t)-2); d = t[i_+1]-t[i_]; u = (f_-t[i_])/d; u = u*u*(3-2*u)
+        aq = S(np.clip(t[i_]+u*d, t[0], t[-1])).as_quat().tolist(); ap = (T[i_]*(1-u)[:, None]+T[i_+1]*u[:, None]).tolist(); r = R_.from_matrix(q[0][0]).as_quat().tolist(); p = T[0].tolist(); w, v = [0.]*3, [0.]*3; rs, ts = [], []
+        for f in range((N+1)*6):                     # quaternio na mao: chamar o scipy a cada sexto de quadro custava 20 s por clipe
+            if f % 6 == 0: rs.append(r); ts.append(tuple(p))
+            e = vezes(aq[f], (-r[0], -r[1], -r[2], r[3])); g = 1. if e[3] >= 0 else -1.; s = math.sqrt(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]); g *= 2*math.atan2(s, abs(e[3]))/s if s > 1e-12 else 2.
+            w = [x+(y*g*w2-x*c)*H for x, y in zip(w, e)]; m = math.sqrt(w[0]*w[0]+w[1]*w[1]+w[2]*w[2])*H; h = math.sin(m/2)/m*H if m > 1e-9 else H/2; r = vezes((w[0]*h, w[1]*h, w[2]*h, math.cos(m/2)), r); b = ap[f]; v = [x+((y-z_)*w2-x*c)*H for x, y, z_ in zip(v, b, p)]; p = [x+y*H for x, y in zip(p, v)]
+        for f, (R, b) in enumerate(zip(R_.from_quat(rs).as_matrix(), ts)): o[f][nome] = (R, b)
     if laco: o = o[-n-1:]; o[-1] = o[0]
     return o
 def arrasta(ps, k=.9, laco=False):                   # a cauda fica para tras quando o quadril vira ou desce
@@ -170,16 +173,27 @@ def comemorar():
     pula = lambda f: (alto(f)*.86, 30*min(1, alto(f)/.05)); [p.update(quadril=(p['quadril'][0], (p['quadril'][1][0], p['quadril'][1][1], p['quadril'][1][2]+alto(f)))) for f, p in enumerate(ps)]; return sai(pisa(ps, bE=pula, bD=pula))
 def empurrar_mala():                                 # duas maos na bagagem que nao cabe: encosta, forca, quase cai para a frente
     r = pose((2,), (0, 0, -.015)); m = lambda y, z: (((.10, y, z), (.9, .4, -.5), ((0, -.35, 1), (0, -1, 0))), ((-.10, y, z), (-.9, .4, -.5), ((0, -.35, 1), (0, -1, 0)))); a = pose((4,), (0, .05, -.06), (2,), (0,), (0,), 0, *m(-.17, .62), (4,)); b = pose((20,), (0, -.02, -.055), (14,), (6,), (-14,), 6, *m(-.40, .66), (-22,)); c = pose((25,), (0, -.045, -.065), (16,), (8,), (2, 5), 0, *m(-.42, .63), (-28,)); return solo([(0, r), (8, a), (14, b), (19, c), (23, b), (27, c), (36, r)], 36, E=-.07, D=.10, bD=lambda f: (0, 28*float(sm(10, 15, np.float32(f))*sm(36, 29, np.float32(f)))))
+def biscoito_(y, z, cur=0., c=0.): return pose((4+cur*.4, 0, 0), (0, .01-.0006*cur, -.02), (5+cur*.5,), (3+cur*.4,), (c, 0, 0), 2, ((.072, y, z), (.9, .2, -.7), ((-.75, -.62, .20), (-.45, .80, -.35))), ((-.072, y, z), (-.9, .2, -.7), ((.75, -.62, .20), (.45, .80, -.35))), (6, 0, c))
+def segurar_biscoito(): return solo([(0, biscoito_(-.285, .640)), (15, biscoito_(-.287, .645, 0, 2)), (30, biscoito_(-.285, .640)), (45, biscoito_(-.283, .636, 0, -2))], 60, True)   # as duas patas na frente do peito; o biscoito mora no osso maoD
+def oferecer_biscoito(): return solo([(0, biscoito_(-.375, .610, 14)), (15, biscoito_(-.379, .616, 15, 2)), (30, biscoito_(-.375, .610, 14)), (45, biscoito_(-.371, .606, 13, -2))], 60, True)
+MAO_FONE = lambda s: ((s*.202, -.147, .680), (-s*.60, -.10, .32), (-s*.42, .62, -.66))     # punho, dedos e palma na concha do fone, no espaco parado do peito
+def nos_fones(P, k=(1, 1), extra=0.):
+    M = matrizes(B, P)[IX['peito']]; R = M[:3, :3]
+    for l, s, q in (('E', 1, k[0]), ('D', -1, k[1])):
+        if q: a, d, p = MAO_FONE(s); braco(P, l, (M@np.r_[np.array(a)+(0, 0, extra), 1])[:3], tuple(R@A(s*.9, .2, -.7)), (R@un(A(*d)[None])[0], R@un(A(*p)[None])[0]))
+    return P
+def apertar_fones():                                 # agarra as conchas dos fones no pescoco e se encolhe na gola
+    k = lambda x, y: nos_fones(pose((10, 0, 0), (0, .02, -.055), (9,), (7, 0, 0), (6+x, y, 0), 0, None, None, (-14,)), extra=.002*x); return solo([(0, k(0, 0)), (18, k(3, 2)), (36, k(0, 0)), (54, k(3, -2))], 72, True)
 PRIMEIRA = dict(Sentado=sentado, Dirigir=dirigir, FalarCalmo=falar_calmo, FalarBravo=falar_bravo, CruzarBracos=cruzar, Encantado=encantado, Joelhos=joelhos, JoelhosGrito=joelhos_grito, Congelar=congelar, OlharTras=olhar_tras, AbrirPorta=abrir_porta, PassoDramatico=passo_dramatico, MaoCentro=mao_centro, VerLanterna=ver_lanterna)
-SEGUNDA = dict(Acenar=acenar, AjustarMochila=ajustar_mochila, Alongar=alongar, Apontar=apontar, BaterLanterna=bater_lanterna, Beliscar=beliscar, Comemorar=comemorar, Digitar=digitar, EmpurrarMala=empurrar_mala, Espiar=espiar, LevantarMao=levantar_mao, Negar=negar, Rir=rir, RirSentado=rir_sentado, Sacolejo=sacolejo, Dancar1=dancar1, Dancar2=dancar2)
+SEGUNDA = dict(Acenar=acenar, AjustarMochila=ajustar_mochila, Alongar=alongar, Apontar=apontar, BaterLanterna=bater_lanterna, Beliscar=beliscar, Comemorar=comemorar, Digitar=digitar, EmpurrarMala=empurrar_mala, Espiar=espiar, LevantarMao=levantar_mao, Negar=negar, Rir=rir, RirSentado=rir_sentado, Sacolejo=sacolejo, Dancar1=dancar1, Dancar2=dancar2, SegurarBiscoito=segurar_biscoito, OferecerBiscoito=oferecer_biscoito, ApertarFones=apertar_fones)
 CLIPES = list({**PRIMEIRA, **(SEGUNDA if 'tudo' in sys.argv else {})}.items())   # segunda leva: acrescente 'tudo' no fim do comando
-LACOS = {'VerLanterna', 'FalarCalmo', 'FalarBravo', 'CruzarBracos', 'PassoDramatico', 'Encantado', 'JoelhosGrito', 'Digitar', 'Sentado', 'Dirigir', 'Rir', 'RirSentado', 'Dancar1', 'Dancar2'}; SOLTOS = {'Sentado', 'Dirigir', 'Sacolejo', 'RirSentado'}
+LACOS = {'VerLanterna', 'FalarCalmo', 'FalarBravo', 'CruzarBracos', 'PassoDramatico', 'Encantado', 'JoelhosGrito', 'Digitar', 'Sentado', 'Dirigir', 'Rir', 'RirSentado', 'Dancar1', 'Dancar2', 'SegurarBiscoito', 'OferecerBiscoito', 'ApertarFones'}; SOLTOS = {'Sentado', 'Dirigir', 'Sacolejo', 'RirSentado'}
 def confere(nome, ps):
     M = np.stack([matrizes(B, p, r) for p, r in ps]); g = (0, '', 0)
     for n in B: R = M[:, IX[n], :3, :3]; a = np.degrees(np.arccos(np.clip((np.einsum('kij,kij->k', R[1:], R[:-1])-1)/2, -1, 1))); g = max(g, (float(a.max()), n, int(a.argmax())))
     sola = [min((M[k, IX['pe'+l]]@np.r_[q, 1])[2] for q in (A(*B['pe'+l][2])+[0, 0, -.027], A(B['pe'+l][1][0], .045, 0))) for k in range(len(ps)) for l in 'ED']; volta = float(np.abs(M[0]-M[-1]).max()) if nome in LACOS else 0; rosto_ = (M[:, IX['cabeca']]@np.r_[0, -.24, .90, 1])[:, :3]; dm = min(float(ln((M[k, IX['mao'+l]]@np.r_[A(*B['mao'+l][2]), 1])[:3]-(M[k, IX['cabeca']]@np.r_[0, -.05, .92, 1])[:3])) for k in range(len(ps)) for l in 'ED')
     print('%-15s %3d q %.1fs giro/q %3.0f %s@%d  sola %+.3f..%+.3f  volta %.4f  braco curto %.3f  mao-cabeca %.2f' % (nome, len(ps)-1, (len(ps)-1)/FPS, *g, min(sola), max(sola), volta, max(braco.falta, 0), dm)); braco.falta = 0.; return M
-def acrescenta(entra, sai_): FC.B = B; FC.confere = confere; FC.CLIPES = [(n, FPS, f) for n, f in CLIPES]; FC.acrescenta(entra, sai_)
+def acrescenta(entra, sai_): FC.B = B; FC.confere = confere; FC.CLIPES = [(n, FPS, lambda f=f: GV.cauda_livre(B, f())) for n, f in CLIPES]; FC.acrescenta(entra, sai_)
 def previa(arq, pasta, nome, quadros):
     corpo_ = previa.c = getattr(previa, 'c', None) or corpo(arq); ps = dict(CLIPES)[nome](); M = confere(nome, ps); im = []
     for q in quadros:

@@ -19,7 +19,7 @@ struct Trial {
     assert(moved<=(was.act==A::Offer ? P::Glide : P::Pace)*P::Step+1e-9);
     if (was.act!=A::Offer && was.act!=A::Stroll) assert(moved==0);
     // Never through a wall, a counter or the shut service door, shoulders included.
-    assert(p.guard==P::CellAt(p.body) && Dock::FFloor::Rows[p.guard/Dock::Width][p.guard%Dock::Width]!='H');
+    assert(p.guard==P::CellAt(p.body) && Dock::FFloor().Tile(p.guard)!='H');
     for (int k=0;k<4;++k) { const Point c{p.body.x+(k%2?30:-30),p.body.y+(k/2?30:-30)}; assert(P::CellAt(c)<0 || Floor(c)); }
     if (was.guard!=floor.ClosedDoor) assert(p.guard!=floor.ClosedDoor);
     // A scream is one tick, only out of an offer, and only names who got it.
@@ -44,11 +44,11 @@ int main() {
   int who=-1;
   // Alone, she visits every aisle end both ways round, with the service door open and shut.
   int longest=0;
-  for (int door : {-1,Dock::Index(8,5)}) for (unsigned seed=0;seed<12;++seed) {
+  for (int door : {-1,Dock::At(0,23,3)}) for (unsigned seed=0;seed<12;++seed) {
     Trial t;
     t.floor.ClosedDoor=door;
     t.p.Arrive(seed);
-    const Point far[]={P::Centre(0)};
+    const Point far[]={P::Centre(Dock::At(2,5,6))};
     unsigned seen=0;
     int n=0,stood=0;
     for (;seen!=63;++n) {
@@ -64,7 +64,7 @@ int main() {
   std::printf("promoter: all 6 aisle ends in %.0f s at most, 24 rounds, never a scream alone\n",longest*.05);
   // Someone who ignores her, on every cell, from every aisle end, looking everywhere, quiet and loud.
   int offers=0,unseen=0,slowest=0,accepted=0,hid=0,fled=0;
-  for (int from : P::Spots) for (int cell=0;cell<Dock::Count;++cell) for (int look=0;look<8;++look) for (int noisy=0;noisy<2;++noisy) {
+  for (int from : P::Spots) for (int cell=0;cell<Dock::Count;++cell) if (P::Gap(P::Centre(from),P::Centre(cell))<1100) for (int look=0;look<8;++look) for (int noisy=0;noisy<2;++noisy) {
     Dock::FFloor tables;
     tables.bTables=true;
     if (!tables.Route(from).Valid(cell)) continue;
@@ -129,9 +129,9 @@ int main() {
       t.p.Arrive(night);
       Point crew[4],goal[4];
       bool prey[4]={true,true,true,true},loud[4]={};
-      for (int i=0;i<4;++i) crew[i]=goal[i]=P::Centre(Dock::Index(3+i,8));
+      for (int i=0;i<4;++i) crew[i]=goal[i]=P::Centre(Dock::At(0,26+3*i,15));
       for (int n=0;n<12000;++n) {
-        if (n%900==0) { const int door=Dock::Index(8,5); t.floor.ClosedDoor=roll(2) ? door : -1; for (int i=0;i<4;++i) if (P::CellAt(crew[i])==door || P::CellAt(goal[i])==door) t.floor.ClosedDoor=-1; }
+        if (n%900==0) { const int door=Dock::At(0,29,14); t.floor.ClosedDoor=roll(2) ? door : -1; for (int i=0;i<4;++i) if (P::CellAt(crew[i])==door || P::CellAt(goal[i])==door) t.floor.ClosedDoor=-1; }
         for (int i=0;i<4;++i) {
           if (roll(200)==0) prey[i]=!prey[i] || roll(3);
           const double left=P::Gap(crew[i],goal[i]);

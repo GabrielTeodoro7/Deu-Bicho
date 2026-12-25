@@ -36,8 +36,8 @@ _ps = {}
 def bandit(cab=(4, -3, 24), shh=1., mira=0., q=0., bico=0, abaixa=0.):   # shh 1 = dedo no focinho; mira gira a lanterna para a direita da tela
     E = cE(.118*shh+.13*(1-shh), -.335*shh-.20*(1-shh), .430*shh+.36*(1-shh)-abaixa*.5, (-.10*shh, -.02, 1), (-.55, .8, 0), (.75, -.1, -.65))
     D = cD(-.105+.05*mira, -.285, .235+.012*q, (.30+.35*mira, -.75, -.52), (.8, .2, .25), (-.9, .1, .25))
-    P = pose((9, 0, 0), (0, .01, SENTA_-abaixa*.4), (9+q,), (6, 0, 5), cab, bico, E, D, (0, 0, 0)); n = (matrizes(B, P)[IX['cabeca']]@np.r_[NARIZ, 1])[:3]   # o dedo procura o focinho, seja qual for a cabeca
-    return braco(P, 'E', (n+(-.006, -.072, -.150))*shh+A(.13, -.20, .36)*(1-shh), E[1], E[2])
+    P = pose((9, 0, 0), (0, .01, SENTA_-abaixa*.4), (9+q,), (6, 0, 5), cab, bico, E, D, (0, 0, 0)); n = (matrizes(B, P)[IX['cabeca']]@np.r_[NARIZ, 1])[:3]   # o dedo procura a boca, seja qual for a cabeca; o braco e curto, a ponta do focinho fica longe demais
+    return braco(P, 'E', (n+(.0, .055, -.160))*shh+A(.13, -.20, .36)*(1-shh), E[1], E[2])
 BANDIT = lambda: [(0, bandit()), (2.2, bandit((2, -4, 30), q=.6)), (4.2, bandit((5, -2, 20))), (5.3, bandit((16, 0, 6), .75, .15, bico=4)), (6.2, bandit((9, 0, 9), .45, .3)), (7.1, bandit((18, 0, 10), .4, .5)), (8.4, bandit((20, 2, 13), .4, .75, .6)),
           (9.25, bandit((-6, 0, 28), .5, .7, 0, 12, -.02)), (10.4, bandit((-10, -3, 32), .8, .5, 1, 5, .015)), (13.2, bandit((-6, -5, 34), 1, .35, 0, 0, .01)), (14.6, bandit((6, 0, 40), .7, .8)), (16.2, bandit((-2, 3, 26), .2, .3, 1.5, 10, -.008)), (17.6, bandit((8, 4, 10), .15, .0, -1, 3)), (19, bandit((4, -2, 22), .9)), (20, bandit())]
 # ---------------------------------------------------------------- Chonky: biscoito nas duas maos
@@ -50,12 +50,12 @@ CHONKY = lambda: [(0, chonky()), (.9, chonky((-2, 4, 6), .95, 1, 17)), (1.5, cho
 def sneaky(cab=(2, -5, 22), sobe=0., q=0., bico=2, vira=0.):            # sobe em metros: some atras da caixa quando negativo
     z = .045*0; return pose((14, 0, 0), (0, .02, -.10+sobe), (10+q,), (5, 0, 6+vira), cab, bico, cE(.13, -.27, .40, (-.25, -1, -.12), (0, .1, -1), (.9, .3, .3)), cD(-.05, -.27, .40, (.25, -1, -.12), (0, .1, -1), (-.9, .3, .3)), (0, 0, 0))
 SNEAKY = lambda: [(0, sneaky()), (2.6, sneaky((0, -7, 28), .012, .6)), (4.6, sneaky((3, -4, 20))), (5.6, sneaky((22, 0, -4), .02, 1, 5)), (6.7, sneaky((14, 0, 0), .02)), (7.6, sneaky((22, 0, 2), .02, 1)), (8.8, sneaky((20, 0, 6), .02)), (9.3, sneaky((-4, -4, 24), -.075, 2, 11)), (11.2, sneaky((-7, -8, 30), -.065, 3, 6)), (13.8, sneaky((-5, -7, 30), -.050, 2, 5, 3)), (15, sneaky((3, -3, 38), -.04, 1, 3, 4)), (17.2, sneaky((-2, -8, 34), -.035, 2, 2, 4)), (18.5, sneaky((0, -6, 32), -.01, 1, 2, 2)), (19.3, sneaky((3, 3, 14), .012, -1.5, 7)), (20, sneaky())]
-# ---------------------------------------------------------------- Sparky: deitado, uma mao no fone; no susto as duas
+# ---------------------------------------------------------------- Sparky: deitado, uma mao no fone do pescoco; no susto as duas
 def sparky(cab=(-26, -8, 44), fone=(1., .35), q=0., bico=5, baixa=0.):  # fone = quanto cada mao (D, E) esta no fone; a que nao esta apoia no chao
-    P = pose((70, 0, 0), (0, .14, -.262), (-16+q,), (-15+q*.5+baixa*200, 0, 0), cab, bico, None, None, (0, 0, 0)); M = matrizes(B, P)[IX['cabeca']]; R = M[:3, :3]
+    P = pose((70, 0, 0), (0, .14, -.262), (-16+q,), (-15+q*.5+baixa*200, 0, 0), cab, bico, None, None, (0, 0, 0)); M = matrizes(B, P)[IX['peito']]; R = M[:3, :3]   # os fones moram no pescoco: a mao segue o peito
     for l, k in (('D', fone[0]), ('E', fone[1])):
-        s = 1 if l == 'E' else -1; orelha = (M@np.r_[s*.222, -.035, .825+DZ, 1])[:3]; chao = A(s*.13, -.34, .045); k = float(k); a = orelha*k+chao*(1-k)
-        d = un((R@A(-s*.15, .1, 1)*k+A(-s*.1, -1, -.05)*(1-k))[None])[0]; p = un((R@A(-s, 0, 0)*k+A(0, 0, -1)*(1-k))[None])[0]; braco(P, l, a, (s*.8, .1, -.9), (d, p))
+        s = 1 if l == 'E' else -1; pu, de_, pa = AT.MAO_FONE(s); orelha = (M@np.r_[pu, 1])[:3]; chao = A(s*.13, -.34, .045); k = float(k); a = orelha*k+chao*(1-k)
+        d = un((R@A(*de_)*k+A(-s*.1, -1, -.05)*(1-k))[None])[0]; p = un((R@A(*pa)*k+A(0, 0, -1)*(1-k))[None])[0]; braco(P, l, a, (s*.8, .1, -.9), (d, p))
     return P
 SPARKY = lambda: [(0, sparky()), (2.4, sparky((-28, -10, 48), q=1)), (4.7, sparky((-22, -6, 38))), (5.6, sparky((-4, -2, -4), (.9, .1), 0, 9)), (6.6, sparky((-12, -2, -8), (.9, .1), 1)), (7.5, sparky((-5, -2, -6), (.9, .1))), (8.8, sparky((-6, -2, -2), (.9, .1), 1)),
           (9.35, sparky((-32, -4, 36), (1, .8), -3, 20)), (10.1, sparky((-20, -8, 40), (1, 1), 2, 12, .025)), (12, sparky((-22, -10, 42), (1, 1), 1, 14, .03)), (13.7, sparky((-20, -8, 42), (1, 1), 2, 10, .025)), (15, sparky((-16, -4, 52), (1, .6), 0, 6)), (16.2, sparky((-24, 6, 30), (.95, .2), -2, 14)), (17.4, sparky((-20, 8, 20), (.95, .1), 0, 4)), (19, sparky((-24, -4, 40), (1, .3), .5)), (20, sparky())]
@@ -108,7 +108,7 @@ def quadro(quem, f):                                 # matrizes no quadro f do c
     if quem not in _ps: _ps[quem] = menu_fiscal() if quem == 4 else menu(quem)
     return matrizes(b, *_ps[quem][f % N][:2])
 CLIPES_MENU = [('Menu%d' % k, lambda k=k: menu(k)) for k in range(4)]
-def acrescenta_menu(entra, saida): usa_esqueleto(entra, B); FC.B = B; FC.CLIPES = [(n, FPS_, f) for n, f in CLIPES_MENU]; AT.LACOS |= {n for n, _ in CLIPES_MENU}; FC.confere = AT.confere; FC.acrescenta(entra, saida)
+def acrescenta_menu(entra, saida): usa_esqueleto(entra, B); FC.B = B; FC.CLIPES = [(n, FPS_, lambda f=f: AT.GV.cauda_livre(B, f(), False)) for n, f in CLIPES_MENU]; AT.LACOS |= {n for n, _ in CLIPES_MENU}; FC.confere = AT.confere; FC.acrescenta(entra, saida)
 if __name__ == '__main__':
     a = sys.argv
     if a[1] == 'confere': AT.LACOS |= {n for n, _ in CLIPES_MENU}; [AT.confere(n, f()) for n, f in CLIPES_MENU]; FC.B = BF; _conf('Menu', menu_fiscal())
