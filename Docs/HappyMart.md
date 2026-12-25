@@ -31,7 +31,11 @@ A sessão de 0d469c3 continua usando LootRegistry, LootBag e LootInteraction. A 
 
 O código histórico nas branches de origem foi preservado. A migração substitui os caminhos de execução na branch integrada. A revisão de lógica descreve a versão anterior.
 
-## Ponte Unreal 5.5 em avaliação
+## Ponte Unreal 5.9 em avaliação
+
+O projeto usa a Unreal 5.9 desde 22/12/2026, com Visual Studio 2026 ou 2022 17.14, a carga de jogos em C++ e o SDK do Windows 10.0.26100. Assets salvos na 5.9 não abrem na 5.5.
+
+MartPlay.h traz o modo de jogo, a câmera, o HUD e a apresentação. MartGameMode reúne os jogadores e chama BeginShift, Leave e Rejoin. MartController lê teclado e mouse e envia ServerAct. MartStage só mostra o View. Uso manual da ponte:
 
 Selecione HappyMartState e MartController nas classes de um GameMode de teste. No servidor, após reunir os jogadores, chame BeginShift uma vez com os controladores e a semente. Ligue Logout a Leave e o retorno autenticado a Rejoin. Sem ID de rede válido a reconexão é recusada. O controlador proprietário envia ServerAct com o comando, alvo e postura (0 agachado, 1 andando, 2 corrida). A assinatura omite a identidade do jogador e o tempo. A interface pode ler View no GameState. Células são índices de linha com largura 17 e espaçamento de 200 cm. As ordens de Status e Outcome estão em HeistSession.h.
 

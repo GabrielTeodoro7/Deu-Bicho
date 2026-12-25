@@ -1,0 +1,380 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "DockFloor.h"
+#include "Rules/Scares.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "MartPlay.generated.h"
+
+namespace deubicho { struct FAnnouncement; struct FLine; }
+class AHappyMartState;
+class UAnimSequence;
+class UAudioComponent;
+class UBoxComponent;
+class UCameraComponent;
+class UCapsuleComponent;
+class UMaterialInterface;
+class USkeletalMesh;
+class USkeletalMeshComponent;
+class USoundAttenuation;
+class USoundBase;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UTexture2D;
+
+// Placed in the level by mapa.py, one copy per machine: art, sound, walls and the Fiscal's body. It never decides gameplay.
+UCLASS()
+class DEUBICHO_API AMartStage : public AActor {
+    GENERATED_BODY()
+public:
+    AMartStage();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    static AMartStage* Find(const UWorld* In);
+    static constexpr double Ceiling = 498;
+    enum class EBeast : uint8 { Away, Idle, Walk, Run, Warn, Scare, Grab, Search };
+    static constexpr int32 Kinds = 6;
+    int32 Arrived = -1; // which of them has just come in, and what the clock said
+    double ArrivedAt = -99;
+    float ArrivedHour = 0;
+    static const TCHAR* BeastName(int32 Kind);
+    int32 Walls = 0;
+    // Rules centimetres to level centimetres and back, floors included. Only through DockFloor.h.
+    static FVector World(double X, double Y) { return FVector(Dock::WorldX(X), Dock::WorldY(Y), Dock::WorldZ(Y)); }
+    static FVector2D Rules(const FVector& Feet) { return FVector2D(Dock::RuleX(float(Feet.X)), Dock::RuleY(float(Feet.Y), float(Feet.Z) + 20)); }
+    static FVector At(int32 Cell) { return FVector(Dock::CentreX(Cell), Dock::CentreY(Cell), Dock::CentreZ(Cell)); }
+    static int32 CellOf(const FVector& Feet) { return Dock::CellAt(float(Feet.X), float(Feet.Y), float(Feet.Z) + 20); }
+    static double Ground(const FVector& Over) { const int32 c = CellOf(Over); return c < 0 ? 0 : Dock::CentreZ(c); }
+    static double Apart(const FVector& A, const FVector& B) { return FVector::Dist2D(A, B) + (FMath::Abs(A.Z - B.Z) > 420 ? 1.e5 : 0); } // another floor is far, whatever is above
+    static FVector Haul(const FVector& Was, const FVector& Goal, float Dt, float Rate); // a monster on his way there, by the ladder when it is another floor
+    const UAnimSequence* Clip(const FName& Name) const;
+    void Sound(USoundBase* What, const FVector& Where, float Volume, float Pitch = 1) const;
+    FVector Grip() const; // his right fist
+    const UPrimitiveComponent* Bulk() const;
+    float AlertAge = 0; // seconds since his mood changed
+    float GuardFacing() const { return GuardYaw; }
+    FVector GuardStands() const { return GuardPos; }
+    float Dread(const FVector& Where) const {
+        const double Near2D = FMath::Min(Apart(GuardPos, Where), bButcher ? Apart(ButcherPos, Where) : 1.e9);
+        return bPlaced ? FMath::Clamp(1.1f - float(Near2D) / 900, 0.f, 1.f) : 0;
+    }
+    USoundAttenuation* GetNear() const { return Near; }
+    // Synthesised by som_loja.py. A name ending in a number picks a variant.
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USoundBase>> Noises;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> NoiseNames;
+    // Pieces only the films use, by the name in Rules/Cinema.h.
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Pieces;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> PieceNames;
+    UStaticMesh* Set(FName Name) const { const int32 i = PieceNames.IndexOfByKey(Name); return Pieces.IsValidIndex(i) ? Pieces[i].Get() : nullptr; }
+    void Lurk(bool bShow, const FVector& At = FVector::ZeroVector, float Yaw = 0, const TCHAR* Doing = nullptr); // the Fiscal of the title, borrowed by the car park
+    void Neons(bool bOn) { for (AActor* L : Neon) if (L) L->SetActorHiddenInGame(!bOn); }
+    void Poster(bool bShow); // the four who pose for the title
+    void Power(bool bOn) { for (AActor* A : Mains) if (A) A->SetActorHiddenInGame(!bOn); }
+    void OpenFront(float How); // the automatic door of the car park, 0 to 1
+    static constexpr float RoadCm = 4800; // the street of the films repeats after this
+    USoundBase* Noise(const TCHAR* Name, int32 Variants = 0) const;
+    void Hear(const TCHAR* Name, int32 Variants, const FVector& Where, float Volume, float Pitch = 1) const { Sound(Noise(Name, Variants), Where, Volume, Pitch); }
+    void Hear2D(const TCHAR* Name, int32 Variants, float Volume) const;
+    USoundBase* Spoken(int32 Who, const FString& Said) const; // the author's recording of that line, by hero. Null when there is none
+    const deubicho::FAnnouncement* Ad = nullptr; // what the loudspeaker is saying between orders
+    const deubicho::FLine* Radio = nullptr;
+    float AdAge = 0;
+    void Omen(uint8 What, const FVector& Where, uint8 Who);
+    FVector GhostAt = FVector::ZeroVector; // a voice with nobody under it
+    int32 GhostWho = 0, GhostLine = 0;
+    double GhostEnd = 0;
+    bool Menace(const FVector& From, FVector& At) const; // the closest monster face within 11 m
+    const FVector* Prey(const FVector& From, float Reach);
+    FVector PreyAt = FVector::ZeroVector;
+    void Perform(int32 Who); // story scenes: who is speaking, -1 for nobody
+    void Scare(); // he has just been caught: the scream
+    FVector GuardFace() const;
+
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UObject>> Furs; // strands and their bindings, so the packaged game brings them
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USkeletalMesh>> Paws; // forearms seen from his own eyes, fur in the mesh, one pair per raccoon
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Hair;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USkeletalMesh>> Breeds; // by hero, all on the raccoon's skeleton
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Butcher;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Whistle;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Scrape;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UAnimSequence>> Clips; // monsters carry a prefix in ClipNames: F_ Fiscal, A_ butcher
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<FName> ClipNames;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Food;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Kit;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Fuse;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Door;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> CageDoor;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Torch; // the paw holding it, seen in first person
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Locker;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> LockerDoor;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cart;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Carton;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Skin;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UMaterialInterface>> Hides; // cloth, shine and leather of the four. Empty: looked for by name when the level starts
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Coat; // the crew's, with a colour for the hoodie
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Mannequin;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Promoter;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Dangler;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Ambience;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chase;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Breath;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Scream;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Step;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Pick;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Thud;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Clang;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USoundBase> Chime;
+
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Stain;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Sign; // wet floor
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Slat; // one strip of the cold room's curtain
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Plastic;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cloud; // breath
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Mist;
+
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Lantern; // the torch alone, for other people's hands
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> ChainLink;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Shackle;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Coil;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Paper; // the receipt
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Water;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Shine; // an animal's eye giving the light back
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Logo;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UTexture2D> Studio;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Wardrobe; // cap, glasses, headphones: heroes 1 to 3
+    UPROPERTY() TObjectPtr<AActor> Stars[4]; // the four of them on the title
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Cards; // one per deubicho::EMode
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Icons; // the title's strip, in order
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> MenuIcons; // MenuIc01 to 09, the title's list from Continuar to Sair
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UTexture2D>> Badges; // one per night, who he used to be
+
+    float Fear = 0, Hurt = 0;
+private:
+    UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+    UPROPERTY() TObjectPtr<USoundAttenuation> Near;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Items;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> KitView;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> FuseView;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> DoorView;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Bars;
+    static constexpr int32 MostLockers = 24;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Hinges[24]; // MostLockers, the header tool wants the number
+    float Swing[MostLockers] = {}, Ajar[MostLockers] = {};
+    int32 Inside[MostLockers];
+    FVector ShutterAt = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UAudioComponent> Hum;
+    UPROPERTY() TObjectPtr<UAudioComponent> Gloom; // what is left when the power goes
+    UPROPERTY() TObjectPtr<UAudioComponent> Tune; // the trainee sings
+    int32 Dressed = -1;
+    float LitAt = 0, DarkSince = 0;
+    void Dress(int32 Hardness);
+public:
+    bool Soft() const; // the player asked for few flashes
+    float EndAge = 0; // since the night was over
+    float ShiftAge = 0; // since this shift opened here
+    float Virus = -1; // seconds since it began, below 0 there is none
+    float Glitch() const; // 0 to 1, a burst every 1.7 s. 0 for whoever asked for few flashes
+    double SealedAt = -99; // when the doors slammed
+    static FVector Threshold() { return At(Dock::At(0, 30, 37)) - FVector(100, 0, 0); } // outside, in the middle of the central door
+    bool Frighten(deubicho::EScare What, const AHappyMartState& State); // false when the place will not do
+    double Mute = 0; // everything holds its breath until then
+    double BlindFrom = -9, BlindEnd = -9; // this player's own torch
+    FString Murmur;
+    double MurmurEnd = 0;
+    float EventAge = 0; // since this phase of it began
+    int32 Lost = -1; // the last one taken to his room, for the loudspeaker
+    float LostAge = 99;
+private:
+    UPROPERTY() TObjectPtr<UAudioComponent> Beds[3];
+    float NextFar = 24;
+    int32 LastFar = -1;
+    int32 Slot = -1;
+    bool bLit = true;
+    void Mix(const AHappyMartState& State, float Dt);
+    TArray<int32> Mood; // last status seen of each member
+    bool bStruck = false;
+    UPROPERTY() TObjectPtr<UBoxComponent> DoorWall;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Guard;
+    UPROPERTY() TObjectPtr<UCapsuleComponent> GuardBody;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Gleam[2];
+    float Glint = 0;
+    UPROPERTY() TObjectPtr<UAudioComponent> ChaseVoice;
+    UPROPERTY() TObjectPtr<AActor> Shutter; // the dock's roller door, tagged Doca by mapa.py
+    UPROPERTY() TArray<TObjectPtr<AActor>> Eyes; // security cameras, tagged Vigia
+    UPROPERTY() TObjectPtr<AActor> Leaf[2]; // PortaAut0 and PortaAut1
+    FVector LeafAt[2];
+    UPROPERTY() TArray<TObjectPtr<AActor>> Mains; // lights on the store's power
+    FVector GuardPos = FVector::ZeroVector;
+    float GuardYaw = 0, GuardSpeed = 0, BarsOpen = 100, Lift = 0;
+    int32 LastAlert = 0;
+    uint8 LastAct = 0, LastCall = 0;
+    double NextGrunt = 0;
+    FName Idle = TEXT("F_Procurar");
+    TMap<int32, FVector> Shown; // where each item was last drawn, so a grab can be seen
+    TMap<int32, float> Flying;
+    bool bPlaced = false, bButcher = false, bDragFoot = false;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Blind;
+    UPROPERTY() TObjectPtr<UAudioComponent> WhistleVoice;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Doll;
+    uint8 LastDoll = 0, LastPose = 99;
+    int32 Haunting = -1;
+    UPROPERTY() TObjectPtr<class USpotLightComponent> Decoy; // he keeps the torch of whoever he locks up
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> DecoyLens;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Phantom; // seen between two flashes, never there
+    float PhantomEnd = 0;
+    // The small frights, see Rules/Scares.h. This player's alone.
+    void Fright(const AHappyMartState& State, float Dt);
+    void Along(const TCHAR* Name, int32 Variants, const FVector& From, const FVector& To, int32 Times, float Every, float Volume);
+    deubicho::FScares Nerves;
+    int32 Unnerved = -1; // the night Nerves was started for
+    int32 Acting = 0; // what the phantom is doing: 0 nothing, 1 watching, 2 crossing, 3 between two failures of the torch
+    float PhantomFrom = 0;
+    FVector PhantomGo = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Slit[2]; // eyes between the products
+    float SlitEnd = 0;
+    int32 Jailed = 0;
+    void Trick(const AHappyMartState& State);
+    // The night's events, as seen from here.
+    void ShowEvent(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Pool;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Double; // the impostor
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Borrowed; // and what it wears on its head
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Stranger;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Stare[2];
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Sky; // lightning through the glass
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Beacon; // a shelf on sale, or the dock closed
+    UPROPERTY() TObjectPtr<UAudioComponent> Weather;
+    UPROPERTY() TObjectPtr<UAudioComponent> Jingle;
+    int32 LastEvent = -1, LastFlash = 0;
+    double FlashAt = -9, ThunderAt = 0;
+    FVector DoublePos = FVector::ZeroVector;
+    // His chain: over the hip when he hunts, round an ankle when he has somebody.
+    static constexpr int32 Joints = 15;
+    static constexpr float Span = 6;
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Links;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Cuff;
+    UPROPERTY() TObjectPtr<UAudioComponent> Scraping;
+    FVector Knot[Joints], Knew[Joints];
+    bool bChained = false, bKnots = false;
+    void Rattle(const AHappyMartState& State, float Dt);
+    UPROPERTY() TArray<TObjectPtr<AActor>> Neon; // TituloLuz
+    UPROPERTY() TObjectPtr<class ASkeletalMeshActor> Lurker; // TituloFiscal
+    UPROPERTY() TObjectPtr<AActor> Beam; // TituloLanterna
+    FVector LurkAt = FVector::ZeroVector;
+    FRotator LurkTurn = FRotator::ZeroRotator;
+    // The title's twenty seconds, see Title in MartFace.h.
+    UPROPERTY() TObjectPtr<UAnimSequence> Posing[5]; // the four and the Fiscal
+    UPROPERTY() TObjectPtr<AActor> Crumb; // TituloErvilha
+    UPROPERTY() TObjectPtr<AActor> Tin; // TituloLata
+    FTransform CrumbHome, TinHome;
+    FVector CrumbMid = FVector::ZeroVector, TinMid = FVector::ZeroVector, TinAxis = FVector::XAxisVector, SeatAt = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UAudioComponent> Drizzle; // rain, while the title is up
+    float CrumbThick = 1, TinThick = 1, TitleAge = 0, TitleWas = -1;
+    int32 TitleLap = 0, LurkAct = -1;
+    bool bSeated = false, bActs = false;
+    void Rehearse(); // finds who and what is on that stage
+    void Pace(); // a map without the new clips: he walks in front of the glass
+    FRotator BeamAt = FRotator::ZeroRotator;
+    FVector DimAt = FVector::ZeroVector;
+    double DimEnd = 0;
+    FName LurkDoing;
+    UPROPERTY() TArray<TObjectPtr<class ULightComponent>> Casters; // lamps that may throw shadows: only the closest few do
+    float Resort = 0;
+    UPROPERTY() TArray<TObjectPtr<class ASkeletalMeshActor>> Troupe; // actors standing in the story sets
+    void Economise(float Dt);
+    int32 Aged = -1;
+    void Age(int32 Night);
+    void Etch(const TArray<int32>& Scars);
+    void ShowDoll(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Lady;
+    uint8 LastLady = 0;
+    int32 LastBurp = -1;
+    double YellAt = 0;
+    void ShowLady(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Hang;
+    uint8 LastHang = 0;
+    double NextGrip = 0;
+    void ShowHang(const AHappyMartState& State, float Dt);
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Curtain;
+    struct FSlat { FVector Top; float Yaw = 0, Bend = 0, Speed = 0; };
+    TArray<FSlat> Slats;
+    double Flapped = 0;
+    void HangCurtain();
+    void ShowCurtain(float Dt);
+    void Haunt(float Dt);
+    FVector ButcherPos = FVector::ZeroVector;
+    float ButcherYaw = 0;
+    uint8 LastButcher = 0;
+
+    UStaticMeshComponent* Prop(UStaticMesh* Mesh);
+    UBoxComponent* Wall(const FVector& Centre, const FVector& Half, FName Tag = NAME_None, bool bCamera = true);
+    void ShowGuard(const AHappyMartState& State, float Dt);
+    void ShowButcher(const AHappyMartState& State, float Dt);
+    void ShowLockers(const AHappyMartState& State, float Dt);
+    // The glass front: closed until the crew gathers, open while they go in, then shut for the night.
+    void HangFront(); // the leaves mercado.py left aside become ones that slide, and every opening gets a lock
+    void ShowFront(const AHappyMartState& State, float Dt);
+    struct FLeaf { FVector Open, Shut; bool bMiddle; };
+    TArray<FLeaf> Runs;
+    TArray<bool> Mids; // which of the locks are of the middle door, the only one that ever opens
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Leaves;
+    UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Locks;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Sign4; // the light of the sign over the door
+    float SignPower = 0, Closing = 0;
+    int32 FrontWas = -1; // -1: not seen yet, whoever arrives late finds it as it is
+    double SignEnd = 0;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Marks[4]; // where each of them waits, lit once he is there
+    UPROPERTY() TObjectPtr<class UPointLightComponent> MarkLights[4];
+    // The virus: only pictures, inside this window.
+    void ShowVirus(const AHappyMartState& State, float Dt);
+    void WireScreens();
+    TArray<FTransform> Screens; // every monitor the store has, facing +X
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Panes;
+    UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> Portrait;
+    UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> Film4;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Sitter; // his face, posing far away
+    UPROPERTY() TObjectPtr<UStaticMesh> PaneMesh;
+    UPROPERTY() TObjectPtr<UMaterialInterface> PaneMaterial;
+    double NextFrame = 0;
+    USkeletalMeshComponent* Monster(USkeletalMesh* Mesh, float Size);
+    // The monsters by table: one row in Beasts says how each looks, moves and sounds. A model that is not in the project yet is only a light and its noises.
+    void HireBeasts();
+    void ShowBeasts(const AHappyMartState& State, float Dt);
+    const UAnimSequence* BeastClip(int32 Kind, EBeast Act) const;
+    UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> BeastBody; // null where there is no model
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> BeastClips; // seven for each
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> BeastLamp;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Backlight; // behind whoever has just come in
+    struct FBeastSeen { FVector Pos = FVector::ZeroVector; float Yaw = 0; uint8 Act = 0; bool bCame = false; };
+    FBeastSeen BeastSeen[Kinds];
+    void ShowItems(const AHappyMartState& State, float Dt);
+};
+
+UCLASS()
+class DEUBICHO_API AMartHUD : public AHUD {
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+private:
+    int32 Trophies = -1, FilmsGot = 0; // read from the save when the menu opens
+    float Unroll = 0; // the receipt in the corner
+    float Scorch = 0; // how much of this player's light his face is taking
+    double OutUntil = 0, HintAt = 0, FaceAt[4] = {-9, -9, -9, -9};
+    int32 Known = -1, Faces[4] = {0, 0, 0, 0};
+    FString Hinted;
+};
+
+UCLASS()
+class DEUBICHO_API AMartGameMode : public AGameModeBase {
+    GENERATED_BODY()
+public:
+    AMartGameMode();
+    virtual void PostLogin(APlayerController* Player) override;
+    virtual void Logout(AController* Exiting) override;
+private:
+    FTimerHandle Opening;
+    void OpenShift();
+};

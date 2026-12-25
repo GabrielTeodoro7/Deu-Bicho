@@ -1,0 +1,242 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "MartFace.h"
+#include "MartRaccoon.generated.h"
+
+class AMartStage;
+struct FBuddyMove;
+class UAnimSequence;
+class UAudioComponent;
+class UBoxComponent;
+class UCameraComponent;
+class UPointLightComponent;
+class USpotLightComponent;
+class USpringArmComponent;
+class UVOIPTalker;
+class UStaticMeshComponent;
+class USoundAttenuation;
+class USoundBase;
+
+// Crossfading clip player. Each new clip fades in over whatever was showing, so nothing ever snaps.
+UCLASS(Transient)
+class DEUBICHO_API UMartAnim : public UAnimInstance {
+    GENERATED_BODY()
+public:
+    float LidShut = 65; // degrees that close his eyes
+    struct FLayer { const UAnimSequence* Clip = nullptr; float Time = 0, Weight = 0, Rate = 1, Blend = .2f; bool bLoop = true, bGait = false; };
+    void Loop(const UAnimSequence* Clip, float Rate, float Blend = .2f, bool bGait = false); // gaits share one step phase
+    void Once(const UAnimSequence* Clip, float Rate = 1, float Blend = .1f);
+    bool Busy() const { return Layers.Num() && !Layers.Last().bLoop && Layers.Last().Time < End(Layers.Last()) - .12f; }
+    bool Playing(const UAnimSequence* Clip) const { return Layers.Num() && Layers.Last().Clip == Clip; }
+    bool Footfall(); // true once per planted foot
+    TArray<FLayer> Layers;
+    float Mouth = 0; // 0..1. A line played by Speak opens it by itself
+    // Life on top of any clip. Bones a model does not have are left alone.
+    void Face(deubicho::EFace How, float Power = 1) { Mien = How; MienPower = FMath::Clamp(Power, 0.f, 1.f); }
+    UAudioComponent* Speak(USoundBase* What, float Volume = 1, float Pitch = 1, USoundAttenuation* Range = nullptr, const FString& Said = FString()); // from his mouth, which follows how loud it is and the letters of Said. Without a range it is heard everywhere
+    float Effort = 0; // breathing: 0 at rest, 1 out of breath
+    bool bAlive = true; // false: neither blinks nor breathes
+    struct FLively {
+        deubicho::FMask Mask;
+        float Tail[4] = {}, Lift[4] = {}, Lid[2] = {}, EyeX = 0, EyeY = 0, Jaw = 0, Pucker = 0, Wide = 0, Chest = 0, Flop = 0, EarBack = 60, EarFront = 60;
+        FVector Hang = FVector::ZeroVector; // clothes: strings sideways and forward in degrees, and the hop of phones and backpack in cm
+        float Tip = 0, ChestTurn = 0, ChestNod = 0, HipsTurn = 0, Rise = 0, Shrug = 0; // only a scripted scene uses these: degrees, and cm
+    } Lively; // what is on the bones this frame
+    bool bScripted = false; // AMartProof writes Lively, Gaze and GazeUp itself and nothing here touches them
+    float Gaze = 0, GazeUp = 0; // degrees the head turns on top of the clip
+    void Look(const FVector* At, float Most, float Dt); // null looks ahead again
+    const UAnimSequence* Arms = nullptr; // replaces the arms of whatever is playing
+    float ArmsWeight = 0, ArmsAt = 0; // seconds into that clip
+    const UAnimSequence* ArmsWere = nullptr; // the gesture before it, and how far the change from one to the other has come
+    float ArmsWereAt = 0, ArmsMix = 1;
+    struct FTouch { FName Bone; FVector Offset = FVector::ZeroVector; int32 Hand = 0; float Power = 0; } Touch; // fingertips on a spot of his own body; the offset is of the body at rest
+    int32 Build = INDEX_NONE; // which of the measured bodies in Rules/Bodies.h: his arms do not go through it
+    bool bPaws = false; // only two arms in front of somebody's own eyes, see AMartRaccoon::Peer
+    FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector}; // where the wrists go, in the space of the model: 0 the left one, 1 the right
+    float Freeze = 0; // both bodies stop dead for an instant when a blow lands
+protected:
+    virtual void NativeUpdateAnimation(float Dt) override;
+    virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+private:
+    static float End(const FLayer& L);
+    int32 LastFoot = 0;
+    void Liven(float Dt);
+    void Meet(); // learns what this model's bones can do, once per model
+    const void* Known = nullptr;
+    bool bEyed = false, bFurry = false, bPlaced = false;
+    FQuat HeadRest = FQuat::Identity;
+    deubicho::EFace Mien = deubicho::EFace::Neutro;
+    FString Script; // what he is saying
+    float TalkAge = 0, TalkLong = 1;
+    void Dangle(float Step);
+    FVector ChestAt = FVector::ZeroVector, ChestSpeed = FVector::ZeroVector, HangSpeed = FVector::ZeroVector;
+    bool bHung = false;
+    float MienPower = 1, Beat = 0, Heard = 0, Crest = 0, FlopSpeed = 0, WasYaw = 0;
+    FVector WasAt = FVector::ZeroVector;
+    deubicho::FDice Dice;
+    deubicho::FBlink Blink;
+    deubicho::FSight Sight;
+    deubicho::FTail Side, Up;
+    deubicho::FLips Shape;
+    TWeakObjectPtr<UAudioComponent> Talk;
+};
+
+// Sprint travels with the predicted moves, so clients run without rubber-banding.
+UCLASS()
+class DEUBICHO_API UMartMovement : public UCharacterMovementComponent {
+    GENERATED_BODY()
+public:
+    bool bRun = false, bClimb = false; // bClimb: both paws on a ladder of Dock::Planta::Links, up and down with the stick
+    static constexpr float Rungs = 230; // cm a second
+    virtual float GetMaxSpeed() const override;
+    virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
+    virtual void PhysCustom(float deltaTime, int32 Iterations) override;
+    virtual bool CanAttemptJump() const override;
+    virtual void UpdateFromCompressedFlags(uint8 Flags) override;
+    virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
+};
+
+UCLASS()
+class DEUBICHO_API AMartRaccoon : public ACharacter {
+    GENERATED_BODY()
+public:
+    AMartRaccoon(const FObjectInitializer& Init);
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Why) override;
+    virtual void Tick(float Dt) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual void MoveBlockedBy(const FHitResult& Impact) override;
+
+    bool IsRunning() const;
+    float Pace() const;
+    float OwnPace() const; // before the night has its say
+    void Throw();
+    void Lob(const FVector& Where); // a computer raccoon: up and over, to that spot
+    void Drive(const FVector& Stick, bool bRun, bool bCrouch, float FovBase, bool bCalm, float Fear);
+    UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 floor, 1 throw, 2 shelf
+    void Shake(float Amount) { Trauma = FMath::Min(1.f, Trauma + Amount); }
+
+    UPROPERTY(Replicated) int32 Slot = -1;
+    UPROPERTY(Replicated) uint8 Voice = 0; // how loud this player is speaking
+    bool Dragged() const;
+    // The car park, see AMartYard. 0: not there. 1: on his feet. 2 to 5: in the van.
+    UPROPERTY(Replicated) uint8 Sit = 0;
+    UPROPERTY(Replicated) bool bSet = false; // ready to go in
+    UFUNCTION(Server, Reliable) void ServerYard(uint8 What);
+    UFUNCTION(NetMulticast, Unreliable) void ShowPose(FName Clip);
+    bool Able() const; // on his feet and free to use his hands
+    UPROPERTY(Replicated) bool bLamp = true;
+    UPROPERTY(Replicated) bool bNarrow = false; // squeezing the beam
+    UFUNCTION(Server, Reliable) void ServerView(bool bLight, bool bTight);
+    static void Tailor(class USkeletalMeshComponent* Body, int32 Hero, const AMartStage* From, TArray<TObjectPtr<UStaticMeshComponent>>* Out = nullptr); // hood, build and what he wears on his head
+    void Look(bool bLight, bool bTight = false) { bLamp = bLight; bNarrow = bLight && bTight; ServerView(bLight, bNarrow); }
+    bool Lights(const FVector& Where) const; // whether his beam is on that point
+    bool FirstPerson() const; // a person's raccoon that is still in the game: always seen from inside his head
+    // The camera of whoever looks through this raccoon, his player or a dead friend. Nothing else in a shift has a camera.
+    void Peer(float Dt, float FovBase, bool bCalm, float Fear);
+    void Stretch(const FVector& To, float Long = .6f); // the free paw goes out: centimetres from the eyes, forward, right, up
+    FVector Feet() const;
+    FVector EyeAt() const { return Feet() + FVector(0, 0, EyeTall * (bIsCrouched ? .6f : 1.f)); }
+    bool Rung(FVector& Low, FVector& High, FVector& Out) const; // the ladder of the cell he stands in, and where it lets go upstairs
+    bool Climbing() const;
+    void Climb(bool bOn); // his own player, or the server for the computer
+    void Go(const FVector& Where, bool bRun = false); // computer raccoon: walk there
+    void Struck(const FVector& From); // server: thrown back by a blow
+    void Jolt(const FVector& From); // owner: the head snaps with it
+    // Carts: hold the handle, or climb in and kick.
+    UPROPERTY(Replicated) TObjectPtr<class AMartProp> Cart;
+    UPROPERTY(Replicated) bool bRiding = false;
+    UFUNCTION(Server, Reliable) void ServerCart(bool bRide);
+    UFUNCTION(Server, Reliable) void ServerKick();
+    AMartProp* CartNear() const;
+    void LeaveCart();
+    // Computer raccoons.
+    UPROPERTY(Replicated) int32 Hero = 0; // looks: 0 Bandit, 1 Chonky, 2 Sneaky, 3 Sparky
+    UPROPERTY(Replicated) int32 Kind = -1;
+    void Enlist(int32 Personality);
+    void Follow(const FBuddyMove& Move);
+    UFUNCTION(NetMulticast, Unreliable) void Say(uint8 What);
+    FString Words; // what he is saying, for the subtitles
+    double WordsEnd = 0;
+    void Utter(const TCHAR* Throat, int32 Variants, float Volume, float Pitch = 1); // Words, out of his mouth: the recording if there is one, else that noise
+    bool bLed = false; // somebody else is moving this body
+    int32 Felt = 0; // last status the server reacted to
+    bool bDriven = false;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Arm;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+private:
+    bool bPulled = false, bWalk = false, bWasPulled = false;
+    FName Pose;
+    double PoseEnd = 0;
+    FVector Toward = FVector::ZeroVector;
+    float Iris = 1, EyeTall = 80, EyeNow = 0, Stride = 0, Grab = 0, NextThud = 0, Roll = 0, RollSpeed = 0, Nod = 0, NodSpeed = 0;
+    FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector, Foot = FVector::ZeroVector, FootSpeed = FVector::ZeroVector; // the two ends of a body on a chain
+    FRotator Aim = FRotator::ZeroRotator;
+    FQuat Sway = FQuat::Identity;
+    static constexpr float Fringe = .2f; // the lens: the least that can be felt
+    UPROPERTY() TObjectPtr<USpotLightComponent> Torch; // the hot middle
+    UPROPERTY() TObjectPtr<USpotLightComponent> Spill; // and the weak edge around it
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Held; // the torch everybody else sees in his hand
+    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Hands; // his own two arms, for his own eyes
+    FVector EyeWas = FVector::ZeroVector, EyeSlip = FVector::ZeroVector, PawAt[2] = {FVector(14, -13, -27), FVector(21, 11, -13)}, ReachTo = FVector::ZeroVector;
+    double PeerAt = -9, ReachEnd = 0;
+    float ReachLong = .6f;
+    float Squeeze = 0;
+    int32 Dressed = -1;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Worn;
+    double NextKick = 0;
+    void Wheel(float Dt);
+    bool Weigh(FVector& At, FVector& Speed, const FVector& Anchor, float Length, float Dt);
+public:
+    static constexpr float Leash = 112; // of chain between his fist and the ankle
+    FVector Shackled() const { return Foot; }
+    void Startle(float Shock); // each of the four jumps in his own way
+private:
+    void Pull(float Dt);
+    void Shine(float Dt);
+    void Chill();
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Puff; // breath you can see
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Haze;
+    FVector Mouth = FVector::ZeroVector, Aim2D = FVector::ForwardVector;
+    float Exhale = 0;
+    double NextTeeth = 0;
+    UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
+    UPROPERTY() TObjectPtr<AMartStage> Stage;
+    UPROPERTY() TObjectPtr<UVOIPTalker> Talker;
+    const struct FMartMemberView* Self() const;
+    int32 LastStatus = 0;
+    bool bWasFlat = false;
+    float LastYaw = 0, Lean = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0, Rested = 0;
+    double Relief = 0; // until then he looks like somebody who got away
+    void Animate(float Dt);
+};
+
+// Anything that can be shoved, thrown or knocked over. The server simulates, everyone sees.
+UCLASS()
+class DEUBICHO_API AMartProp : public AActor {
+    GENERATED_BODY()
+public:
+    AMartProp();
+    virtual void BeginPlay() override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    static AMartProp* Spawn(UWorld* World, int32 What, const FTransform& At, const FVector& Velocity = FVector::ZeroVector);
+    static constexpr int32 Cart = -1;
+    static constexpr int32 Carton = -2; // 0 and up are store products
+    UPROPERTY(ReplicatedUsing=OnRep_Kind) int32 Kind = -100;
+    virtual void Tick(float Dt) override;
+    UBoxComponent* Hull() const { return Box; }
+    FVector Nose() const { return GetActorRightVector(); } // the model faces +Y
+private:
+    UPROPERTY() TObjectPtr<UBoxComponent> Box;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Look;
+    double Quiet = 0;
+    UPROPERTY() TObjectPtr<class UAudioComponent> Rattle;
+    UFUNCTION() void OnRep_Kind();
+    UFUNCTION() void OnBump(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, FVector Push, const FHitResult& Hit);
+    UFUNCTION(NetMulticast, Unreliable) void Bang(FVector_NetQuantize Where, float Loud);
+};

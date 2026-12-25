@@ -5,3 +5,5 @@ DerivedDataCache/
 .vs/
 *.sln
 *.VC.db
+Modelos/
+__pycache__/

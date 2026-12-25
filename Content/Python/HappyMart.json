@@ -1,0 +1,3706 @@
+{
+  "projeto": "DEU BICHO! / HappyMart",
+  "autoria": "GATEON Games • Gabriel Teodoro",
+  "metros": true,
+  "eixos": "X leste, Y altura, Z sul em direção ao estacionamento. Em cada GLB o piso local tem Y=0. Montagem sugerida por meio de deslocamento Y.",
+  "planoXZ": [
+    120,
+    88
+  ],
+  "resolucaoDoGrafo": 0.5,
+  "raioDeFolga": 0.31,
+  "inicio": [
+    0,
+    60.25,
+    72.25
+  ],
+  "ordemInicio": "índice do andar, x, z",
+  "andares": [
+    {
+      "andar": 0,
+      "nome": "Térreo",
+      "alturaY": 0,
+      "setores": [
+        {
+          "nome": "Docas",
+          "x1": 2,
+          "z1": 2,
+          "x2": 24,
+          "z2": 20,
+          "cor": "e1974e",
+          "resumo": "Um caminhão com baú aberto protege a descida até as bombas."
+        },
+        {
+          "nome": "Estoque",
+          "x1": 24,
+          "z1": 2,
+          "x2": 46,
+          "z2": 20,
+          "cor": "cb8c4e",
+          "resumo": "Ziguezague entre os paletes. A conexão dourada dá acesso à segurança."
+        },
+        {
+          "nome": "Câmara fria",
+          "x1": 46,
+          "z1": 2,
+          "x2": 70,
+          "z2": 20,
+          "cor": "56d7ff",
+          "resumo": "O cartão azul abre a gaiola. Procure entre as ilhas de gelo."
+        },
+        {
+          "nome": "Açougue",
+          "x1": 70,
+          "z1": 2,
+          "x2": 94,
+          "z2": 20,
+          "cor": "e96553",
+          "resumo": "As vitrines vermelhas quebram a visão do Fiscal. Há duas saídas laterais."
+        },
+        {
+          "nome": "Sala do Fiscal",
+          "x1": 94,
+          "z1": 2,
+          "x2": 118,
+          "z2": 20,
+          "cor": "ff5454",
+          "resumo": "Chonky está preso na gaiola. A escotilha leva à rede de drenagem."
+        },
+        {
+          "nome": "Corredor de serviço",
+          "x1": 2,
+          "z1": 20,
+          "x2": 118,
+          "z2": 26,
+          "cor": "91a8bb",
+          "resumo": "Atravessa os fundos da loja. Uma rota veloz e exposta."
+        },
+        {
+          "nome": "Padaria",
+          "x1": 2,
+          "z1": 26,
+          "x2": 26,
+          "z2": 46,
+          "cor": "f8b457",
+          "resumo": "A luz dos fornos aponta para o acesso oeste do mezanino."
+        },
+        {
+          "nome": "Hortifrúti",
+          "x1": 2,
+          "z1": 46,
+          "x2": 26,
+          "z2": 62,
+          "cor": "9dce5b",
+          "resumo": "Bancas de frutas escondem a descida para a cisterna."
+        },
+        {
+          "nome": "Mercearia",
+          "x1": 26,
+          "z1": 26,
+          "x2": 48,
+          "z2": 62,
+          "cor": "fab757",
+          "resumo": "Os vãos sob as prateleiras permitem cortar o caminho do Fiscal."
+        },
+        {
+          "nome": "Planeta Ervilha",
+          "x1": 48,
+          "z1": 26,
+          "x2": 72,
+          "z2": 62,
+          "cor": "9cdd55",
+          "resumo": "A ervilha gigante marca o centro da loja. Passe por qualquer lado do pedestal."
+        },
+        {
+          "nome": "Bebidas",
+          "x1": 72,
+          "z1": 26,
+          "x2": 94,
+          "z2": 62,
+          "cor": "4dc3ea",
+          "resumo": "Fileiras azuis com passagens baixas que só os guaxinins conseguem usar."
+        },
+        {
+          "nome": "Fliperama",
+          "x1": 94,
+          "z1": 26,
+          "x2": 118,
+          "z2": 46,
+          "cor": "e48aff",
+          "resumo": "A luz roxa das máquinas leva à subida do lado leste."
+        },
+        {
+          "nome": "Brinquedos",
+          "x1": 94,
+          "z1": 46,
+          "x2": 118,
+          "z2": 62,
+          "cor": "f487b4",
+          "resumo": "Ilhas de brinquedos formam um caminho em curvas até as devoluções."
+        },
+        {
+          "nome": "Cafeteria",
+          "x1": 2,
+          "z1": 62,
+          "x2": 26,
+          "z2": 74,
+          "cor": "df9b65",
+          "resumo": "Contorne as mesas para escapar pelos caixas ou voltar ao hortifrúti."
+        },
+        {
+          "nome": "Caixa 07",
+          "x1": 26,
+          "z1": 62,
+          "x2": 94,
+          "z2": 74,
+          "cor": "ff6453",
+          "resumo": "A placa 07 indica a saída central. O acesso dourado sobe para a passarela."
+        },
+        {
+          "nome": "Devoluções",
+          "x1": 94,
+          "z1": 62,
+          "x2": 118,
+          "z2": 74,
+          "cor": "9eb4ff",
+          "resumo": "O elevador de serviço conecta a loja à triagem subterrânea."
+        },
+        {
+          "nome": "Estacionamento",
+          "x1": 14,
+          "z1": 74,
+          "x2": 106,
+          "z2": 87,
+          "cor": "9dabbc",
+          "resumo": "A van espera do lado de fora. Volte aqui com Chonky para completar o resgate."
+        }
+      ],
+      "paredesXZ": [
+        {
+          "x": 60,
+          "z": 2,
+          "largura": 116.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 2,
+          "z": 38,
+          "largura": 0.32,
+          "profundidade": 72.32
+        },
+        {
+          "x": 118,
+          "z": 38,
+          "largura": 0.32,
+          "profundidade": 72.32
+        },
+        {
+          "x": 16,
+          "z": 74,
+          "largura": 28.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 45.5,
+          "z": 74,
+          "largura": 21.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 74.5,
+          "z": 74,
+          "largura": 21.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 104,
+          "z": 74,
+          "largura": 28.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 60,
+          "z": 87,
+          "largura": 92.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 14,
+          "z": 80.5,
+          "largura": 0.32,
+          "profundidade": 13.32
+        },
+        {
+          "x": 106,
+          "z": 80.5,
+          "largura": 0.32,
+          "profundidade": 13.32
+        },
+        {
+          "x": 24,
+          "z": 4,
+          "largura": 0.32,
+          "profundidade": 4.32
+        },
+        {
+          "x": 24,
+          "z": 15,
+          "largura": 0.32,
+          "profundidade": 10.32
+        },
+        {
+          "x": 46,
+          "z": 7,
+          "largura": 0.32,
+          "profundidade": 10.32
+        },
+        {
+          "x": 46,
+          "z": 18,
+          "largura": 0.32,
+          "profundidade": 4.32
+        },
+        {
+          "x": 70,
+          "z": 4,
+          "largura": 0.32,
+          "profundidade": 4.32
+        },
+        {
+          "x": 70,
+          "z": 15,
+          "largura": 0.32,
+          "profundidade": 10.32
+        },
+        {
+          "x": 94,
+          "z": 4.5,
+          "largura": 0.32,
+          "profundidade": 5.32
+        },
+        {
+          "x": 94,
+          "z": 15.5,
+          "largura": 0.32,
+          "profundidade": 9.32
+        },
+        {
+          "x": 5,
+          "z": 20,
+          "largura": 6.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 23.5,
+          "z": 20,
+          "largura": 17.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 46.5,
+          "z": 20,
+          "largura": 17.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 73.5,
+          "z": 20,
+          "largura": 21.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 100,
+          "z": 20,
+          "largura": 22.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 117,
+          "z": 20,
+          "largura": 2.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 9.5,
+          "z": 26,
+          "largura": 15.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 25,
+          "z": 26,
+          "largura": 6.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 44,
+          "z": 26,
+          "largura": 22.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 76,
+          "z": 26,
+          "largura": 22.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 95,
+          "z": 26,
+          "largura": 6.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 110.5,
+          "z": 26,
+          "largura": 15.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 26,
+          "z": 27.5,
+          "largura": 0.32,
+          "profundidade": 3.32
+        },
+        {
+          "x": 26,
+          "z": 37,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 26,
+          "z": 53,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 26,
+          "z": 64,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 26,
+          "z": 73,
+          "largura": 0.32,
+          "profundidade": 2.32
+        },
+        {
+          "x": 94,
+          "z": 27.5,
+          "largura": 0.32,
+          "profundidade": 3.32
+        },
+        {
+          "x": 94,
+          "z": 37,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 94,
+          "z": 53,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 94,
+          "z": 64,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 94,
+          "z": 73,
+          "largura": 0.32,
+          "profundidade": 2.32
+        },
+        {
+          "x": 4,
+          "z": 46,
+          "largura": 4.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 14.5,
+          "z": 46,
+          "largura": 7.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 25.5,
+          "z": 46,
+          "largura": 1.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 94.5,
+          "z": 46,
+          "largura": 1.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 106.5,
+          "z": 46,
+          "largura": 9.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 117,
+          "z": 46,
+          "largura": 2.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 7,
+          "z": 62,
+          "largura": 10.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 23.5,
+          "z": 62,
+          "largura": 5.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 96,
+          "z": 62,
+          "largura": 4.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 107.5,
+          "z": 62,
+          "largura": 9.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 117,
+          "z": 62,
+          "largura": 2.32,
+          "profundidade": 0.32
+        }
+      ],
+      "objetos": [
+        {
+          "type": "truck",
+          "x": 10,
+          "z": 6,
+          "w": 8,
+          "h": 5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 6,
+          "z": 13,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 18,
+          "z": 6,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 21,
+          "z": 16,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 28,
+          "z": 6,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 38,
+          "z": 7,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 42,
+          "z": 15,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 30,
+          "z": 13,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 33,
+          "z": 7,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 50,
+          "z": 6,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 50,
+          "z": 15,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 54,
+          "z": 6,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 54,
+          "z": 15,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 63,
+          "z": 6,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 63,
+          "z": 15,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 67,
+          "z": 6,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "ice",
+          "x": 67,
+          "z": 15,
+          "w": 2.3,
+          "h": 4.8,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "meat",
+          "x": 76,
+          "z": 6,
+          "w": 4.4,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "meat",
+          "x": 75,
+          "z": 14,
+          "w": 3.4,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "meat",
+          "x": 82,
+          "z": 6,
+          "w": 4.4,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "meat",
+          "x": 81,
+          "z": 14,
+          "w": 3.4,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "meat",
+          "x": 88,
+          "z": 6,
+          "w": 4.4,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "meat",
+          "x": 87,
+          "z": 14,
+          "w": 3.4,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "cage",
+          "x": 109,
+          "z": 6.4,
+          "w": 6,
+          "h": 5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "desk",
+          "x": 99.5,
+          "z": 6,
+          "w": 5,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 116,
+          "z": 12,
+          "w": 2,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "oven",
+          "x": 6,
+          "z": 32,
+          "w": 5,
+          "h": 5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "oven",
+          "x": 6,
+          "z": 39,
+          "w": 5,
+          "h": 5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "bread",
+          "x": 14,
+          "z": 39,
+          "w": 4,
+          "h": 2.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "bread",
+          "x": 21,
+          "z": 39,
+          "w": 4,
+          "h": 2.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fruit",
+          "x": 7,
+          "z": 50,
+          "w": 4,
+          "h": 3.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fruit",
+          "x": 7,
+          "z": 58,
+          "w": 4,
+          "h": 3.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fruit",
+          "x": 14,
+          "z": 50,
+          "w": 4,
+          "h": 3.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fruit",
+          "x": 21,
+          "z": 50,
+          "w": 4,
+          "h": 3.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fruit",
+          "x": 21,
+          "z": 58,
+          "w": 4,
+          "h": 3.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 31,
+          "z": 31.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 31,
+          "z": 38.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 31,
+          "z": 48.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 31,
+          "z": 55.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 37,
+          "z": 31.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 37,
+          "z": 38.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 37,
+          "z": 48.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 37,
+          "z": 55.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 43,
+          "z": 31.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 43,
+          "z": 38.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 43,
+          "z": 48.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "shelf",
+          "x": 43,
+          "z": 55.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 77,
+          "z": 31.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 77,
+          "z": 38.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 77,
+          "z": 48.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 77,
+          "z": 55.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 83,
+          "z": 31.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 83,
+          "z": 38.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 83,
+          "z": 48.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 83,
+          "z": 55.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 89,
+          "z": 31.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 89,
+          "z": 38.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 89,
+          "z": 48.4,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "soda",
+          "x": 89,
+          "z": 55.6,
+          "w": 2.2,
+          "h": 5.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "planet",
+          "x": 60,
+          "z": 40,
+          "w": 6.6,
+          "h": 6.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "plant",
+          "x": 52,
+          "z": 33,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "plant",
+          "x": 52,
+          "z": 47,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "plant",
+          "x": 68,
+          "z": 33,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "plant",
+          "x": 68,
+          "z": 47,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "arcade",
+          "x": 97,
+          "z": 31,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "arcade",
+          "x": 102,
+          "z": 31,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "arcade",
+          "x": 114,
+          "z": 31,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "arcade",
+          "x": 97,
+          "z": 38,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "arcade",
+          "x": 102,
+          "z": 38,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "arcade",
+          "x": 114,
+          "z": 38,
+          "w": 2.7,
+          "h": 2.7,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "toys",
+          "x": 99,
+          "z": 50,
+          "w": 3.7,
+          "h": 3.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "toys",
+          "x": 99,
+          "z": 58,
+          "w": 3.7,
+          "h": 3.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "toys",
+          "x": 106,
+          "z": 50,
+          "w": 3.7,
+          "h": 3.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "toys",
+          "x": 106,
+          "z": 58,
+          "w": 3.7,
+          "h": 3.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "toys",
+          "x": 113,
+          "z": 50,
+          "w": 3.7,
+          "h": 3.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "toys",
+          "x": 113,
+          "z": 58,
+          "w": 3.7,
+          "h": 3.2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "cafe",
+          "x": 7,
+          "z": 68,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "cafe",
+          "x": 14,
+          "z": 68,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "cafe",
+          "x": 21,
+          "z": 68,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 29,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 1,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 34,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 2,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 39,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 3,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 44,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 4,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 49,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 5,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 54,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 6,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 63,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 7,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 68,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 8,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 73,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 9,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 78,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 10,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 83,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 11,
+          "b": 0
+        },
+        {
+          "type": "till",
+          "x": 88,
+          "z": 68,
+          "w": 2.3,
+          "h": 5.9,
+          "a": 12,
+          "b": 0
+        },
+        {
+          "type": "returns",
+          "x": 110,
+          "z": 66,
+          "w": 8,
+          "h": 2.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 114,
+          "z": 71,
+          "w": 2.4,
+          "h": 2.4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 20,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 26,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 40,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 46,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 74,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 80,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 95,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "car",
+          "x": 101,
+          "z": 81,
+          "w": 3.6,
+          "h": 6.5,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "van",
+          "x": 66,
+          "z": 82,
+          "w": 5.2,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        }
+      ],
+      "passagensBaixas": [
+        [
+          31,
+          35,
+          2.2,
+          2
+        ],
+        [
+          31,
+          52,
+          2.2,
+          2
+        ],
+        [
+          37,
+          35,
+          2.2,
+          2
+        ],
+        [
+          37,
+          52,
+          2.2,
+          2
+        ],
+        [
+          43,
+          35,
+          2.2,
+          2
+        ],
+        [
+          43,
+          52,
+          2.2,
+          2
+        ],
+        [
+          77,
+          35,
+          2.2,
+          2
+        ],
+        [
+          77,
+          52,
+          2.2,
+          2
+        ],
+        [
+          83,
+          35,
+          2.2,
+          2
+        ],
+        [
+          83,
+          52,
+          2.2,
+          2
+        ],
+        [
+          89,
+          35,
+          2.2,
+          2
+        ],
+        [
+          89,
+          52,
+          2.2,
+          2
+        ]
+      ],
+      "pontosDeLuz": [
+        [
+          7.5,
+          11,
+          "e1974e"
+        ],
+        [
+          18.5,
+          11,
+          "e1974e"
+        ],
+        [
+          29.5,
+          11,
+          "cb8c4e"
+        ],
+        [
+          40.5,
+          11,
+          "cb8c4e"
+        ],
+        [
+          52,
+          11,
+          "56d7ff"
+        ],
+        [
+          64,
+          11,
+          "56d7ff"
+        ],
+        [
+          76,
+          11,
+          "e96553"
+        ],
+        [
+          88,
+          11,
+          "e96553"
+        ],
+        [
+          100,
+          11,
+          "ff5454"
+        ],
+        [
+          112,
+          11,
+          "ff5454"
+        ],
+        [
+          10.285714285714286,
+          23,
+          "91a8bb"
+        ],
+        [
+          26.857142857142858,
+          23,
+          "91a8bb"
+        ],
+        [
+          43.42857142857143,
+          23,
+          "91a8bb"
+        ],
+        [
+          60,
+          23,
+          "91a8bb"
+        ],
+        [
+          76.57142857142857,
+          23,
+          "91a8bb"
+        ],
+        [
+          93.14285714285714,
+          23,
+          "91a8bb"
+        ],
+        [
+          109.71428571428571,
+          23,
+          "91a8bb"
+        ],
+        [
+          8,
+          36,
+          "f8b457"
+        ],
+        [
+          20,
+          36,
+          "f8b457"
+        ],
+        [
+          8,
+          54,
+          "9dce5b"
+        ],
+        [
+          20,
+          54,
+          "9dce5b"
+        ],
+        [
+          31.5,
+          35,
+          "fab757"
+        ],
+        [
+          42.5,
+          35,
+          "fab757"
+        ],
+        [
+          31.5,
+          53,
+          "fab757"
+        ],
+        [
+          42.5,
+          53,
+          "fab757"
+        ],
+        [
+          54,
+          35,
+          "9cdd55"
+        ],
+        [
+          66,
+          35,
+          "9cdd55"
+        ],
+        [
+          54,
+          53,
+          "9cdd55"
+        ],
+        [
+          66,
+          53,
+          "9cdd55"
+        ],
+        [
+          77.5,
+          35,
+          "4dc3ea"
+        ],
+        [
+          88.5,
+          35,
+          "4dc3ea"
+        ],
+        [
+          77.5,
+          53,
+          "4dc3ea"
+        ],
+        [
+          88.5,
+          53,
+          "4dc3ea"
+        ],
+        [
+          100,
+          36,
+          "e48aff"
+        ],
+        [
+          112,
+          36,
+          "e48aff"
+        ],
+        [
+          100,
+          54,
+          "f487b4"
+        ],
+        [
+          112,
+          54,
+          "f487b4"
+        ],
+        [
+          8,
+          68,
+          "df9b65"
+        ],
+        [
+          20,
+          68,
+          "df9b65"
+        ],
+        [
+          34.5,
+          68,
+          "ff6453"
+        ],
+        [
+          51.5,
+          68,
+          "ff6453"
+        ],
+        [
+          68.5,
+          68,
+          "ff6453"
+        ],
+        [
+          85.5,
+          68,
+          "ff6453"
+        ],
+        [
+          100,
+          68,
+          "9eb4ff"
+        ],
+        [
+          112,
+          68,
+          "9eb4ff"
+        ],
+        [
+          23.2,
+          80.5,
+          "9dabbc"
+        ],
+        [
+          41.6,
+          80.5,
+          "9dabbc"
+        ],
+        [
+          60,
+          80.5,
+          "9dabbc"
+        ],
+        [
+          78.4,
+          80.5,
+          "9dabbc"
+        ],
+        [
+          96.8,
+          80.5,
+          "9dabbc"
+        ]
+      ],
+      "conexoes": [
+        {
+          "x": 18,
+          "z": 33,
+          "to": 1,
+          "name": "Forno",
+          "col": "ffd477"
+        },
+        {
+          "x": 36,
+          "z": 16,
+          "to": 1,
+          "name": "Paletes",
+          "col": "ffd477"
+        },
+        {
+          "x": 108,
+          "z": 33,
+          "to": 1,
+          "name": "Arcade",
+          "col": "ffd477"
+        },
+        {
+          "x": 65,
+          "z": 65,
+          "to": 1,
+          "name": "Caixas",
+          "col": "ffd477"
+        },
+        {
+          "x": 100,
+          "z": 14,
+          "to": 1,
+          "name": "Vigia",
+          "col": "ffd477"
+        },
+        {
+          "x": 18,
+          "z": 13,
+          "to": 2,
+          "name": "Carga",
+          "col": "65e6ed"
+        },
+        {
+          "x": 14,
+          "z": 56,
+          "to": 2,
+          "name": "Frutas",
+          "col": "65e6ed"
+        },
+        {
+          "x": 100,
+          "z": 68,
+          "to": 2,
+          "name": "Coleta",
+          "col": "65e6ed"
+        },
+        {
+          "x": 104,
+          "z": 16,
+          "to": 2,
+          "name": "Esgoto",
+          "col": "65e6ed"
+        }
+      ]
+    },
+    {
+      "andar": 1,
+      "nome": "Mezanino",
+      "alturaY": 8.5,
+      "setores": [
+        {
+          "nome": "Passarela oeste",
+          "x1": 12,
+          "z1": 10,
+          "x2": 30,
+          "z2": 68,
+          "cor": "75beaa",
+          "resumo": "Lembra da luz do forno? A padaria fica logo abaixo."
+        },
+        {
+          "nome": "Segurança",
+          "x1": 30,
+          "z1": 10,
+          "x2": 52,
+          "z2": 26,
+          "cor": "55dca8",
+          "resumo": "Destrave a gaiola nos monitores verdes e siga pelo lado norte até o Fiscal."
+        },
+        {
+          "nome": "Ponte norte",
+          "x1": 52,
+          "z1": 10,
+          "x2": 94,
+          "z2": 26,
+          "cor": "68b8d7",
+          "resumo": "Uma ligação direta entre a segurança e a descida da sala do Fiscal."
+        },
+        {
+          "nome": "Casa de máquinas",
+          "x1": 94,
+          "z1": 10,
+          "x2": 112,
+          "z2": 38,
+          "cor": "cd96ec",
+          "resumo": "O acesso norte desce na própria sala da gaiola. O sul leva ao fliperama."
+        },
+        {
+          "nome": "Dutos",
+          "x1": 94,
+          "z1": 38,
+          "x2": 112,
+          "z2": 68,
+          "cor": "a09ff8",
+          "resumo": "Corredores técnicos ligam o fliperama à frente da loja."
+        },
+        {
+          "nome": "Passarela sul",
+          "x1": 30,
+          "z1": 54,
+          "x2": 94,
+          "z2": 68,
+          "cor": "f7ba5a",
+          "resumo": "Cruze por cima dos caixas e desça ao lado da saída."
+        },
+        {
+          "nome": "Mirante",
+          "x1": 54,
+          "z1": 26,
+          "x2": 66,
+          "z2": 54,
+          "cor": "b5e469",
+          "resumo": "Atravessa o vão central. Olhe pelas laterais para ver o mascote."
+        }
+      ],
+      "paredesXZ": [
+        {
+          "x": 62,
+          "z": 10,
+          "largura": 100.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 62,
+          "z": 68,
+          "largura": 100.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 12,
+          "z": 39,
+          "largura": 0.32,
+          "profundidade": 58.32
+        },
+        {
+          "x": 112,
+          "z": 39,
+          "largura": 0.32,
+          "profundidade": 58.32
+        },
+        {
+          "x": 30,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 28.32
+        },
+        {
+          "x": 94,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 28.32
+        },
+        {
+          "x": 54,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 28.32
+        },
+        {
+          "x": 66,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 28.32
+        },
+        {
+          "x": 42,
+          "z": 26,
+          "largura": 24.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 80,
+          "z": 26,
+          "largura": 28.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 42,
+          "z": 54,
+          "largura": 24.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 80,
+          "z": 54,
+          "largura": 28.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 30,
+          "z": 12,
+          "largura": 0.32,
+          "profundidade": 4.32
+        },
+        {
+          "x": 30,
+          "z": 23,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 52,
+          "z": 11.5,
+          "largura": 0.32,
+          "profundidade": 3.32
+        },
+        {
+          "x": 52,
+          "z": 22.5,
+          "largura": 0.32,
+          "profundidade": 7.32
+        },
+        {
+          "x": 94,
+          "z": 13,
+          "largura": 0.32,
+          "profundidade": 6.32
+        },
+        {
+          "x": 94,
+          "z": 24,
+          "largura": 0.32,
+          "profundidade": 4.32
+        },
+        {
+          "x": 96.5,
+          "z": 38,
+          "largura": 5.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 108.5,
+          "z": 38,
+          "largura": 7.32,
+          "profundidade": 0.32
+        }
+      ],
+      "objetos": [
+        {
+          "type": "pipe",
+          "x": 14.5,
+          "z": 17,
+          "w": 2.4,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 26,
+          "z": 17,
+          "w": 2.5,
+          "h": 2.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 14.5,
+          "z": 28,
+          "w": 2.4,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 26,
+          "z": 28,
+          "w": 2.5,
+          "h": 2.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 14.5,
+          "z": 42,
+          "w": 2.4,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 26,
+          "z": 42,
+          "w": 2.5,
+          "h": 2.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 14.5,
+          "z": 55,
+          "w": 2.4,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 26,
+          "z": 55,
+          "w": 2.5,
+          "h": 2.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 14.5,
+          "z": 64,
+          "w": 2.4,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 26,
+          "z": 64,
+          "w": 2.5,
+          "h": 2.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "monitor",
+          "x": 42,
+          "z": 12,
+          "w": 9,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "desk",
+          "x": 44,
+          "z": 22,
+          "w": 6,
+          "h": 2,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 57,
+          "z": 14,
+          "w": 3.2,
+          "h": 3.3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 70,
+          "z": 14,
+          "w": 3.2,
+          "h": 3.3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 81,
+          "z": 14,
+          "w": 3.2,
+          "h": 3.3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 90,
+          "z": 14,
+          "w": 3.2,
+          "h": 3.3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 99,
+          "z": 24,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 99,
+          "z": 44,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 99,
+          "z": 56,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 99,
+          "z": 64,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 107,
+          "z": 24,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 107,
+          "z": 44,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 107,
+          "z": 56,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "fan",
+          "x": 107,
+          "z": 64,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 35,
+          "z": 57,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 35,
+          "z": 64,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 44,
+          "z": 57,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 44,
+          "z": 64,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 76,
+          "z": 57,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 76,
+          "z": 64,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 84,
+          "z": 57,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 84,
+          "z": 64,
+          "w": 3,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        }
+      ],
+      "passagensBaixas": [],
+      "pontosDeLuz": [
+        [
+          21,
+          19.666666666666664,
+          "75beaa"
+        ],
+        [
+          21,
+          39,
+          "75beaa"
+        ],
+        [
+          21,
+          58.333333333333336,
+          "75beaa"
+        ],
+        [
+          35.5,
+          18,
+          "55dca8"
+        ],
+        [
+          46.5,
+          18,
+          "55dca8"
+        ],
+        [
+          59,
+          18,
+          "68b8d7"
+        ],
+        [
+          73,
+          18,
+          "68b8d7"
+        ],
+        [
+          87,
+          18,
+          "68b8d7"
+        ],
+        [
+          103,
+          17,
+          "cd96ec"
+        ],
+        [
+          103,
+          31,
+          "cd96ec"
+        ],
+        [
+          103,
+          45.5,
+          "a09ff8"
+        ],
+        [
+          103,
+          60.5,
+          "a09ff8"
+        ],
+        [
+          38,
+          61,
+          "f7ba5a"
+        ],
+        [
+          54,
+          61,
+          "f7ba5a"
+        ],
+        [
+          70,
+          61,
+          "f7ba5a"
+        ],
+        [
+          86,
+          61,
+          "f7ba5a"
+        ],
+        [
+          60,
+          33,
+          "b5e469"
+        ],
+        [
+          60,
+          47,
+          "b5e469"
+        ]
+      ],
+      "conexoes": [
+        {
+          "x": 18,
+          "z": 33,
+          "to": 0,
+          "name": "Forno",
+          "col": "ffd477"
+        },
+        {
+          "x": 36,
+          "z": 16,
+          "to": 0,
+          "name": "Paletes",
+          "col": "ffd477"
+        },
+        {
+          "x": 108,
+          "z": 33,
+          "to": 0,
+          "name": "Arcade",
+          "col": "ffd477"
+        },
+        {
+          "x": 65,
+          "z": 65,
+          "to": 0,
+          "name": "Caixas",
+          "col": "ffd477"
+        },
+        {
+          "x": 100,
+          "z": 14,
+          "to": 0,
+          "name": "Vigia",
+          "col": "ffd477"
+        }
+      ]
+    },
+    {
+      "andar": 2,
+      "nome": "Subsolo",
+      "alturaY": -7,
+      "setores": [
+        {
+          "nome": "Bombas",
+          "x1": 8,
+          "z1": 9,
+          "x2": 29,
+          "z2": 35,
+          "cor": "39bcac",
+          "resumo": "Tubulações turquesa conectam a doca ao reservatório."
+        },
+        {
+          "nome": "Filtros",
+          "x1": 29,
+          "z1": 9,
+          "x2": 55,
+          "z2": 27,
+          "cor": "4dadd6",
+          "resumo": "Use o abrigo dos tanques antes de cruzar a galeria."
+        },
+        {
+          "nome": "Gerador",
+          "x1": 55,
+          "z1": 9,
+          "x2": 91,
+          "z2": 27,
+          "cor": "ffb551",
+          "resumo": "A chave de emergência corta a trava da gaiola. Volte pela escotilha leste."
+        },
+        {
+          "nome": "Drenagem",
+          "x1": 91,
+          "z1": 9,
+          "x2": 112,
+          "z2": 35,
+          "cor": "54d9c9",
+          "resumo": "A escotilha deste túnel termina bem perto de Chonky."
+        },
+        {
+          "nome": "Cisterna",
+          "x1": 8,
+          "z1": 35,
+          "x2": 29,
+          "z2": 71,
+          "cor": "4399bd",
+          "resumo": "Os canos indicam a direção do hortifrúti."
+        },
+        {
+          "nome": "Esteiras",
+          "x1": 29,
+          "z1": 53,
+          "x2": 91,
+          "z2": 71,
+          "cor": "dc985a",
+          "resumo": "Siga pelas caixas de papelão ou use o túnel transversal."
+        },
+        {
+          "nome": "Triagem",
+          "x1": 91,
+          "z1": 35,
+          "x2": 112,
+          "z2": 71,
+          "cor": "bb90ea",
+          "resumo": "Suba pelo elevador ao lado das devoluções."
+        },
+        {
+          "nome": "Galeria central",
+          "x1": 49,
+          "z1": 27,
+          "x2": 69,
+          "z2": 53,
+          "cor": "58b8c0",
+          "resumo": "Este corredor corta o subsolo entre as esteiras e o gerador."
+        }
+      ],
+      "paredesXZ": [
+        {
+          "x": 60,
+          "z": 9,
+          "largura": 104.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 60,
+          "z": 71,
+          "largura": 104.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 8,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 62.32
+        },
+        {
+          "x": 112,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 62.32
+        },
+        {
+          "x": 29,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 26.32
+        },
+        {
+          "x": 91,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 26.32
+        },
+        {
+          "x": 49,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 26.32
+        },
+        {
+          "x": 69,
+          "z": 40,
+          "largura": 0.32,
+          "profundidade": 26.32
+        },
+        {
+          "x": 39,
+          "z": 27,
+          "largura": 20.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 80,
+          "z": 27,
+          "largura": 22.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 39,
+          "z": 53,
+          "largura": 20.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 80,
+          "z": 53,
+          "largura": 22.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 10.5,
+          "z": 35,
+          "largura": 5.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 24,
+          "z": 35,
+          "largura": 10.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 94.5,
+          "z": 35,
+          "largura": 7.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 109,
+          "z": 35,
+          "largura": 6.32,
+          "profundidade": 0.32
+        },
+        {
+          "x": 55,
+          "z": 13.5,
+          "largura": 0.32,
+          "profundidade": 9.32
+        },
+        {
+          "x": 55,
+          "z": 25,
+          "largura": 0.32,
+          "profundidade": 4.32
+        }
+      ],
+      "objetos": [
+        {
+          "type": "tank",
+          "x": 12,
+          "z": 18,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 12,
+          "z": 29,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 12,
+          "z": 42,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 12,
+          "z": 53,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 12,
+          "z": 65,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 24,
+          "z": 18,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 24,
+          "z": 29,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 24,
+          "z": 42,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 24,
+          "z": 53,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 24,
+          "z": 65,
+          "w": 4.6,
+          "h": 4.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 34,
+          "z": 13,
+          "w": 3.6,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 34,
+          "z": 23,
+          "w": 3.6,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 42,
+          "z": 13,
+          "w": 3.6,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 42,
+          "z": 23,
+          "w": 3.6,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 50,
+          "z": 13,
+          "w": 3.6,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "tank",
+          "x": 50,
+          "z": 23,
+          "w": 3.6,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "power",
+          "x": 60,
+          "z": 12,
+          "w": 5,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "power",
+          "x": 69,
+          "z": 12,
+          "w": 5,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "power",
+          "x": 78,
+          "z": 12,
+          "w": 5,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "power",
+          "x": 87,
+          "z": 12,
+          "w": 5,
+          "h": 3.6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 94,
+          "z": 13,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 94,
+          "z": 24,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 94,
+          "z": 41,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 94,
+          "z": 53,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 94,
+          "z": 65,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 109,
+          "z": 13,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 109,
+          "z": 24,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 109,
+          "z": 41,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 109,
+          "z": 53,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 109,
+          "z": 65,
+          "w": 2.9,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 36,
+          "z": 57,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 36,
+          "z": 66,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 51,
+          "z": 57,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 51,
+          "z": 66,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 68,
+          "z": 57,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 68,
+          "z": 66,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 84,
+          "z": 57,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "belt",
+          "x": 84,
+          "z": 66,
+          "w": 11,
+          "h": 3,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 52,
+          "z": 32,
+          "w": 3,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 65,
+          "z": 40,
+          "w": 3,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "pipe",
+          "x": 52,
+          "z": 48,
+          "w": 3,
+          "h": 6,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 104,
+          "z": 41,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 99,
+          "z": 49,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        },
+        {
+          "type": "crate",
+          "x": 104,
+          "z": 58,
+          "w": 4,
+          "h": 4,
+          "a": 0,
+          "b": 0
+        }
+      ],
+      "passagensBaixas": [],
+      "pontosDeLuz": [
+        [
+          13.25,
+          15.5,
+          "39bcac"
+        ],
+        [
+          23.75,
+          15.5,
+          "39bcac"
+        ],
+        [
+          13.25,
+          28.5,
+          "39bcac"
+        ],
+        [
+          23.75,
+          28.5,
+          "39bcac"
+        ],
+        [
+          35.5,
+          18,
+          "4dadd6"
+        ],
+        [
+          48.5,
+          18,
+          "4dadd6"
+        ],
+        [
+          64,
+          18,
+          "ffb551"
+        ],
+        [
+          82,
+          18,
+          "ffb551"
+        ],
+        [
+          96.25,
+          15.5,
+          "54d9c9"
+        ],
+        [
+          106.75,
+          15.5,
+          "54d9c9"
+        ],
+        [
+          96.25,
+          28.5,
+          "54d9c9"
+        ],
+        [
+          106.75,
+          28.5,
+          "54d9c9"
+        ],
+        [
+          13.25,
+          44,
+          "4399bd"
+        ],
+        [
+          23.75,
+          44,
+          "4399bd"
+        ],
+        [
+          13.25,
+          62,
+          "4399bd"
+        ],
+        [
+          23.75,
+          62,
+          "4399bd"
+        ],
+        [
+          36.75,
+          62,
+          "dc985a"
+        ],
+        [
+          52.25,
+          62,
+          "dc985a"
+        ],
+        [
+          67.75,
+          62,
+          "dc985a"
+        ],
+        [
+          83.25,
+          62,
+          "dc985a"
+        ],
+        [
+          96.25,
+          44,
+          "bb90ea"
+        ],
+        [
+          106.75,
+          44,
+          "bb90ea"
+        ],
+        [
+          96.25,
+          62,
+          "bb90ea"
+        ],
+        [
+          106.75,
+          62,
+          "bb90ea"
+        ],
+        [
+          54,
+          33.5,
+          "58b8c0"
+        ],
+        [
+          64,
+          33.5,
+          "58b8c0"
+        ],
+        [
+          54,
+          46.5,
+          "58b8c0"
+        ],
+        [
+          64,
+          46.5,
+          "58b8c0"
+        ]
+      ],
+      "conexoes": [
+        {
+          "x": 18,
+          "z": 13,
+          "to": 0,
+          "name": "Carga",
+          "col": "65e6ed"
+        },
+        {
+          "x": 14,
+          "z": 56,
+          "to": 0,
+          "name": "Frutas",
+          "col": "65e6ed"
+        },
+        {
+          "x": 100,
+          "z": 68,
+          "to": 0,
+          "name": "Coleta",
+          "col": "65e6ed"
+        },
+        {
+          "x": 104,
+          "z": 16,
+          "to": 0,
+          "name": "Esgoto",
+          "col": "65e6ed"
+        }
+      ]
+    }
+  ],
+  "legenda": "Paredes e objetos usam centro x,z. Em objetos w é largura em X e h é profundidade em Z. Footprints de passagens baixas usam [x,z,largura,profundidade]. A propriedade to em conexoes identifica o andar de chegada. Nos alvos d é o índice do andar.",
+  "alvos": [
+    {
+      "label": "Cartão da câmara fria",
+      "tag": "Pelo gelo",
+      "d": 0,
+      "x": 58,
+      "z": 10,
+      "col": "64dfff",
+      "line": "Pegue o cartão azul no fundo da loja."
+    },
+    {
+      "label": "Painel da segurança",
+      "tag": "Pelo alto",
+      "d": 1,
+      "x": 42,
+      "z": 16,
+      "col": "7be7ab",
+      "line": "Suba e use os monitores de segurança."
+    },
+    {
+      "label": "Chave do gerador",
+      "tag": "Por baixo",
+      "d": 2,
+      "x": 76,
+      "z": 18,
+      "col": "ffbc62",
+      "line": "Desça e desligue a trava de emergência."
+    },
+    {
+      "label": "Gaiola do Chonky",
+      "tag": "Resgate",
+      "d": 0,
+      "x": 109,
+      "z": 11,
+      "col": "ff685b",
+      "line": "Vá até a gaiola e solte o Chonky."
+    },
+    {
+      "label": "Van da equipe",
+      "tag": "Fuga",
+      "d": 0,
+      "x": 60,
+      "z": 82,
+      "col": "f5d96b",
+      "line": "Volte à van no estacionamento."
+    }
+  ],
+  "rotas": [
+    {
+      "opcao": "Pelo gelo",
+      "trechos": [
+        {
+          "metrosXZ": 68,
+          "pontos_AndarXZ": [
+            [
+              0,
+              60.25,
+              72.25
+            ],
+            [
+              0,
+              60.25,
+              43.75
+            ],
+            [
+              0,
+              56.25,
+              43.75
+            ],
+            [
+              0,
+              56.25,
+              10.25
+            ],
+            [
+              0,
+              58.25,
+              10.25
+            ]
+          ]
+        },
+        {
+          "metrosXZ": 54,
+          "pontos_AndarXZ": [
+            [
+              0,
+              58.25,
+              10.25
+            ],
+            [
+              0,
+              58.25,
+              9.25
+            ],
+            [
+              0,
+              109.25,
+              9.25
+            ],
+            [
+              0,
+              109.25,
+              11.25
+            ]
+          ]
+        },
+        {
+          "metrosXZ": 120,
+          "pontos_AndarXZ": [
+            [
+              0,
+              109.25,
+              11.25
+            ],
+            [
+              0,
+              100.25,
+              11.25
+            ],
+            [
+              0,
+              100.25,
+              14.25
+            ],
+            [
+              1,
+              100.25,
+              14.25
+            ],
+            [
+              1,
+              94.75,
+              14.25
+            ],
+            [
+              1,
+              94.75,
+              16.75
+            ],
+            [
+              1,
+              65.25,
+              16.75
+            ],
+            [
+              1,
+              65.25,
+              65.25
+            ],
+            [
+              0,
+              65.25,
+              65.25
+            ],
+            [
+              0,
+              64.75,
+              65.25
+            ],
+            [
+              0,
+              64.75,
+              71.75
+            ],
+            [
+              0,
+              60.25,
+              71.75
+            ],
+            [
+              0,
+              60.25,
+              82.25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "opcao": "Pelo alto",
+      "trechos": [
+        {
+          "metrosXZ": 84,
+          "pontos_AndarXZ": [
+            [
+              0,
+              60.25,
+              72.25
+            ],
+            [
+              0,
+              60.25,
+              71.75
+            ],
+            [
+              0,
+              64.75,
+              71.75
+            ],
+            [
+              0,
+              64.75,
+              65.25
+            ],
+            [
+              0,
+              65.25,
+              65.25
+            ],
+            [
+              1,
+              65.25,
+              65.25
+            ],
+            [
+              1,
+              65.25,
+              16.25
+            ],
+            [
+              1,
+              42.25,
+              16.25
+            ]
+          ]
+        },
+        {
+          "metrosXZ": 73,
+          "pontos_AndarXZ": [
+            [
+              1,
+              42.25,
+              16.25
+            ],
+            [
+              1,
+              93.25,
+              16.25
+            ],
+            [
+              1,
+              93.25,
+              16.75
+            ],
+            [
+              1,
+              94.75,
+              16.75
+            ],
+            [
+              1,
+              94.75,
+              14.25
+            ],
+            [
+              1,
+              100.25,
+              14.25
+            ],
+            [
+              0,
+              100.25,
+              14.25
+            ],
+            [
+              0,
+              100.25,
+              11.25
+            ],
+            [
+              0,
+              109.25,
+              11.25
+            ]
+          ]
+        },
+        {
+          "metrosXZ": 120,
+          "pontos_AndarXZ": [
+            [
+              0,
+              109.25,
+              11.25
+            ],
+            [
+              0,
+              100.25,
+              11.25
+            ],
+            [
+              0,
+              100.25,
+              14.25
+            ],
+            [
+              1,
+              100.25,
+              14.25
+            ],
+            [
+              1,
+              94.75,
+              14.25
+            ],
+            [
+              1,
+              94.75,
+              16.75
+            ],
+            [
+              1,
+              65.25,
+              16.75
+            ],
+            [
+              1,
+              65.25,
+              65.25
+            ],
+            [
+              0,
+              65.25,
+              65.25
+            ],
+            [
+              0,
+              64.75,
+              65.25
+            ],
+            [
+              0,
+              64.75,
+              71.75
+            ],
+            [
+              0,
+              60.25,
+              71.75
+            ],
+            [
+              0,
+              60.25,
+              82.25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "opcao": "Por baixo",
+      "trechos": [
+        {
+          "metrosXZ": 121,
+          "pontos_AndarXZ": [
+            [
+              0,
+              60.25,
+              72.25
+            ],
+            [
+              0,
+              60.25,
+              71.75
+            ],
+            [
+              0,
+              89.75,
+              71.75
+            ],
+            [
+              0,
+              89.75,
+              68.25
+            ],
+            [
+              0,
+              100.25,
+              68.25
+            ],
+            [
+              2,
+              100.25,
+              68.25
+            ],
+            [
+              2,
+              100.25,
+              51.75
+            ],
+            [
+              2,
+              101.75,
+              51.75
+            ],
+            [
+              2,
+              101.75,
+              43.75
+            ],
+            [
+              2,
+              101.25,
+              43.75
+            ],
+            [
+              2,
+              101.25,
+              18.25
+            ],
+            [
+              2,
+              76.25,
+              18.25
+            ]
+          ]
+        },
+        {
+          "metrosXZ": 40,
+          "pontos_AndarXZ": [
+            [
+              2,
+              76.25,
+              18.25
+            ],
+            [
+              2,
+              76.25,
+              16.75
+            ],
+            [
+              2,
+              96.25,
+              16.75
+            ],
+            [
+              2,
+              96.25,
+              16.25
+            ],
+            [
+              2,
+              104.25,
+              16.25
+            ],
+            [
+              0,
+              104.25,
+              16.25
+            ],
+            [
+              0,
+              104.25,
+              11.25
+            ],
+            [
+              0,
+              109.25,
+              11.25
+            ]
+          ]
+        },
+        {
+          "metrosXZ": 120,
+          "pontos_AndarXZ": [
+            [
+              0,
+              109.25,
+              11.25
+            ],
+            [
+              0,
+              100.25,
+              11.25
+            ],
+            [
+              0,
+              100.25,
+              14.25
+            ],
+            [
+              1,
+              100.25,
+              14.25
+            ],
+            [
+              1,
+              94.75,
+              14.25
+            ],
+            [
+              1,
+              94.75,
+              16.75
+            ],
+            [
+              1,
+              65.25,
+              16.75
+            ],
+            [
+              1,
+              65.25,
+              65.25
+            ],
+            [
+              0,
+              65.25,
+              65.25
+            ],
+            [
+              0,
+              64.75,
+              65.25
+            ],
+            [
+              0,
+              64.75,
+              71.75
+            ],
+            [
+              0,
+              60.25,
+              71.75
+            ],
+            [
+              0,
+              60.25,
+              82.25
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
