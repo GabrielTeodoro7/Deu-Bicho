@@ -42,7 +42,8 @@ public:
     bool bAlive = true; // false: neither blinks nor breathes
     struct FLively {
         deubicho::FMask Mask;
-        float Tail[4] = {}, Lift[4] = {}, Lid[2] = {}, EyeX = 0, EyeY = 0, Jaw = 0, Pucker = 0, Wide = 0, Chest = 0, Flop = 0;
+        float Tail[4] = {}, Lift[4] = {}, Lid[2] = {}, EyeX = 0, EyeY = 0, Jaw = 0, Pucker = 0, Wide = 0, Chest = 0, Flop = 0, EarBack = 60, EarFront = 60;
+        FVector Hang = FVector::ZeroVector; // clothes: strings sideways and forward in degrees, and the hop of phones and backpack in cm
         float Tip = 0, ChestTurn = 0, ChestNod = 0, HipsTurn = 0, Rise = 0, Shrug = 0; // only a scripted scene uses these: degrees, and cm
     } Lively; // what is on the bones this frame
     bool bScripted = false; // AMartProof writes Lively, Gaze and GazeUp itself and nothing here touches them
@@ -71,6 +72,9 @@ private:
     deubicho::EFace Mien = deubicho::EFace::Neutro;
     FString Script; // what he is saying
     float TalkAge = 0, TalkLong = 1;
+    void Dangle(float Step);
+    FVector ChestAt = FVector::ZeroVector, ChestSpeed = FVector::ZeroVector, HangSpeed = FVector::ZeroVector;
+    bool bHung = false;
     float MienPower = 1, Beat = 0, Heard = 0, Crest = 0, FlopSpeed = 0, WasYaw = 0;
     FVector WasAt = FVector::ZeroVector;
     deubicho::FDice Dice;

@@ -48,7 +48,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
     float ArmsWeight = 0, ArmsAt = 0, Gaze = 0, GazeUp = 0;
     UMartAnim::FLively Lively;
     // The bones of a face, found once per model. E is his left.
-    enum EPart { EyeE, EyeD, LidE, LidD, BrowE, BrowD, EarE, EarD, CornerE, CornerD, LipE, LipD, ArmE, ArmD, Hips, Parts };
+    enum EPart { EyeE, EyeD, LidE, LidD, BrowE, BrowD, EarE, EarD, CornerE, CornerD, LipE, LipD, ArmE, ArmD, Hips, Phones, Pack, CordE, CordD, CordE2, CordD2, Parts };
     int32 Spot[Parts];
     FQuat Rest[Parts]; // how each stands in the bind pose, in the space of the body
     FTransform Above[Parts]; // and its parent
@@ -62,7 +62,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         Known = Container.GetAsset();
         KnownBones = Container.GetCompactPoseNumBones();
         bFace = false;
-        static const FName Names[Parts] = {TEXT("olhoE"), TEXT("olhoD"), TEXT("palpE"), TEXT("palpD"), TEXT("sobrE"), TEXT("sobrD"), TEXT("orelhaE"), TEXT("orelhaD"), TEXT("cantoE"), TEXT("cantoD"), TEXT("bocaE"), TEXT("bocaD"), TEXT("bracoE"), TEXT("bracoD"), TEXT("quadril")};
+        static const FName Names[Parts] = {TEXT("olhoE"), TEXT("olhoD"), TEXT("palpE"), TEXT("palpD"), TEXT("sobrE"), TEXT("sobrD"), TEXT("orelhaE"), TEXT("orelhaD"), TEXT("cantoE"), TEXT("cantoD"), TEXT("bocaE"), TEXT("bocaD"), TEXT("bracoE"), TEXT("bracoD"), TEXT("quadril"), TEXT("fones"), TEXT("mochila"), TEXT("cordaoE"), TEXT("cordaoD"), TEXT("cordaoE2"), TEXT("cordaoD2")};
         for (int32 i = 0; i < Parts; ++i) {
             Spot[i] = INDEX_NONE;
             const int32 Index = Container.GetPoseBoneIndexForBoneName(Names[i]);
@@ -99,12 +99,21 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
             Twist(Out, LidE + s, X, -LidShut * Lively.Lid[s]);
             Slide(Out, BrowE + s, Z * M.brow[s]);
             Twist(Out, BrowE + s, Y, M.tilt[s] * Half[BrowE + s]);
-            Twist(Out, EarE + s, X, M.ear[s] + Lively.Flop);
+            Twist(Out, EarE + s, X, FMath::Clamp(M.ear[s] + Lively.Flop, -Lively.EarFront, Lively.EarBack));
             Slide(Out, CornerE + s, Z * M.corner[s] + X * ((FMath::Max(0.f, M.corner[s]) * .4f + .4f * Lively.Wide - 2.2f * Lively.Pucker) * Half[CornerE + s]) + Y * (.5f * Lively.Pucker));
             Slide(Out, LipE + s, X * (-1.2f * Lively.Pucker * Half[LipE + s]) + Y * (.8f * Lively.Pucker));
             Slide(Out, ArmE + s, Z * Lively.Shrug);
         }
         Slide(Out, Hips, Z * Lively.Rise);
+        // What he wears hangs from him: strings swing off the chest, never into it; phones and backpack hop and settle.
+        for (int32 s = 0; s < 4; ++s) {
+            Twist(Out, CordE + s, X, FMath::Max(0.f, Lively.Hang.Y));
+            Twist(Out, CordE + s, Y, Lively.Hang.X);
+        }
+        Slide(Out, Phones, Z * FMath::Max(0.f, Lively.Hang.Z) * .5f);
+        Twist(Out, Phones, X, Lively.Hang.Z * 2);
+        Slide(Out, Pack, Z * Lively.Hang.Z * .6f);
+        Twist(Out, Pack, X, Lively.Hang.Z * 1.5f);
     }
     const UAnimSequence* Arms = nullptr;
     const UAnimSequence* ArmsWere = nullptr;
@@ -331,15 +340,41 @@ void UMartAnim::Meet() {
     LidShut = Asset && Asset->GetName().Contains(TEXT("Sparky")) ? 85 : 65; // FECHA in bichos.py
     Build = INDEX_NONE;
     for (int32 i = 0; i < int32(UE_ARRAY_COUNT(deubicho::Limbs::Names)); ++i) if (Asset && Asset->GetName().Contains(ANSI_TO_TCHAR(deubicho::Limbs::Names[i]))) Build = i;
+    Lively.EarBack = Asset && Asset->GetName().Contains(TEXT("Guaxinim")) ? 30 : 60; // Art/guaxinim/folgas.json: further than this and the ear goes into the cap
+    Lively.EarFront = Lively.EarBack < 60 ? 27 : 60;
     bEyed = Asset && M->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE;
     bFurry = Asset && M->GetBoneIndex(TEXT("rabo1")) != INDEX_NONE; // only raccoons breathe: the mannequin must not
     HeadRest = Asset && M->GetBoneIndex(TEXT("cabeca")) != INDEX_NONE ? FTransform(Asset->GetComposedRefPoseMatrix(TEXT("cabeca"))).GetRotation() : FQuat::Identity;
 }
 
+// A pendulum on the chest as it really moved, so a step, a jump and a sudden stop all reach the clothes.
+void UMartAnim::Dangle(float Step) {
+    const auto* M = GetSkelMeshComponent();
+    const FVector Now = M->GetBoneLocation(TEXT("peito"));
+    const bool bCut = !bHung || FVector::DistSquared(Now, ChestAt) > FMath::Square(150.f);
+    const FVector Speed = bCut ? FVector::ZeroVector : M->GetComponentTransform().InverseTransformVectorNoScale((Now - ChestAt) / Step);
+    const FVector Kick = bCut ? FVector::ZeroVector : (Speed - ChestSpeed).GetClampedToMaxSize(250);
+    FVector& H = Lively.Hang;
+    HangSpeed += FVector(Kick.X * 3, -Kick.Y * 3, -Kick.Z * .12f);
+    for (float Left = Step; Left > 0; Left -= 1.f / 60) {
+        const float D = FMath::Min(Left, 1.f / 60);
+        HangSpeed += (FVector(-H.X * 110, -H.Y * 110, -H.Z * 260) - HangSpeed * FVector(5, 5, 14)) * D;
+        H += HangSpeed * D;
+        const FVector Kept(FMath::Clamp(H.X, -28., 28.), FMath::Clamp(H.Y, -4., 40.), FMath::Clamp(H.Z, -1., 1.6));
+        for (int32 i = 0; i < 3; ++i) if (Kept[i] != H[i]) HangSpeed[i] *= -.25;
+        H = Kept;
+    }
+    ChestAt = Now;
+    ChestSpeed = Speed;
+    bHung = true;
+}
+
 void UMartAnim::Liven(float Dt) {
     Meet();
     const auto* M = GetSkelMeshComponent();
-    if (!M || Dt <= 0 || bScripted) return;
+    if (!M || Dt <= 0) return;
+    if (bFurry) Dangle(FMath::Min(Dt, .1f));
+    if (bScripted) return;
     using namespace deubicho;
     const float Step = FMath::Min(Dt, .1f);
     auto& L = Lively;

@@ -176,7 +176,7 @@ def empurrar_mala():                                 # duas maos na bagagem que 
 def biscoito_(y, z, cur=0., c=0.): return pose((4+cur*.4, 0, 0), (0, .01-.0006*cur, -.02), (5+cur*.5,), (3+cur*.4,), (c, 0, 0), 2, ((.072, y, z), (.9, .2, -.7), ((-.75, -.62, .20), (-.45, .80, -.35))), ((-.072, y, z), (-.9, .2, -.7), ((.75, -.62, .20), (.45, .80, -.35))), (6, 0, c))
 def segurar_biscoito(): return solo([(0, biscoito_(-.285, .640)), (15, biscoito_(-.287, .645, 0, 2)), (30, biscoito_(-.285, .640)), (45, biscoito_(-.283, .636, 0, -2))], 60, True)   # as duas patas na frente do peito; o biscoito mora no osso maoD
 def oferecer_biscoito(): return solo([(0, biscoito_(-.375, .610, 14)), (15, biscoito_(-.379, .616, 15, 2)), (30, biscoito_(-.375, .610, 14)), (45, biscoito_(-.371, .606, 13, -2))], 60, True)
-MAO_FONE = lambda s: ((s*.202, -.147, .680), (-s*.60, -.10, .32), (-s*.42, .62, -.66))     # punho, dedos e palma na concha do fone, no espaco parado do peito
+MAO_FONE = lambda s: ((s*.221, -.124, .666), (-s*.60, -.10, .32), (-s*.42, .62, -.66))     # punho, dedos e palma na concha do fone, no espaco parado do peito
 def nos_fones(P, k=(1, 1), extra=0.):
     M = matrizes(B, P)[IX['peito']]; R = M[:3, :3]
     for l, s, q in (('E', 1, k[0]), ('D', -1, k[1])):

@@ -437,7 +437,8 @@ private:
     const auto& bag=g.Bags[self];
     int held=g.TotalDelivered();
     for (int i=0;i<g.Humans;++i) held+=g.Bags[i].Carried;
-    const bool enough=leashed && held>=g.Round.LootTarget,full=bag.bCarryingHeavy || bag.Carried>=Trait().bag;
+    // They fetch half until the tape is copied, and leave the last of it to the player: he sets the pace of the robbery.
+    const bool enough=leashed && held>=g.Round.LootTarget*(!Led(g) ? 1 : g.Evidence ? .8 : .5),full=bag.bCarryingHeavy || bag.Carried>=Trait().bag;
     const bool lead=Led(g);
     const int centre=lead ? g.Crew[leader].cell : cell;
     int best=-1,least=0;

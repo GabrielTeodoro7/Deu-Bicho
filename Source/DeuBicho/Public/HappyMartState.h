@@ -8,6 +8,7 @@
 #include "Rules/Buddy.h"
 #include "Rules/Campaign.h"
 #include "Rules/Disaster.h"
+#include "Rules/Lobby.h"
 #include "HappyMartState.generated.h"
 namespace deubicho { struct FLine; }
 
@@ -152,6 +153,9 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) bool bEmergency = false;
     UPROPERTY(BlueprintReadOnly) bool bFuse = false;
     // The cage: any one of three ways opens it, see HappyMart::EWay.
+    UPROPERTY(BlueprintReadOnly) bool bWaiting = false; // in the car park: the night has not begun
+    UPROPERTY(BlueprintReadOnly) uint8 AtDoor = 0; // one bit for each who is at the door
+    UPROPERTY(BlueprintReadOnly) bool bSealed = false; // the doors are shut behind them
     UPROPERTY(BlueprintReadOnly) uint8 LockWays = 0;
     UPROPERTY(BlueprintReadOnly) int32 CardHolder = -1; // -1: the card is still in the cold room
     UPROPERTY(BlueprintReadOnly) bool bHatchOpen = false; // the panel's shortcut into his office
@@ -300,6 +304,7 @@ public:
     void Film();
     void Keep(int32 Width, int32 Height, const TArray<FColor>& Shot);
     UFUNCTION(Server, Reliable) void ServerOrder(uint8 What);
+    UFUNCTION(Server, Reliable) void ServerGesture(uint8 Which); // in the car park
 };
 
 UCLASS()
@@ -347,6 +352,14 @@ private:
     void Glance();
     FVector2D Aside = FVector2D::ZeroVector; // where the one on the ceiling really hangs while he is over somebody
     void Haunt(float Dt);
+    // The car park. The clock of the rules stands still until everybody is at the central door.
+    void Gather(float Dt);
+    UFUNCTION(NetMulticast, Reliable) void Chat(uint8 Which); // deubicho::Talks
+    deubicho::FSmallTalk Talk;
+    bool bWaiting = false;
+    float WaitAge = 0, Ripe = 0;
+    double Restless[4] = {};
+    int32 Whither[4] = {-1, -1, -1, -1};
     float NextOmen = 45, NextNote = 0;
     void Note(); // a diary of the computer raccoons, in the log
     UFUNCTION(NetMulticast, Reliable) void Omen(uint8 What, FVector_NetQuantize Where, uint8 Who);

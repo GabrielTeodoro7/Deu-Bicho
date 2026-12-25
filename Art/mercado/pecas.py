@@ -13,11 +13,10 @@ NOMES = ['DOCAS', 'ESTOQUE', 'CÂMARA FRIA', 'AÇOUGUE', 'SALA DO FISCAL', 'SERV
 FUNDO = ['8a5520', '7a4a14', '12506e', '6d1014', '7a0c0c', '2c3a46', '8a4a10', '2f6a1c', '8a5a10', '2f7a1c', '125a7a', '52207a', '8a2a5a', '6a3f1c', 'b3141a', '2f3f8a', '1c5a34', '1c4a40', '0f5a3a', '1c4a5a', '4a2a6a', '34306a', '7a5510', '3f6a1c', '0f5a55', '1c4a66', '8a5a10', '0f6a60', '1c4a6a', '7a4a1c', '4a2f7a', 'a3141a']
 AVISOS = ['LEVE 3, DEVOLVA 4', 'PÃO DE ONTEM, HOJE', 'PROIBIDO RIR NO CORREDOR 5', 'NADA COM 50% OFF', 'O CLIENTE TEM SEMPRE MEDO', 'ERVILHA EXTRA P', 'CARNE DE QUÊ? ADIVINHE', 'FRIO? RECLAME LÁ FORA', 'SE VIR O FISCAL, CORRA', 'LIMPEZA NO CORREDOR 7. SOCORRO', 'PREÇO: SUA ALMA (OU R$ 2)', 'SORRIA', 'FILA ÚNICA PARA O FIM', 'VOLTE SEMPRE. SÉRIO.', 'NÃO ALIMENTE O ESTAGIÁRIO', 'PROMOÇÃO DA MADRUGADA', 'R$ 1,99', 'R$ 4,44', 'R$ 0,07', 'R$ 6,66', 'PAGUE 2, LEVE 1', 'SÓ HOJE (DESDE 1998)', 'GELO SABOR GELO', 'MELANCIA COM DEFEITO', 'PROCURA-SE: CHONKY', 'FUNCIONÁRIO DO MÊS: ELE', 'DEVOLUÇÕES: NÃO', 'FICHA GRÁTIS (MENTIRA)', 'BRINQUEDO SEM DONO', 'ÁGUA IMPRÓPRIA PARA TUDO', 'NÃO PUXE A ALAVANCA', '0 DIAS SEM ACIDENTES']
 CARTAZ = ['b5201c', 'd8b545', 'c8bfa4', '1c5a34']
-def placas():                                      # atlas proprio: 4 x 16. Esquerda, setores; direita, avisos da casa
-    T = Image.new('RGB', (4096, 4096)); d = ImageDraw.Draw(T)
-    for i, t in enumerate(AVISOS): x, y = 2048+i % 2*1024, i//2*256; f = CARTAZ[i % 4]; esc = i % 4 in (1, 2); d.rectangle((x, y, x+1023, y+255), fill=cor(f)); d.rectangle((x+12, y+12, x+1011, y+243), outline=(20, 14, 12) if esc else (255, 236, 190), width=8); d.text((x+512, y+128), t, fill=(120, 14, 12) if i % 4 == 2 else (18, 13, 11) if esc else (255, 236, 170), font=cabe(d, t, 'Anton-Regular.ttf', 170, 930), anchor='mm')
-    for i, (t, f) in enumerate(zip(NOMES, FUNDO)): x, y = i % 2*1024, i//2*256; d.rectangle((x, y, x+1023, y+255), fill=cor(f)); d.rectangle((x+14, y+14, x+1009, y+241), outline=(240, 224, 190), width=6); d.text((x+512, y+128), t, fill=(255, 244, 214), font=cabe(d, t, 'Anton-Regular.ttf', 200, 940), anchor='mm')
-    return np.asarray(T)
+def placas():                                      # atlas de 1K: 4 x 16 placas. Esquerda, setores; direita, avisos. Desenha em dobro e reduz
+    T = Image.new('RGB', (2048, 2048)); d = ImageDraw.Draw(T)
+    for i, (t, f, c) in enumerate([(t, f, (255, 246, 220)) for t, f in zip(NOMES, FUNDO)]+[(t, CARTAZ[i % 4], [(255, 236, 170), (18, 13, 11), (120, 14, 12), (255, 236, 170)][i % 4]) for i, t in enumerate(AVISOS)]): x, y = i % 32 % 2*512+1024*(i > 31), i % 32//2*128; d.rectangle((x, y, x+511, y+127), fill=cor(f)); d.rectangle((x+7, y+7, x+504, y+120), outline=c, width=5); d.text((x+256, y+64), t, fill=c, font=cabe(d, t, 'Anton-Regular.ttf', 100, 460), anchor='mm')
+    return np.asarray(T.resize((1024, 1024), Image.LANCZOS))
 L.placas = placas
 def chapa(p, i, x, y, z, w, h, yaw=0, verso=False):      # i de 32 em diante: avisos
     for k in (0, 180) if verso else (0,):
@@ -70,10 +69,10 @@ def banca():                                        # 2 x 4 m, comprida em Y: ca
                 for b in np.linspace(-.32, .32, 4): q = R@A(a+g.normal()*.02, 0, .15); bola(p, (s*.45+q[0], y+b+g.normal()*.02, .93+q[2]), g.uniform(.085, .12), k*g.uniform(.7, 1.2), 7)
     for y in (-1.85, 1.85): p.rolo((0, y, .8), (0, y, 2.5), .04, MAD, n=6)
     return p
-def planta():                                       # 4 x 2 m
-    p, g = Peca(), np.random.default_rng(7); bl(p, (0, 0, .35), (3.8, 1.7, .7), srgb('4a3222'), None, .05); bl(p, (0, 0, .72), (3.6, 1.5, .06), srgb('1c1610'))
-    for _ in range(46):
-        x, y = g.uniform(-1.6, 1.6), g.uniform(-.55, .55); a = g.uniform(0, 6.28); h = g.uniform(.7, 1.7); l = g.uniform(.3, .75); w = .10; c = srgb('2f6a24')*g.uniform(.5, 1.3); d = A(np.cos(a), np.sin(a), 0); e = A(-np.sin(a), np.cos(a), 0)*w; b = A(x, y, .72); m = b+d*l*.5+A(0, 0, h*.8); f = b+d*l+A(0, 0, h*.62); V = np.float32([b, m-e, m+e, f]); p.add(np.r_[V, V], [(0, 1, 2), (1, 3, 2), (4, 6, 5), (5, 6, 7)], c)
+def planta():                                       # 4 x 2 m: folha larga que sobe e tomba
+    p, g = Peca(), np.random.default_rng(7); bl(p, (0, 0, .35), (3.8, 1.7, .7), srgb('4a3222'), None, .05); [p.cx(0, s*.86, z, 3.7, .012, .03, srgb('2a1a10')) for s in (-1, 1) for z in (.22, .46)]; bl(p, (0, 0, .72), (3.6, 1.5, .06), srgb('1c1610'))
+    for _ in range(60):
+        x, y, a, l, h = g.uniform(-1.55, 1.55), g.uniform(-.5, .5), g.uniform(0, 6.28), g.uniform(.5, 1.0), g.uniform(.7, 1.9); d, e = A(np.cos(a), np.sin(a), 0), A(-np.sin(a), np.cos(a), 0); t = np.linspace(0, 1, 6); m = A(x, y, .72)+d*(l*t**1.4)[:, None]+A(0, 0, 1)*(h*(t-.55*t**3))[:, None]; w = (.16*np.sin(np.pi*np.clip(t*.92+.06, 0, 1))**.8)[:, None]*e; V = np.float32(np.r_[m-w, m+A(0, 0, -.03), m+w]); i = np.arange(5); F = np.concatenate([np.stack([i+o, i+o+1, i+o+7], 1) for o in (0, 6)]+[np.stack([i+o, i+o+7, i+o+6], 1) for o in (0, 6)]); c = srgb('2f7a28')*g.uniform(.45, 1.25)*np.tile(np.linspace(.5, 1.15, 6), 3)[:, None]; p.add(np.r_[V, V], np.r_[F, F[:, ::-1]+18], np.r_[c, c])
     return p
 # ---------------------------------------------------------------- centro
 def pedestal():                                     # 8 x 8 m sem as quinas
@@ -108,9 +107,27 @@ def brinquedo():                                    # 2 x 4 m, ilha redonda com 
     bl(p, (0, 1., .4), (1.8, 1.8, .8), srgb('c03a7a'), None, .05); tr_(p, [(0, .8), (.30, .8), (.34, 1.2), (.30, 1.75), (.16, 2.15), (0, 2.4)], (.35, 1.1, 0), [VERM, VERM, srgb('e8e4d8'), srgb('e8e4d8'), VERM, VERM], 16); [bl(p, (.35+.38*np.cos(a), 1.1+.38*np.sin(a), .98), (.26, .05, .36), VERM, rot('z', np.degrees(a))) for a in (0, 2.1, 4.2)]
     for _ in range(9): bl(p, (g.uniform(-.75, -.2), g.uniform(.3, 1.7), .8+g.uniform(.12, .5)), g.uniform(.2, .38, 3), [AZUL, AMARELO, VERM, VERDE, ROXO][int(g.integers(5))], rot('z', g.uniform(0, 90)), .02)
     return p
-def registradora():                                 # 2 x 4 m, comprida em Y
-    p = Peca(); bl(p, (.15, .3, .5), (.95, 3.1, 1.0), VERM*.8, None, .03); bl(p, (.15, -.35, 1.02), (.75, 1.7, .05), ESC); [p.rolo((-.2, y, 1.03), (.5, y, 1.03), .02, 'aco', n=6) for y in np.arange(-1.1, .45, .22)]; bl(p, (.15, .95, 1.10), (.6, .5, .22), ESC); bl(p, (.15, .9, 1.42), (.46, .07, .34), ESC, rot('x', -14)); p.cx(.15, .855, 1.28, .40, .01, .26, luz(.3, .8, 1, .4), 'luz'); bl(p, (.15, 1.55, .98), (.9, .7, .08), INOX*.8)
-    p.rolo((.55, 1.75, 0), (.55, 1.75, 2.6), .035, 'aco'); bl(p, (.55, 1.75, 2.72), (.22, .22, .26), VERM); p.cx(.55, 1.635, 2.62, .16, .01, .2, luz(1, .12, .06, 1), 'luz'); p.cx(.55, 1.865, 2.62, .16, .01, .2, luz(1, .12, .06, 1), 'luz'); [p.rolo((-.78, y, 0), (-.78, y, 1.0), .028, VERM) for y in (-1.7, 0, 1.7)]; [p.rolo((-.78, -1.7, z), (-.78, 1.7, z), .02, VERM) for z in (.55, .98)]; bl(p, (.75, -.3, .7), (.22, 1.4, 1.3), srgb('30343a')); return p
+def registradora():                                 # 2 x 4 m, comprida em Y; vista de baixo e um paredao vermelho cheio de tralha
+    p, g = Peca(), np.random.default_rng(33); bl(p, (.15, .3, .52), (.95, 3.1, .96), VERM*.8, None, .03); bl(p, (.15, .3, .06), (.88, 3.04, .12), ESC)
+    for s in (-1, 1):
+        for y in np.arange(-1.1, 1.8, .24): p.cx(.15+s*.478, y, .16, .012, .19, .60, VERM*(.62 if int(y*10) % 2 else .95))
+        p.cx(.15+s*.482, .3, .80, .014, 3.06, .05, INOX); p.cx(.15+s*.482, .3, .14, .014, 3.06, .02, AMARELO)
+    p.cx(.15, .3, .995, .98, 3.12, .035, INOX*.8); p.cx(.12, -.38, 1.03, .62, 1.62, .012, srgb('101114')); [p.cx(.12, y, 1.042, .62, .012, .002, srgb('30343a')) for y in np.arange(-1.12, .42, .13)]; [p.rolo((-.19, y, 1.03), (.43, y, 1.03), .03, INOX, n=8) for y in (-1.2, .45)]; bl(p, (.12, .16, 1.085), (.60, .045, .055), AMARELO, None, .01)      # esteira e separador
+    for i, (x, y) in zip((3, 8, 1, 14, 0), ((0, -.9), (.25, -.72), (.05, -.45), (.28, -.2), (-.05, -.1))): p.prod(i, x, y, 1.045, g.uniform(0, 360))
+    p.cx(.12, .68, 1.03, .40, .34, .012, ESC); [p.cx(.12, .68+k*.07, 1.043, .30, .010, .003, luz(1, .05, .03, 1), 'luz') for k in (-1, 0, 1)]; bl(p, (.42, .68, 1.16), (.10, .30, .26), ESC, None, .02); p.cx(.365, .68, 1.10, .006, .2, .10, luz(1, .05, .03, .8), 'luz')       # leitor
+    R = rot('x', -16)                                                    # monitor de quem trabalha e visor de quem paga, os dois acesos
+    for y, x, w, h, z, k in ((1.02, .02, .50, .36, 1.42, 1), (1.02, .42, .30, .16, 1.62, -1)): bl(p, (x, y, z), (w, .05, h), ESC, R if k > 0 else None, .012); q = np.float32([(-w/2+.02, -.03, -h/2+.02), (w/2-.02, -.03, -h/2+.02), (w/2-.02, -.03, h/2-.02), (-w/2+.02, -.03, h/2-.02)]); q = q@R.T if k > 0 else q@rot('z', 180).T; p.add(q+A(x, y, z), [(0, 1, 2), (0, 2, 3)], luz(.25, .8, 1, .5) if k > 0 else luz(1, .45, .08, .7), 'luz'); p.rolo((x, y+.02*k, 1.03), (x, y+.02*k, z-h/2+.04), .025, 'aco')
+    [p.cx(.02+a, .985, 1.40+b, w, .004, .018, luz(.02, .15, .2, 1), 'luz') for a, b, w in ((-.1, .08, .2), (-.05, .04, .3), (-.08, 0, .24), (.1, -.06, .12))]
+    bl(p, (-.05, .92, 1.055), (.36, .16, .035), srgb('2a2d32'), rot('x', 6), .008); [p.cx(-.2+i*.034, .868+j*.034, 1.074+j*.003, .026, .026, .012, srgb('c8c8c0') if (i+j) % 7 else VERM) for i in range(10) for j in range(4)]      # teclado
+    bl(p, (.36, 1.3, 1.12), (.24, .22, .18), srgb('d8d4c8')*.6, None, .02); fio(p, [(.36, 1.2, 1.2), (.36, 1.1, 1.24), (.37, 1.0, 1.12), (.40, .90, 1.05), (.52, .82, 1.04), (.64, .80, .9), (.655, .80, .3), (.70, .78, .02), (.95, .70, .012)], .035, srgb('e8e4d4'), 4)       # a nota fiscal nao acaba
+    for k in range(6): x = -.12+.02*k; V = np.float32([(x, 1.60, 1.04), (x, 1.90, 1.04), (x, 1.86, 1.42), (x, 1.80, 1.42), (x, 1.78, 1.30), (x, 1.72, 1.30), (x, 1.70, 1.42), (x, 1.64, 1.42)]); f = np.array([(0, 1, 4), (0, 4, 5), (1, 2, 3), (1, 3, 4), (0, 5, 6), (0, 6, 7)]); p.add(np.r_[V, V], np.r_[f, f[:, ::-1]+8], srgb('d8dcd8')*(.6+.08*k))                    # sacolas penduradas
+    bl(p, (.15, 1.55, .985), (.9, .62, .05), INOX*.8)
+    for z in (.18, .46, .74):                                            # doces na ponta, na altura do focinho
+        bl(p, (.15, -1.42, z), (.92, .26, .02), INOX); p.cx(.15, -1.555, z-.01, .92, .012, .06, AMARELO); x = -.27
+        while x < .55: i = int(g.integers(0, 16)); p.prod(i, x, -1.44, z+.012, g.normal()*8); x += g.uniform(.10, .16)
+    [bl(p, (.15+s*.47, -1.42, .52), (.02, .28, 1.0), INOX*.7) for s in (-1, 1)]; chapa(p, 32+int(0), .15, -1.545, 1.03, .9, .22); bl(p, (.15, -1.56, 1.14), (.94, .03, .25), ESC)
+    p.rolo((.55, 1.75, 0), (.55, 1.75, 2.6), .035, 'aco'); bl(p, (.55, 1.75, 2.76), (.34, .30, .34), VERM); [p.cx(.55, 1.75+s*.155, 2.63, .26, .01, .26, luz(1, .12, .06, 1), 'luz') for s in (-1, 1)]; [p.rolo((-.78, y, 0), (-.78, y, 1.0), .028, VERM) for y in (-1.7, 0, 1.7)]; [p.rolo((-.78, -1.7, z), (-.78, 1.7, z), .02, VERM) for z in (.55, .98)]
+    [bl(p, (.78, 1.0, .10+k*.07), (.30, .42, .05), VERM*(.7+.05*k), None, .01) for k in range(6)]; bl(p, (.80, .2, .55), (.34, .34, .06), ESC, None, .02); p.rolo((.80, .2, 0), (.80, .2, .55), .03, 'aco'); return p       # cestinhas e banco
 def letreiro07():                                   # 3 m, o farol dos caixas
     p = Peca(); bl(p, (0, 0, .8), (3.1, .35, 1.6), VERM*.7, None, .04)
     for s in (-1, 1): chapa(p, 14, 0, -.14*1 if s < 0 else .14, .06, 2.9, 1.48, 0 if s < 0 else 180)
@@ -137,11 +154,28 @@ def pilha(seed):                                    # 2 x 2 m de caixas no palet
 def caminhao():                                     # 8 x 4 m, bau para +X, frente em -X
     p = Peca(); c = srgb('b8bcc0'); [bl(p, (.9, s*1.38, 2.25), (5.9, .08, 2.6), c) for s in (-1, 1)]; bl(p, (.9, 0, 3.55), (5.9, 2.84, .08), c); bl(p, (.9, 0, .92), (5.9, 2.84, .16), FERRO); bl(p, (-2.0, 0, 2.25), (.08, 2.8, 2.6), c*.8); bl(p, (-3.05, 0, 1.55), (1.75, 2.6, 2.1), srgb('c8a01c'), None, .12); bl(p, (-3.92, 0, 1.95), (.06, 2.2, .85), ESC); [p.cx(-3.95, s*.95, .95, .03, .34, .2, luz(1, .8, .5, .5), 'luz') for s in (-1, 1)]
     for x in (-2.9, .3, 1.6, 2.9): [p.rolo((x, s*1.42, .48), (x, s*1.05, .48), .48, ESC, n=18).rolo((x, s*1.44, .48), (x, s*1.40, .48), .22, INOX, n=12) for s in (-1, 1)]
-    [bl(p, (x, y, 1.4), (.85, .85, .8), C_['papelao'], None, .02) for x, y in ((-.9, -.7), (-.9, .5), (.2, .6))]; return p
-def carro(c):                                       # 4 x 6 m de vaga; o carro tem 1,9 x 4,5
-    p = Peca(); bl(p, (0, 0, .62), (1.86, 4.5, .62), c, None, .14); bl(p, (0, .15, 1.15), (1.62, 2.4, .56), c*.9, None, .16); bl(p, (0, .15, 1.17), (1.66, 1.9, .36), ESC, None, .04); bl(p, (0, .15, 1.17), (1.3, 2.44, .36), ESC, None, .04)
-    for y in (-1.45, 1.45): [p.rolo((s*.94, y, .34), (s*.7, y, .34), .34, ESC, n=16).rolo((s*.955, y, .34), (s*.93, y, .34), .17, INOX, n=10) for s in (-1, 1)]
-    [bl(p, (s*.65, -2.24, .68), (.34, .04, .16), srgb('c8d0d0')) for s in (-1, 1)]; [bl(p, (s*.68, 2.24, .72), (.30, .04, .14), VERM) for s in (-1, 1)]; return p
+    [bl(p, (x, y, 1.4), (.85, .85, .8), C_['papelao'], None, .02) for x, y in ((-.9, -.7), (-.9, .5), (.2, .6))]
+    [bl(p, (x, y, 1.0+h/2+z), (.92, .86, h), C_['papelao' if y > 0 else 'papelao2']*k, None, .02) for x, y, z, h, k in ((2.2, -.9, 0, .8, 1), (2.2, 0, 0, .95, .85), (2.2, .9, 0, .7, 1.1), (2.3, -.45, .85, .7, .95), (2.3, .75, .75, .75, .8), (3.2, -.85, 0, .55, 1.05), (3.2, .8, 0, .85, .9))]      # a carga tapa a boca do bau
+    p.cx(1.2, 0, 3.47, 4.6, .10, .03, luz(1, .85, .6, .5), 'luz'); return p
+def carro(c):                                       # 4 x 6 m de vaga; o carro tem 1,86 x 4,6, frente em -Y
+    p, g = Peca(), np.random.default_rng(15); vidro = srgb('0c1418'); lama = srgb('2c241c')
+    def lata(a, b, m=10, k=8):                      # tronco de caixa em malha fina, sujo embaixo: a, b = (x0, x1, y0, y1, z)
+        q = lambda r: np.float32([(r[0], r[2], r[4]), (r[1], r[2], r[4]), (r[1], r[3], r[4]), (r[0], r[3], r[4])]); A_, B_ = q(a), q(b)
+        for i in list(range(4))+['topo']:
+            u, v = np.meshgrid(np.linspace(0, 1, m+1), np.linspace(0, 1, k+1)); u, v = u.ravel()[:, None], v.ravel()[:, None]; P = [B_[0], B_[1], B_[2], B_[3]] if i == 'topo' else [A_[i], A_[(i+1) % 4], B_[(i+1) % 4], B_[i]]; V = np.float32((P[0]*(1-u)+P[1]*u)*(1-v)+(P[3]*(1-u)+P[2]*u)*v); j = (np.arange(k)[:, None]*(m+1)+np.arange(m)).ravel(); n = noise(V*A(1, 1, 2.), 5)
+            p.add(V, np.r_[np.stack([j, j+1, j+m+2], 1), np.stack([j, j+m+2, j+m+1], 1)], mix(c*(1-.18*np.clip(n, -1, 1))[:, None], lama, np.clip(sm(.75, .22, V[:, 2])*.8+.18*n, 0, .85)))
+    lata((-.86, .86, -2.25, 2.25, .24), (-.93, .93, -2.30, 2.28, .52)); lata((-.93, .93, -2.30, 2.28, .52), (-.88, .88, -2.18, 2.20, .86)); lata((-.80, .80, -.95, 1.55, .86), (-.60, .60, -.35, 1.15, 1.40))
+    def janela(P): P = np.float32(P); p.add(P, [(0, 1, 2), (0, 2, 3)], vidro); m = P.mean(0); p.add(np.float32([P[0]*.35+P[3]*.65, P[0]*.25+P[1]*.1+P[3]*.65, P[1]*.45+P[2]*.55, P[1]*.6+P[2]*.4])*1.001, [(0, 1, 2), (0, 2, 3)], srgb('3a4a54'))       # o risco claro le como reflexo
+    f = lambda s, y, z: (s*(.80-.20*(z-.86)/.54+.006), y, z); janela([(-.70, -.915, .92), (.70, -.915, .92), (.55, -.405, 1.34), (-.55, -.405, 1.34)]); janela([(.70, 1.53, .92), (-.70, 1.53, .92), (-.55, 1.20, 1.34), (.55, 1.20, 1.34)])
+    for s in (-1, 1):
+        for y0, y1, y2, y3 in ((-.78, .22, .22, -.36), (.32, 1.38, 1.05, .32)): q = [f(s, y0, .92), f(s, y1, .92), f(s, y2, 1.34), f(s, y3, 1.34)]; janela(q if s > 0 else q[::-1])
+        [p.cx(s*.917, y, .30, .012, .012, .54, ESC) for y in (-.82, .27, 1.30)]; [p.cx(s*.93, y, .70, .02, .16, .03, INOX) for y in (.10, 1.14)]; bl(p, (s*.98, -.72, .95), (.16, .10, .11), c*.8, None, .02); p.cx(s*.935, 0, .46, .012, 3.4, .04, ESC)
+        tr_(p, [(0, .012), (.12, .012), (.135, 0)], (s*.64, -2.262, .66), luz(1, .92, .72, .75), 16, 'luz', rot('x', 90)); tr_(p, [(.135, .0), (.165, .0), (.165, .02), (.135, .02)], (s*.64, -2.255, .66), INOX, 16, R=rot('x', 90)); p.cx(s*.72, 2.262, .58, .26, .03, .16, luz(.75, .03, .02, .8), 'luz')
+    for y in (-2.32, 2.30): bl(p, (0, y, .40), (1.80, .10, .16), srgb('30343a'), None, .02)
+    for y, d in ((-2.378, 0), (2.358, 180)): bl(p, (0, y, .42), (.46, .012, .15), srgb('c8c8bc')); [bl(p, (x, y-(.007 if not d else -.007), .42), (.035, .003, .08), ESC) for x in (-.16, -.105, -.05, .03, .085, .14)]
+    [p.cx(0, -2.262, .60+.05*k, .80, .02, .025, ESC) for k in range(4)]; [p.rolo((x-.3, -1.02, .90), (x+.25, -.80, 1.02), .010, ESC, n=5) for x in (-.3, .35)]
+    for y in (-1.42, 1.42): [(p.rolo((s*.945, y, .33), (s*.60, y, .33), .44, ESC*.5, n=22), p.rolo((s*.955, y, .33), (s*.70, y, .33), .33, srgb('17181a'), n=22), p.rolo((s*.965, y, .33), (s*.94, y, .33), .20, srgb('6a6e72'), n=14), p.rolo((s*.975, y, .33), (s*.95, y, .33), .06, ESC, n=10)) for s in (-1, 1)]
+    return p
 def devolucao():                                    # 8 x 4 m: esteira de malas com gaiolas de volumes
     p, g = Peca(), np.random.default_rng(14); bl(p, (0, -.9, .45), (7.8, 1.6, .9), srgb('3a4a6a')); bl(p, (0, -.9, .93), (7.6, 1.3, .05), ESC)
     for x in np.arange(-3.4, 3.5, .85): bl(p, (x+g.normal()*.1, -.9+g.normal()*.1, 1.2), g.uniform(.4, .65, 3), [C_['papelao'], AZUL, VERM*.8, srgb('7a6a5a')][int(g.integers(4))], rot('z', g.uniform(-20, 20)), .03)
@@ -204,9 +238,10 @@ def posto_painel():                                 # .5 x .3 m: console da trav
 def posto_chave():                                  # .6 x .35 m: a chave-faca do gerador, amarela, na altura da pata
     p = Peca(); p.rolo((0, .05, 0), (0, .05, 1.7), .05, FERRO); bl(p, (0, 0, 1.15), (.56, .2, .8), AMARELO, None, .02); bl(p, (0, -.11, 1.15), (.46, .03, .70), ESC); [p.rolo((x, -.13, .95), (x, -.24, 1.32), .02, srgb('b8743a'), n=8) for x in (-.1, .1)]; p.rolo((-.16, -.25, 1.34), (.16, -.25, 1.34), .035, VERM, n=10); p.cx(0, -.105, 1.50, .16, .01, .05, luz(1, .55, .08, 1), 'luz'); bl(p, (0, .05, 1.78), (.12, .12, .14), VERM); p.cx(0, -.015, 1.72, .10, .01, .10, luz(1, .2, .06, 1), 'luz'); return p
 # ---------------------------------------------------------------- enchimento: encosta na parede (ate 28 cm de fundo, origem na parede, sai para -Y) ou pende do teto
-def sacos():                                        # 1,5 m
+def sacos():                                        # 1,5 m: juta caida, boca amarrada, carimbo e costura
     p, g = Peca(), np.random.default_rng(21)
-    for x, z, a in ((-.55, .2, 8), (-.1, .22, -5), (.38, .19, 4), (-.32, .52, 90), (.16, .5, 84)): V, F = sculpt(lambda q: ell(q@rot('y', a), (0, 0, 0), (.21, .125, .25))-.012*noise(q+x*9, 9), (-.32, -.17, -.32), (.32, .17, .32), .035); p.add(V+A(x, -.14, z+.04), F, srgb('b8a684')*g.uniform(.6, 1)*(1-.3*sm(.1, -.2, V[:, 2:])))
+    for x, z, a, w in ((-.50, 0, 4, 1.), (-.02, 0, -6, .92), (.46, 0, 5, 1.), (-.26, .33, 82, .85), (.24, .31, 97, .85)):
+        f = lambda q: smin(smax(ell(q, (0, 0, .19), (.205, .125, .235)), -(q[..., 2]+.0), .05), cone(q, (0, 0, .36), (.01, 0, .50), .035, .060), .05)-.010*noise(q+x*9, 14)-.004*noise(q+x, 40); V, F = sculpt(f, (-.24, -.15, -.03), (.24, .15, .56), .030); c = mix(srgb('6e5636'), srgb('4a3824'), sm(-.6, 1.2, noise(V, 9)+1.6*sm(.16, 0, V[:, 2]))); c = mix(c, srgb('5a1c14'), (np.abs(V[:, 0]) < .10)*(np.abs(V[:, 2]-.21) < .055)*(V[:, 1] < -.05)*.75); c = mix(c, srgb('c0a468'), sm(.016, .006, np.abs(V[:, 2]-.395))); T_ = rot('y', a)*w; o = A(x, -.14, z+(.0 if abs(a) < 45 else .12)) - (T_@A(0, 0, .19 if abs(a) > 45 else 0)); p.add(V@T_.T+o, F, c)
     return p
 def cesto(fruta=False):                             # 1 m: dois cestos de vime
     p, g = Peca(), np.random.default_rng(22)
@@ -257,15 +292,80 @@ def placar():                                       # 1 m, em cima dos moveis: p
     p = Peca(); p.rolo((0, 0, 0), (0, 0, .75), .015, MAD, n=6); bl(p, (0, 0, .92), (1.02, .03, .29), ESC); return chapa(p, 32+18, 0, .028, .785, 1.0, .27)
 def aviso(i): p = Peca(); bl(p, (0, -.02, .20), (1.56, .03, .42), ESC); return chapa(p, 32+i, 0, .008, .01, 1.52, .38)      # na parede, origem embaixo
 def pendura(i): p = Peca(); bl(p, (0, 0, .31), (2.42, .05, .64), ESC); chapa(p, 32+i, 0, .018, .01, 2.36, .6, verso=True); [p.rolo((s*1.05, 0, .62), (s*1.05, 0, 4.2), .008, 'aco', n=4) for s in (-1, 1)]; return p
+def portao_doca():                                  # vao de 3,4 m entre z .85 e 3,9, visto de dentro; origem no chao, no meio, na face da parede
+    p = Peca(); [bl(p, (s*1.86, -.09, 1.95), (.30, .20, 3.9), FERRO) for s in (-1, 1)]; [bl(p, (s*1.86, -.20, .3+k*.52), (.31, .02, .24), AMARELO if k % 2 else ESC) for s in (-1, 1) for k in range(7)]; bl(p, (0, -.16, 4.15), (4.1, .38, .55), srgb('5a6470'), None, .08); [bl(p, (0, -.02, 3.86-k*.09), (3.4, .03, .08), srgb('7a8490')) for k in range(3)]; bl(p, (0, -.07, .42), (3.4, .14, .84), srgb('4a4a46')); [bl(p, (x, -.16, .62), (.34, .10, .34), ESC, None, .04) for x in (-1.2, 1.2)]
+    [p.rolo((s*2.25, -.10, 3.55), (s*2.25, -.22, 3.55), .09, luz(1, .12, .05, .9) if s < 0 else luz(.15, 1, .3, .25), 'luz', n=12) for s in (-1, 1)]; return p
+def testeira():                                     # 60 m: letreiro de 19 m, carrinho e marquise acesa por baixo. Origem no chao, na face de fora; olha para o estacionamento
+    import titulo as TI; p = Peca(); v = luz(1, .05, .03, 1); TI.letra3d(p, 'H\u2009a\u2009p\u2009p\u2009y\u2009M\u2009a\u2009r\u2009t', 19, 6.0, -.42, .30, v, f='Poppins-Bold.ttf'); bl(p, (1.6, -.14, 7.0), (27, .22, 4.0), srgb('3a080a'), None, .05)
+    c = lambda l: [(12.6+a*1.5, -.42, 7.2+b*1.5) for a, b in l]; [fio(p, c(l), .11, luz(1, .62, .08, 1), 8, 'luz') for l in ([(-1.0, .80), (-.72, .80), (-.42, -.42), (.62, -.42)], [(-.64, .52), (.86, .52), (.66, -.16), (-.48, -.16)], [(-.56, .18), (.76, .18)], [(-.27, .52), (-.20, -.16)], [(.10, .52), (.09, -.16)], [(.47, .52), (.38, -.16)])]; [p.rolo((12.6+a*1.5, -.5, 6.2), (12.6+a*1.5, -.3, 6.2), .2, luz(1, .62, .08, 1), 'luz', n=14) for a in (-.22, .44)]
+    bl(p, (0, -1.25, 4.05), (60, 2.5, .28), VERM*.7, None, .05); p.cx(0, -2.52, 3.94, 60, .03, .10, luz(1, .1, .06, .9), 'luz'); [p.cx(x, -1.25, 3.895, 2.2, .16, .012, luz(1, .85, .6, .7), 'luz') for x in np.arange(-28, 29, 4)]; [p.rolo((x, -2.3, 4.15), (x, -.05, 5.6), .03, 'aco', n=6) for x in np.arange(-28, 29, 8)]; return p
+def folha():                                        # porta automatica aberta, 2 x 2,9 m
+    p = Peca(); [bl(p, (s*.96, 0, 1.45), (.08, .06, 2.9), INOX, None, .008) for s in (-1, 1)]; [bl(p, (0, 0, z), (1.9, .06, h), INOX, None, .008) for z, h in ((.07, .14), (2.86, .08), (1.05, .05))]; p.cx(0, -.035, 1.30, 1.7, .006, .10, VERM); return p
+def chuva():                                        # bloco de 11,5 x 11 m, da origem para o norte (no mundo y de 0 a -11), 11 m de altura. Contas iguais as de TiChuva2, para usar o mesmo material; so espalha em X
+    g = np.random.default_rng(31); n = 300; V, U, F, C = [], [], [], []
+    for i in range(n):
+        s = (i+.5)/n; b = A(g.uniform(-5.75, 5.75)+.70*s, g.uniform(0, 11), 11*(1-s)); h = g.uniform(.45, .9); t = A(-.70/11*h, 0, h); k = [g.uniform(.4, 1)]*3
+        for w in (A(.006, 0, 0), A(0, .006, 0)): j = len(V); V += [b-w, b+w, b+t+w, b+t-w]; U += [(s, 0), (s, 0), (s, 1), (s, 1)]; F += [(j, j+1, j+2), (j, j+2, j+3)]; C += [k]*4
+    return Peca().add(np.float32(V), np.array(F), np.float32(C), 'rotulo', np.float32(U), np.tile(np.float32([0, -1, 0]), (len(V), 1)))
+def lateral(geladeira=False):                       # 1,9 x 2,1 m: tampa da ponta da gondola, chapa furada com cartaz. Origem no chao, na ponta, olha para -Y
+    p = Peca(); c = AZUL*.45 if geladeira else srgb('6a7078'); bl(p, (0, -.012, 1.06), (1.90, .024, 2.10), c, None, .008); [p.cx(x, -.0255, .16+j*.105, .032, .002, .032, ESC*.6) for x in np.arange(-.84, .86, .105) for j in range(18)]; [p.cx(0, -.03, z, 1.92, .012, .07, VERM if not geladeira else INOX) for z in (.04, 2.04)]; [bl(p, (s*.94, -.02, 1.06), (.05, .05, 2.12), c*.6) for s in (-1, 1)]
+    for z in (.62, 1.02): p.rolo((-.7, -.10, z), (.7, -.10, z), .012, INOX, n=6); [p.prod(6 if z < 1 else 0, x, -.10, z-.21, 0) for x in np.arange(-.6, .65, .2)]
+    return p                                        # o cartaz vem por cima, um diferente em cada ponta
+def selos(k):                                       # fita, seta, etiqueta e alca nas caixas do alto das gondolas da Loja (mesma semente, mesmo lugar)
+    p, g = Peca(), np.random.default_rng(90+k)
+    for V, *_ in L.rack(40+k, True).b['cor']:
+        a, b = V.min(0), V.max(0); w, f, h = b-a
+        if a[2] < 2.1 or h < .28 or not .4 < w < .62 or f < .7: continue
+        x = (a[0]+b[0])/2; s = 1 if a[1]+b[1] > 0 else -1; y = b[1] if s > 0 else a[1]; m = lambda dx, z, l, alt, c, e=.004: p.cx(x+dx, y+s*e/2, a[2]+z, l, e, alt, c)
+        m(0, 0, .055, h, srgb('b89a5a')); m(-w*.28, h*.55, .15, .10, srgb('d8d0b8')); [m(-w*.28, h*.55+.02+.02*q, .11-.02*q, .006, ESC, .006) for q in range(3)]; m(0, h*.82, .12, .035, ESC, .006); [m(w*.26+d, h*.18, .012, .13, srgb('4a2a14'), .006) for d in (-.035, .035)]; [m(w*.26+d, h*.18+.12+q*.012, .05-q*.012, .012, srgb('4a2a14'), .006) for d in (-.035, .035) for q in range(4)]; p.cx(x, (a[1]+b[1])/2, b[2], .055, f, .003, srgb('b89a5a')); g.random() < .5 and m(w*.1, h*.02, .20, .05, VERM*.8, .006)
+    for z in (.55, 1.02, 1.49, 1.96): [p.cx(0, s*.30, z-.008, 1.88, .5, .003, srgb('0c0d0f')) for s in (-1, 1)]          # sombra por baixo de cada prateleira
+    return p
+def estante():                                      # 1,9 m, 28 cm de fundo, 2,9 m de altura: encosta na parede
+    p, g = Peca(), np.random.default_rng(41); [bl(p, (s*.93, -.14, 1.45), (.05, .27, 2.9), MAD*.7) for s in (-1, 1)]; bl(p, (0, -.015, 1.45), (1.85, .02, 2.9), MAD*.35)
+    for j, z in enumerate((.12, .62, 1.12, 1.62, 2.12, 2.62)):
+        bl(p, (0, -.14, z), (1.84, .27, .035), MAD); p.cx(0, -.279, z-.02, 1.84, .006, .045, srgb('d8cfae')); x = -.8
+        if j == 5: continue
+        while x < .82:
+            q = int(g.integers(4))
+            if q == 0: V, F = sculpt(lambda v: ell(v, (0, 0, 0), (.13, .10, .075)), (-.15, -.12, -.09), (.15, .12, .09), .03); p.add(V+A(x, -.14, z+.085), F, srgb('b5702c')*g.uniform(.7, 1.2)); x += .29
+            elif q == 1: [fio(p, [(x+k*.05, -.25, z+.05+.03*k), (x+k*.05, -.05, z+.05+.03*k)], .035, srgb('c98a45')*g.uniform(.8, 1.1), 7) for k in range(3)]; x += .24
+            elif q == 2: tr_(p, [(0, .02), (.10, .02), (.10, .13), (.09, .15), (0, .15)], (x, -.14, z), [srgb('e8d8c8'), srgb('e8d8c8'), srgb('d87a90'), srgb('f0e4dc'), srgb('f0e4dc')], 14); bola(p, (x, -.14, z+.17), .025, VERM, 7); x += .26
+            else: p.prod(int(g.choice([0, 2, 6, 12])), x, -.14, z+.018, g.normal()*8); x += .2
+    p.cx(0, -.26, 2.57, 1.7, .02, .02, luz(1, .62, .26, .5), 'luz'); return p
+def folhetos():                                     # tudo com menos de 2 cm: panfleto, nota, pegada, papel de bala
+    p, g = Peca(), np.random.default_rng(42)
+    for k in range(9): x, y, a = g.uniform(-.85, .85), g.uniform(-.85, .85), g.uniform(0, 360); c = [srgb('d8cfae'), srgb('c8a83a'), srgb('b0302a'), srgb('c8c8c0')][k % 4]*g.uniform(.5, .95); R = rot('z', a); bl(p, (x, y, .004), (.21, .30, .004), c, R, .001); [bl(p, A(x, y, .007)+R@A(0, v, 0), (.15, .03 if v > .08 else .012, .001), ESC if k % 4 != 2 else srgb('e8dfc8'), R, .0004) for v in (.10, .04, 0, -.04, -.09)]
+    return p
+def lixo():                                         # bolinhas, latas amassadas e tampinhas, ate 9 cm
+    p, g = Peca(), np.random.default_rng(43)
+    for _ in range(5): r = g.uniform(.018, .03); V, F = sculpt(lambda v: sph(v, (0, 0, 0), r)-.016*noise(v+r*99, 70), (-.05,)*3, (.05,)*3, .007); p.add(V+A(g.uniform(-.8, .8), g.uniform(-.8, .8), r), F, srgb('8a8474')*(.45+.35*np.clip(noise(V, 60), -1, 1))[:, None])
+    for _ in range(4): x, y, a = g.uniform(-.8, .8), g.uniform(-.8, .8), g.uniform(0, 6.28); d = A(np.cos(a), np.sin(a), 0)*.05; p.rolo(A(x, y, .033)-d, A(x, y, .033)+d, .033, [VERM, VERDE, AZUL][int(g.integers(3))]*.7, n=10)
+    return p
+def farinha(): p, g = Peca(), np.random.default_rng(44); [tr_(p, [(0, .003), (r, .001)], (x, y, 0), srgb('d8d0bc')*k, 14) for x, y, r, k in ((0, 0, .5, .55), (.45, .3, .3, .5), (-.5, .35, .22, .6), (.1, -.55, .26, .5))]; [bl(p, (x, y, .006), (.05, .07, .003), srgb('5a4a3a'), rot('z', 20), .001) for x, y in ((-.1, -.2), (.05, .0), (-.08, .22), (.08, .42))]; return p
+def roda(r, c, n=48, w=.09): return tr_(Peca(), [(r-w, .002), (r-w, .005), (r+w, .005), (r+w, .002)], (0, 0, 0), c, n)
+def marca():                                        # 13 m: alvo do planeta pintado no piso, aneis e estrela
+    p = Peca(); V = roda(6.2, srgb('3f8a24')*.8); W = roda(5.7, srgb('c8a01c')*.7, w=.04)
+    for q in (V, W, roda(4.4, srgb('3f8a24')*.5, w=.16)): [p.add(a, b, c, m, u, n) for m, l in q.b.items() for a, b, n, c, u in l]
+    for k in range(12): R = rot('z', 30*k); p.add(np.float32([(-.16, 4.7, .004), (.16, 4.7, .004), (0, 5.5, .004)])@R.T, [(0, 1, 2)], srgb('c8a01c')*.7)
+    return p
+def seta():                                         # 2 m: siga a oferta
+    p = Peca(); c = srgb('c8a01c')*.6; [p.cx(0, y, .002, .16, .34, .003, c) for y in (.7, .25, -.2)]; return p.add(np.float32([(-.30, -.45, .005), (0, -.92, .005), (.30, -.45, .005)]), [(0, 1, 2)], c)
+def aro():                                          # 9 m, desce do teto em volta do planeta: anel de luz branca e cabos
+    p = Peca(); tr_(p, [(4.9, -.10), (5.1, -.10), (5.1, .10), (4.9, .10), (4.9, -.10)], (0, 0, 0), srgb('5a6470'), 48); tr_(p, [(4.94, -.105), (5.06, -.105)][::-1], (0, 0, 0), luz(1, .92, .75, .8), 48, 'luz'); [p.rolo((5*np.cos(a), 5*np.sin(a), .1), (5*np.cos(a), 5*np.sin(a), 1.2), .015, 'aco', n=5) for a in np.arange(8)*.785]; return p
 def pecas():
-    d = dict(PlanetaAnel=anel, Sacos=sacos, Cesto=cesto, CestoFruta=lambda: cesto(True), Caixotes=caixotes, Guirlanda=guirlanda, Presuntos=presuntos, GeloParede=gelo_parede, Estalactites=estalactites, CanoParede=cano_parede, Rolo=rolo_cabo, Presentes=presentes, Cabos=cabos, LuzPrateleira=luz_prateleira, Placar=placar, Cortina=cortina, Ninho=ninho, PostoPainel=posto_painel, PostoChave=posto_chave, GondolaVao=gondola_vao, Geladeira2=geladeira2, BebidaVao=bebida_vao, MesaPao=lambda: mesa_baixa(True), MesaBaixa=lambda: mesa_baixa(False), Forno=forno, ToldoVerm=lambda: toldo(VERM), ToldoVerde=lambda: toldo(VERDE*.8), Banca=banca, PlantaGrande=planta, Pedestal=pedestal, Planeta=planeta, Arcade=arcade, Brinquedo=brinquedo, Registradora=registradora, Letreiro07=letreiro07, CafeMesas=cafe, IlhaGelo=vitrine_gelo, Caminhao=caminhao, Devolucao=devolucao, Monitores=monitores, Ventilador=ventilador, Canos=canos, Tanque=tanque, QuadroForca=quadro, Guarda=guarda, EscadaAlta=lambda: escada(8.5, AMARELO), EscadaBaixa=lambda: escada(7., TURQ*1.6), EscotilhaA=lambda: escotilha(AMARELO), EscotilhaB=lambda: escotilha(TURQ*1.6), Duto4=duto, Luminaria=luminaria, Fachada=fachada)
-    d = {n: f() for n, f in d.items()}; d.update({'Pilha%d' % k: pilha(60+k) for k in range(3)}); d.update({'Esteira%d' % k: esteira(k) for k in range(2)}); d.update({'Carro%d' % k: carro(srgb(c)) for k, c in enumerate(('3a4a5a', '6a2a24', '8a8a84'))}); d.update({'Setor%02d' % i: aerea(i) for i in range(32)}); d.update({'Aviso%02d' % i: aviso(i) for i in range(32)}); d.update({'Pendura%02d' % i: pendura(i) for i in range(32)}); return d
+    d = dict(Lateral=lateral, LateralFria=lambda: lateral(True), Selos0=lambda: selos(0), Selos1=lambda: selos(1), Estante=estante, Folhetos=folhetos, Lixo=lixo, Farinha=farinha, Marca=marca, Seta=seta, Aro=aro, PortaoDoca=portao_doca, Testeira=testeira, Folha=folha, ChuvaBloco=chuva, PlanetaAnel=anel, Sacos=sacos, Cesto=cesto, CestoFruta=lambda: cesto(True), Caixotes=caixotes, Guirlanda=guirlanda, Presuntos=presuntos, GeloParede=gelo_parede, Estalactites=estalactites, CanoParede=cano_parede, Rolo=rolo_cabo, Presentes=presentes, Cabos=cabos, LuzPrateleira=luz_prateleira, Placar=placar, Cortina=cortina, Ninho=ninho, PostoPainel=posto_painel, PostoChave=posto_chave, GondolaVao=gondola_vao, Geladeira2=geladeira2, BebidaVao=bebida_vao, MesaPao=lambda: mesa_baixa(True), MesaBaixa=lambda: mesa_baixa(False), Forno=forno, ToldoVerm=lambda: toldo(VERM), ToldoVerde=lambda: toldo(VERDE*.8), Banca=banca, PlantaGrande=planta, Pedestal=pedestal, Planeta=planeta, Arcade=arcade, Brinquedo=brinquedo, Registradora=registradora, Letreiro07=letreiro07, CafeMesas=cafe, IlhaGelo=vitrine_gelo, Caminhao=caminhao, Devolucao=devolucao, Monitores=monitores, Ventilador=ventilador, Canos=canos, Tanque=tanque, QuadroForca=quadro, Guarda=guarda, EscadaAlta=lambda: escada(8.5, AMARELO), EscadaBaixa=lambda: escada(7., TURQ*1.6), EscotilhaA=lambda: escotilha(AMARELO), EscotilhaB=lambda: escotilha(TURQ*1.6), Duto4=duto, Luminaria=luminaria, Fachada=fachada)
+    d = {n: f() for n, f in d.items()}; d.update({'Pilha%d' % k: pilha(60+k) for k in range(3)}); d.update({'Esteira%d' % k: esteira(k) for k in range(2)}); d.update({'Carro%d' % k: carro(srgb(c)) for k, c in enumerate(('2f4458', '6a2a24', '7a7a70'))}); d.update({'Setor%02d' % i: aerea(i) for i in range(32)}); d.update({'Aviso%02d' % i: aviso(i) for i in range(32)}); d.update({'Pendura%02d' % i: pendura(i) for i in range(32)}); return d
 def previa(saida, so):
-    d = pecas(); so = so or [n for n in d if not n.startswith('Setor') or n in ('Setor06', 'Setor14')]; im = []; Cena.tex = np.ascontiguousarray(np.concatenate([cv2.resize(atlas(), (2048, 4096)), cv2.resize(placas(), (2048, 4096))], 1))
+    d = pecas(); so = so or [n for n in d if not n.startswith('Setor') or n in ('Setor06', 'Setor14')]; im = []; Cena.tex = np.ascontiguousarray(np.concatenate([cv2.resize(atlas(), (2048, 4096)), cv2.resize(placas(), (2048, 4096), interpolation=cv2.INTER_CUBIC)], 1))
     for n in so:
         c = Cena(); V = np.concatenate([x[0] for l in d[n].b.values() for x in l]); a, b = V.min(0), V.max(0); m = (a+b)/2; r = ln(b-a)/2; c.add('Chao', np.float32([(-60, -60, a[2]-.01), (60, -60, a[2]-.01), (60, 60, a[2]-.01), (-60, 60, a[2]-.01)]), np.array([(0, 1, 2), (0, 2, 3)]), srgb('3a3c40'), 'plastico')
         for k, l in d[n].b.items():
             for V, F, N, C, u in l: c.add(k, V, F, np.asarray(C)*(6 if k == 'luz' else 1), 'luz' if k == 'luz' else 'papel' if u is not None else 'plastico', N, None if u is None else u*np.float32([.5, 1])+np.float32([.5*(k == 'placa'), 0]))
         i = render(c, 300, 240, 6, m+A(-1.5, -2.6, 1.3)*r, m, 40, [(*(m+A(-2, -3, 3.5)*r), r*.4, *(np.float32([1, .95, .9])*r*r*13)), (*(m+A(3, -1, 2)*r), r*.3, *(np.float32([.6, .8, 1])*r*r*5))], sky=(.05, .06, .08, 0, 0, 0), depth=3); i = np.ascontiguousarray(tone(i, 1.2)); cv2.putText(i, '%s %dk' % (n, sum(len(x[1]) for l in d[n].b.values() for x in l)/1000), (5, 14), 0, .45, (255, 230, 90), 1); im.append(i)
     im += [im[0]*0]*(-len(im) % 6); cv2.imwrite(saida, np.vstack([np.hstack(im[k:k+6]) for k in range(0, len(im), 6)])[..., ::-1])
-if __name__ == '__main__': previa(sys.argv[2], sys.argv[3:]) if sys.argv[1] == 'previa' else glb(pecas(), sys.argv[1])
+def grava(d, arq):
+    """o GLB vai sem textura. As placas saem num PNG com o conteudo no nome: a Unreal reimporta as malhas do GLB mas guarda a textura velha, e um nome novo nao tem velho"""
+    import zlib; y = d['ChuvaBloco'].b['rotulo'][0][0][:, 1]; assert y.min() > -.05 and y.max() > 10, 'a chuva tem de crescer para o norte'      # y do modelo ao contrario e y do mundo
+    L.placas = L.atlas = lambda: np.zeros((8, 8, 3), np.uint8); glb(d, arq); im = placas(); pasta = Path(arq).resolve().parent; velhos = [q for q in pasta.glob('MercadoPlacas_*.png')]; nome = 'MercadoPlacas_%08x.png' % zlib.crc32(im.tobytes()); cv2.imwrite(str(pasta/nome), im[..., ::-1])
+    px = {k: [int(v) for v in im[y, x]] for k, (x, y) in dict(verm=(18, 458), amarelo=(784, 10)).items()}; assert px['verm'][0] > 2*px['verm'][1] and min(px['amarelo'][:2]) > 1.6*px['amarelo'][2], px; print(nome, px, 'sobram na pasta:', [q.name for q in velhos if q.name != nome])
+if __name__ == '__main__': previa(sys.argv[2], sys.argv[3:]) if sys.argv[1] == 'previa' else grava(pecas(), sys.argv[1])

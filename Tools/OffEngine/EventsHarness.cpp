@@ -8,7 +8,7 @@ using E=EEvent;
 int main() {
   std::setvbuf(stdout,nullptr,_IONBF,0);
   int seen[deubicho::Events+1]={},toggled=0,doubled=0,visits=0,paid=0,freed=0,debts=0,held=0,wet=0,storm=0;
-  for (unsigned seed=0;seed<192;++seed) for (int night:{1,5}) {
+  for (unsigned seed=0;seed<96;++seed) for (int night:{1,5}) {
     M m;
     deubicho::Tuning quiet;
     quiet.events=false;

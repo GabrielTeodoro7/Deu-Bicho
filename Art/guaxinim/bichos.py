@@ -14,15 +14,15 @@ S_ = srgb; EX, EY, EZ = G.EYE; J = {}
 # ---------------------------------------------------------------- jeito de cada um (metros; z do olho = .838)
 # re raio do globo; ab meia abertura; cz centro da abertura; lid (altura, inclinacao, curva) da palpebra em repouso; iris (raio, cor, borda); nar (y, z, tamanho); boca (meia largura, z do meio, z do canto)
 BICHOS = dict(
-    Bandit=dict(re=.0430, ab=(.0365, .0262), cz=-.0030, lid=(.0185, .22, 5.), iris=(.0208, 'd80f0f', '3d0303', 'ff6a4a'), nar=(-.226, .797, .90), boca=(.070, .757, .779), boch=(.102, .078, .060), foc=(.052, .036), ore=(.118, .912, .060, .122, 19, 1.7, .62), ore_y=.044, vira=26, desce=1., cima='4a3a33', fenda=(.012, .066), cicatriz=((-.046, .930), (-.080, .862)), larga=.010, rosto_pele='b98a7c',
+    Bandit=dict(re=.0430, ab=(.0365, .0262), cz=-.0030, lid=(.0225, .20, 5.), iris=(.0240, 'd80f0f', '3d0303', 'ff6a4a'), nar=(-.226, .797, .90), boca=(.070, .757, .779), boch=(.102, .078, .060), foc=(.052, .036), ore=(.118, .912, .060, .122, 19, 1.7, .62), ore_y=.044, vira=26, desce=1., cima='4a3a33', fenda=(.012, .066), cicatriz=((-.046, .930), (-.080, .862)), larga=.010, rosto_pele='b98a7c',
         cauda=[(-.010, .050, .295), (-.066, .115, .290), (-.128, .175, .240), (-.158, .200, .165), (-.176, .212, .098), (-.246, .232, .112)],
         CI='70625a', CC='292322', BR='ecc5a0', PR='171110', pano='93282a', cab=1.10, tr=1.17, masc=1., centro=.9, sob=[(.026, .876), (.052, .888), (.080, .899), (.100, .898)], sob_cor='e6c6a8', sob_r=.0058, bar=.35, tronco=.24, manga=1.14, perna=1.12, aneis=5., MAO='352a29', claro='bf9f88'),
-    Chonky=dict(re=.0430, ab=(.0370, .0262), cz=-.0030, lid=(.0170, -.06, 8.), iris=(.0218, 'e79a00', '5a3200', 'ffd84a'), nar=(-.222, .800, 1.16), boca=(.084, .752, .772), boch=(.112, .096, .070), foc=(.062, .040), ore=(.138, .903, .045, .060, 30, 2., .5), ore_y=.034, vira=20, desce=.9, sardas=[(.027, .789), (.036, .782), (.030, .773), (.043, .791), (.046, .778), (-.029, .786), (-.038, .791), (-.036, .776), (-.047, .784), (-.045, .772)], barriga=(.375, .092, .118), banguela=.0032,
+    Chonky=dict(re=.0430, ab=(.0370, .0262), cz=-.0030, lid=(.0225, -.05, 8.), iris=(.0245, 'e79a00', '5a3200', 'ffd84a'), nar=(-.222, .800, 1.16), boca=(.084, .752, .772), boch=(.112, .096, .070), foc=(.062, .040), ore=(.138, .903, .045, .060, 30, 2., .5), ore_y=.034, vira=20, desce=.9, sardas=[(.027, .789), (.036, .782), (.030, .773), (.043, .791), (.046, .778), (-.029, .786), (-.038, .791), (-.036, .776), (-.047, .784), (-.045, .772)], barriga=(.375, .092, .118), banguela=.0032,
         cauda=[(-.010, .070, .300), (-.060, .140, .298), (-.108, .190, .272), (-.136, .212, .232), (-.144, .216, .192), (-.136, .206, .158)],
         CI='85503a', CC='43261d', BR='edc498', PR='291b16', pano='a86c14', cab=1.20, masc=1., centro=.9, sob=[(.032, .895), (.056, .903), (.082, .902), (.102, .893)], sob_cor='e8c6a0', sob_r=.0058, bar=0., tronco=.72, manga=1.20, perna=1.3, aneis=3.4, MAO='3a2a24', claro='cf9a70', tr=1.12, lingua=True),
-    Sneaky=dict(re=.0480, ab=(.0385, .0335), cz=-.0010, lid=(.0190, .10, 6.), iris=(.0210, '2c9a1f', '08330c', 'a6ea58'), nar=(-.238, .789, .77), boca=(.064, .756, .778), boch=(.096, .076, .058), foc=(.046, .029), ore=(.090, .914, .070, .150, 14, 1.35, .82), pincel=True, raio=[(-.004, .990), (.015, .958), (-.011, .946), (.011, .918), (-.001, .892)], ore_y=.050, vira=30, len=(.0745, .8407, .0488),
+    Sneaky=dict(re=.0480, ab=(.0385, .0335), cz=-.0010, lid=(.0255, .10, 6.), iris=(.0250, '2c9a1f', '08330c', 'a6ea58'), nar=(-.238, .789, .77), boca=(.064, .756, .778), boch=(.096, .076, .058), foc=(.046, .029), ore=(.090, .914, .070, .150, 14, 1.35, .82), pincel=True, raio=[(-.004, .990), (.015, .958), (-.011, .946), (.011, .918), (-.001, .892)], ore_y=.050, vira=30, len=(.0745, .8407, .0488),
         CI='876a5a', CC='2b2427', BR='efcaa8', PR='352a29', MAO='352a29', masc=1., desce=.85, centro=1., cima='4d3b36', sob=[(.036, .899), (.056, .911), (.078, .913), (.097, .903)], sob_cor='2c2526', sob_r=.0060, bar=.30, tronco=-.06, perna=.92, tr=.84, manga=1., aneis=7.4, topete=.058, pano='555c3b', oculos=True, claro='bb9880', solto=1.),
-    Sparky=dict(re=.0535, ab=(.0430, .0405), cz=.0, lid=(.0345, -.06, 9.), iris=(.0278, '7d22d6', '260748', 'd08cff'), nar=(-.208, .794, .82), boca=(.058, .756, .776), boch=(.096, .076, .060), foc=(.050, .034), ore=(.104, .906, .064, .112, 20, 1.7, .62), ore_y=.042, vira=24, dobra=.047, queimada=True, fones=True, desce=.6,
+    Sparky=dict(re=.0535, ab=(.0430, .0405), cz=.0, lid=(.0375, -.06, 9.), iris=(.0320, '7d22d6', '260748', 'd08cff'), nar=(-.208, .794, .82), boca=(.058, .756, .776), boch=(.096, .076, .060), foc=(.050, .034), ore=(.104, .906, .064, .112, 20, 1.7, .62), ore_y=.042, vira=24, dobra=.047, queimada=True, fones=True, desce=.6,
         CI='bb987a', CC='5e4a3c', BR='f3d2aa', PR='2f2420', pano='6d2f6c', cab=1.28, tr=1.15, masc=1., centro=.8, sob=[(.022, .929), (.050, .921), (.082, .902), (.108, .880)], sob_cor='241a16', sob_r=.0052, bar=.75, tronco=.10, manga=1.06, perna=1., aneis=5., MAO='3b2e2a', claro='e8c9a4', topete=.046, arrepio=.30, cilios=True))
 # ---------------------------------------------------------------- cabeca
 def zm(x): c, a, b = J['boca']; return a+(b-a)*np.minimum(np.abs(x)/c, 1.25)**1.9                       # linha da boca: sorriso leve
@@ -183,17 +183,18 @@ def vao(p):                                        # por onde as orelhas saem: a
         for dx in (0, .02, .045): m = np.minimum(m, orelha((q0-v*dx-pv)@rot('x', -g)+pv))
     d[perto] = m; return d
 def gomo(p): th = np.arctan2(p[..., 0], p[..., 1]-BC[1]); return np.abs((th+np.pi/6) % (np.pi/3)-np.pi/6)*np.hypot(p[..., 0], p[..., 1]-BC[1])   # distancia ate a costura dos seis gomos
+ABA = rot('z', 26)                                 # a aba nao fica reta para tras: aponta para tras e para a direita dele
 def bone_b(p):
     d = np.abs(ell(p, BC, BA))-.0036; ab = aba_bone(p); d = smax(d, -ab, .003); d = smax(d, -arco_bone(p), .003); d = np.minimum(d, ell(p, (0, .022, 1.0205), (.011, .011, .006)))
-    st = smax(np.abs(ell(p, BC, tuple(k+.0028 for k in BA)))-.003, np.abs(ab-.008)-.008, .002); d = np.minimum(d, smax(st, -arco_bone(p), .003)); d = smax(d, .0055-vao(p), .004)
+    st = smax(np.abs(ell(p, BC, tuple(k+.0028 for k in BA)))-.003, np.abs(ab-.008)-.008, .002); d = np.minimum(d, smax(st, -arco_bone(p), .003)); corte_ = .0055-vao(p)
     g = gomo(p); d = d+(.0020*np.exp(-(g/.0020)**2)-.0007*np.exp(-((g-.0060)/.0016)**2))*(ab > .018)
-    q = p-A(0, .146, .885); q = q@rot('x', -34); br = smax(ln(q[..., :2]*A(1, .90))-.120, np.abs(q[..., 2]+4.6*q[..., 0]**2)-.0045, .003); return smin(d, smax(br, -q[..., 1], .004), .006)
+    q = (p-A(*BC))@ABA+A(*BC)-A(0, .140, .885); q = q@rot('x', -30); br = smax(ln(q[..., :2]*A(.96, .84))-.120, np.abs(q[..., 2]+4.6*q[..., 0]**2)-.0050, .003); return smax(smin(d, smax(br, -q[..., 1], .004), .006), corte_, .004)
 # fones no pescoco: arco por tras da nuca em volta do capuz, conchas deitadas na gola
 def veste_fones():
     pano = lambda p: np.minimum(np.minimum(capuz(p), tronco_(p)), manga(mir(p))); n = un(A(.42, -.62, .66)); a = un(np.cross(n, A(0, 0, 1))[None])[0]; b = np.cross(n, a); t = np.linspace(0, 2*np.pi, 25)[:-1]; disco = np.concatenate([k*.050*(np.cos(t)[:, None]*a+np.sin(t)[:, None]*b) for k in (.35, .7, 1)])
     # nuvem da cabeca (ja no tamanho final) nas poses que a gola tem de aguentar
     g_ = np.stack(np.meshgrid(np.linspace(-.17, .17, 60), np.linspace(-.24, .16, 70), np.linspace(.64, .86, 50), indexing='ij'), -1).reshape(-1, 3).astype(np.float32); g_ = g_[np.abs(cranio(g_)) < .004]; k = GV.CAB*J.get('cab', 1); h0 = A(0, .02, .67); U = (g_-h0)*k; U = U[(g_[:, 2] > .70)]
-    nuvem = cKDTree(np.concatenate([U@(rot('z', y)@rot('x', x)).T+h0 for y in (0, 30, 60, -30, -60) for x in (-12, 0, 12, 22)])); melhor = None
+    nuvem = cKDTree(np.concatenate([U@(rot('z', y)@rot('x', x)).T+h0 for y in (0, 30, 60, -30, -60) for x in (-12, 0, 12, 22)]+[U@(rot('z', y)@rot('x', 27)).T+h0 for y in (0, 30, -30)])); melhor = None
     for x0 in (.115, .130, .145):
         for y0 in (-.150, -.120, -.090, -.060):
             for z0 in (.640, .620, .600, .580, .560):
@@ -254,7 +255,7 @@ def cria(nome, q=1.5, frac=1., nu=False):          # nu: sem roupa nem acessorio
         if J.get('oculos'): d = np.minimum(d, np.minimum(aro(q)-.0090, path(q, HA, [.0088]*len(HA))))
         d = np.minimum(d, corte(p)-.0016)
         if not nu and nome in COM_BONE:
-            d = np.minimum(d, bone_b(p)-.0010); v = orelha.v(p); k = (v > .010)&(np.abs(ell(p, BC, BA)) < .05); q = p[k]; pv = PIVO*np.stack([np.sign(q[:, 0]), 0*q[:, 0]+1, 0*q[:, 0]+1], 1); w = sm(.010, .045, v[k])[:, None]
+            e = ell(p, BC, BA); d = np.where((e > -.006)&(e < .008)&(aba_bone(p) > .002)&(arco_bone(p) > .004)&(orelha(p) > .004)&(vao(p) > .004), -1, np.minimum(d, bone_b(p)-.0010)); v = orelha.v(p); k = (v > .010)&(np.abs(ell(p, BC, BA)) < .05); q = p[k]; pv = PIVO*np.stack([np.sign(q[:, 0]), 0*q[:, 0]+1, 0*q[:, 0]+1], 1); w = sm(.010, .045, v[k])[:, None]
             for g in (-12, 20): d[k] = np.minimum(d[k], bone_b((q+w*((q-pv)@rot('x', g)+pv-q)).astype(np.float32))-.0010)   # o fio da orelha tambem nao entra quando ela gira
         return d
     if J.get('fones') and not nu: veste_fones()
@@ -262,11 +263,16 @@ def cria(nome, q=1.5, frac=1., nu=False):          # nu: sem roupa nem acessorio
     pano_ = (lambda p: np.full(len(p), 9.)) if nu else (lambda p: np.minimum(so_pano(p), fones_(p)-.001)) if J.get('fones') else so_pano
     for (V, F, N, bx), n in zip(pele_, (int(80000*frac), int(15000*frac))): pelo(poda(fios(rng, V, F, N, n, dens, Lr, Fr, cor_rosto, lambda p: .24+.62*ruf(p)+.38*sm(-.01, .08, p[:, 1])+1.4*tufo_(p)+.25*(orelha(p) < .008), lambda p: np.minimum(.38+.45*ruf(p)+.3*sm(.0, .08, p[:, 1])+.5*tufo_(p), .88), cranio, 8, livre=leque, solta=lambda p: .07+J.get('arrepio', 0)*tufo_(p)), longe), 'cabeca')
     # olhos
-    ra, ci, cb, cc_ = J['iris']; ai = np.degrees(np.arcsin(ra/J['re'])); ang = np.r_[0, np.linspace(ai*.15, ai*.47, 3), ai*.49, ai*.515, np.linspace(ai*.56, ai*.84, 7), ai*.90, ai*.975, ai*1.0, ai*1.03, np.linspace(ai*1.15, 112, 20)]; nt = 128; t = np.linspace(0, 2*np.pi, nt, endpoint=False); a = np.radians(ang)[:, None]
-    base = np.stack([np.sin(a)*np.cos(t), -np.cos(a)+0*t, np.sin(a)*np.sin(t)], -1); aa = np.repeat(ang, nt); tt = np.tile(t, len(ang)); rad = np.interp(np.arange(nt)/nt*64 % 64, np.arange(65), np.r_[np.random.default_rng(4).random(64), .5])[np.tile(np.arange(nt), len(ang))]; r = aa/ai
-    K = S_('f6eee4')*np.ones((len(aa), 3), np.float32); K = mix(K, S_('c9a79c'), sm(.0, 1., (aa-45)/45)*.6); iris = mix(S_(ci), S_(cc_), sm(.92, .52, r)*(.45+.45*rad)*(.75-.25*np.sin(tt))); iris = mix(iris, S_(cb), sm(.80, .93, r)); K = np.where((r < 1.01)[:, None], iris, K); K = np.where((r < .50)[:, None], S_('060405'), K)
+    ra, ci, cb, cc_ = J['iris']; ai = np.degrees(np.arcsin(ra/J['re'])); nt = 128; t = np.linspace(0, 2*np.pi, nt, endpoint=False)
+    # cada cor e uma calota solta, de cor quase lisa: a reducao de LOD mistura cor dentro de uma malha, nunca entre duas
+    def calota(r0, r1, n, alt): a = np.radians(np.linspace(r0, r1, n))[:, None]; b = np.stack([np.sin(a)*np.cos(t), -np.cos(a)+0*t, np.sin(a)*np.sin(t)], -1); b[0] = b[0] if r0 else b[0]*0+A(0, -1, 0); V, F = grade(b*(J['re']+alt)); return V, F, np.repeat(np.degrees(a[:, 0])/ai, nt), np.tile(t, n)
+    camadas = []; V, F, r_, tt = calota(0, 112, 26, 0); camadas.append((V, F, mix(S_('ece3d8')*np.ones_like(V), S_('b08d82'), sm(1.0, 2.6, r_)*.6)))
+    V, F, r_, tt = calota(0, ai, 9, .00022); camadas.append((V, F, S_(cb)*np.ones_like(V)))
+    V, F, r_, tt = calota(0, ai*.83, 11, .00044); raios = np.interp(tt/(2*np.pi)*64 % 64, np.arange(65), np.r_[np.random.default_rng(4).random(64), .5]); camadas.append((V, F, mix(S_(ci)*np.ones_like(V), S_(cc_), sm(.84, .56, r_)*(.35+.40*raios)*(.75-.25*np.sin(tt)))))
+    V, F, r_, tt = calota(0, ai*.50, 7, .00066); camadas.append((V, F, S_('050304')*np.ones_like(V)))
     for s, n in ((1, 'E'), (-1, 'D')):
-        O = A(EX*s, EY, EZ); R = rot('z', -3*s); V, F = grade(base*J['re']); V = V@R.T; poe('Olho'+n, V+O, F, K, 'olho', 'olho'+n, un(V), 'cabeca')
+        O = A(EX*s, EY, EZ); R = rot('z', -3*s)
+        for V, F, K in camadas: v = V@R.T; poe('Olho'+n, v+O, F, K, 'olho', 'olho'+n, un(v), 'cabeca')
     # contorno do olho: anel liso que esconde o recorte da pele
     th = np.linspace(0, 2*np.pi, 161)[:-1]; ab, zc = J['ab'], J['cz']; linha = []
     for esc_, prof in ((.930, -.0030), (.950, .0006), (.975, .0016), (1., None), (1.030, None), (1.065, None), (1.10, None)):
@@ -275,7 +281,7 @@ def cria(nome, q=1.5, frac=1., nu=False):          # nu: sem roupa nem acessorio
     for s, n, v, f in lados(V, F): poe('Borda'+n, v+A(EX*s, EY, EZ), f, Kb, 'pele', 'cabeca', Nb*A(s, 1, 1), 'cabeca')
     # palpebra de cima: casca que gira em X no centro do olho
     Rl = J['re']+.0011; u = np.sin(np.linspace(-1, 1, 81)*np.pi/2*.93)*Rl; h0, inc, cur = J['lid']; rr = np.sqrt(Rl**2-u**2); z0 = h0+inc*u-cur*u*u; f0 = np.arcsin(np.clip(z0/rr, -.95, .95)); linhas = [(-.0009, -.4), (.0006, -1.3), (.0009, .2), (.0007, 1.8), (.0001, 2.8), (0, 5), (0, 9), (.0002, 14)]+[(0, k) for k in range(20, 127, 6)]
-    P = np.stack([np.stack([u, -(rr+e)*np.cos(f0+np.radians(g)), (rr+e)*np.sin(f0+np.radians(g))], -1) for e, g in linhas]); V, F = grade(P, False); nu_ = len(u); gr = np.repeat([g for _, g in linhas], nu_); em_volta = cor_rosto((P[0]*A(1.12, 1, 0)+A(EX, EY-.004, EZ+J['cz']+J['ab'][1]*1.18)).astype(np.float32)); em_volta = np.tile(mix(em_volta, CI, .28), (len(linhas), 1)); Kl = mix(S_('0c0807')*np.ones((len(V), 3)), em_volta, sm(1.6, 4.5, gr)); FE = J['fecha'] = float(np.degrees(f0[nu_//2]+np.arcsin((J['ab'][1]-J['cz'])/Rl)))
+    P = np.stack([np.stack([u, -(rr+e)*np.cos(f0+np.radians(g)), (rr+e)*np.sin(f0+np.radians(g))], -1) for e, g in linhas]); V, F = grade(P, False); nu_ = len(u); gr = np.repeat([g for _, g in linhas], nu_); em_volta = cor_rosto((P[0]*A(1.12, 1, 0)+A(EX, EY-.004, EZ+J['cz']+J['ab'][1]*1.18)).astype(np.float32)); em_volta = np.tile(mix(em_volta, mix(PR, CI, .22), .85), (len(linhas), 1)); Kl = mix(S_('0c0807')*np.ones((len(V), 3)), em_volta, sm(1.6, 4.5, gr)); FE = J['fecha'] = float(np.degrees(f0[nu_//2]+np.arcsin((J['ab'][1]-J['cz'])/Rl)))
     for s, n, v, f in lados(V, F[:, ::-1]): poe('Palpebra'+n, v+A(EX*s, EY, EZ), f, Kl, 'pele', 'palp'+n, un(v), 'cabeca')
     Fl = F[:, ::-1]; so_ = (gr[Fl].min(1) > 3)&(gr[Fl].max(1) < 88)&(np.abs(V[Fl][:, :, 0]).max(1) < Rl*.93)
     for s, n, v, f in lados(V, Fl[so_]):          # rente: por dentro da pele quando o olho esta aberto
@@ -343,8 +349,11 @@ def cria(nome, q=1.5, frac=1., nu=False):          # nu: sem roupa nem acessorio
         y0 = fy(topo); V, F = join([box_mesh((0, y0-.005, topo), (.0058, .0045, .0080)), tube([(0, y0-.010, topo-.004), (0, y0-.012, topo-.016), (0, y0-.011, topo-.030 if zp else topo-.018)], [.0022, .0052, .0062], 8)]); poe('Puxador', V, F, prata, 'metal', GV.pesos_('Tronco', V, B0))
         def peso_c(V, n): w = GV.pesos_('Tronco', V, B0); p = w[:, ix['peito']].copy(); k = sm(.588, .560, V[:, 2]); w[:, ix['peito']] = 0; w[:, ix['cordao'+n]] = p*(1-k); w[:, ix['cordao'+n+'2']] = p*k; return w   # a parte do peito vira cordao; o resto continua colado no moletom
         for s in (-1, 1):
-            nc = 'E' if s > 0 else 'D'; x0 = .036; pts = [(x0*s, fy(.632, x0)-.004, .632)]+[((x0+.0015*np.sin(i*1.1))*s, fy(.620-.0118*i, x0)-.0050, .620-.0118*i) for i in range(10)]; V, F = tube(pts, .0036, 8); poe('Cordao', V, F, S_('e2cdb0')*(1+.14*np.sin(V[:, 2]*900+V[:, 0]*600))[:, None], 'tecido', peso_c(V, nc))
-            e = A(*pts[-1]); V, F = tube([e+A(0, 0, .004), e, e+A(0, 0, -.010), e+A(0, 0, -.015)], [.0040, .0056, .0056, .0030], 8); poe('Ponteira', V, F, S_('d8bf9a'), 'tecido', peso_c(V, nc))
+            nc = 'E' if s > 0 else 'D'; L_ = .150 if s > 0 else .124; u_ = np.linspace(0, 1, 26); X = (.034+.017*np.sin(u_*np.pi*1.7+.2)*np.sin(np.pi*u_)**.5+.006*u_)*s-(.006*u_**2 if s > 0 else 0); Z = .632-L_*u_+.010*np.sin(u_*np.pi)*(1 if s > 0 else -.4)
+            pts = np.stack([X, np.array([fy(float(z), float(x)) for x, z in zip(X, Z)])-.0045-.0075*np.sin(np.pi*np.clip(u_*1.15, 0, 1))**.7, Z], 1); pts[0, 1] += .006; V, F = tube(pts, .0036, 10); fio_ = np.repeat(np.r_[np.arange(26), 0, 25], np.r_[np.full(26, 10), 1, 1]); volta_ = np.r_[np.tile(np.arange(10), 26), 0, 0]; poe('Cordao', V, F, S_('e2cdb0')*(1+.22*np.sin(volta_*np.pi*.4+fio_*1.3))[:, None], 'tecido', peso_c(V, nc))
+            e = pts[-1]; d = un((pts[-1]-pts[-4])[None])[0]; V, F = tube([e-d*.005, e-d*.0045, e+d*.012, e+d*.0135], [.0030, .0050, .0044, .0022], 12); poe('Ponteira', V, F, S_('8f8676'), 'metal', peso_c(V, nc))
+            V, F = tube([e+d*.0135, e+d*.018, e+d*.024], [.0030, .0046, .0036], 8); poe('Franja', V, F, S_('d9c2a2'), 'tecido', peso_c(V, nc))
+            c_ = pts[1]+A(0, .003, 0); a = np.linspace(0, 2*np.pi, 21); V, F = tube(np.stack([c_[0]+.0062*np.cos(a), 0*a+c_[1], c_[2]+.0062*np.sin(a)], 1), .0017, 6); poe('Ilhos', V, F, S_('8f8676'), 'metal', GV.pesos_('Tronco', V, B0))
         if nome != 'Chonky':                           # mochila
             lonac = S_('2c2826') if nome != 'Sparky' else S_('38332f'); cam = [(-41, .636), (-41, .612), (-38, .575), (-33, .53), (-24, .485), (-8, .452), (18, .440), (45, .445), (62, .455)]; th, z = np.radians([k for k, _ in cam]), np.float32([k for _, k in cam]); r = raio(tronco_, th, z); d = np.stack([np.cos(th), np.sin(th), 0*th], 1)
             V, F, k = lona(d*r[:, None]+np.stack([0*z, 0*z+YT, z], 1), d, .0165, .0095)
@@ -352,8 +361,18 @@ def cria(nome, q=1.5, frac=1., nu=False):          # nu: sem roupa nem acessorio
             esc = dict(Bandit=1.14, Sneaky=1., Sparky=.96)[nome]; V, F = sculpt(mochilinha, (-.13, .02, .39), (.13, .18, .65), .0036*q); V, F = enxuga(V, F, 14000); N = grad(mochilinha, V, 2e-3); m0 = A(CM[0], CM[1]-.05, CM[2]); atras = lambda V: (V-m0)*esc+m0+A(0, .10*J['tronco'], 0); poe('Mochila', atras(V), F, lonac*(1+.12*noise(V, 60))[:, None], 'couro', 'mochila', N, 'pe')
             y, z = CM[1]+.0655, CM[2]-.034; V, F = join([box_mesh((s*.015, y, z), (.0028, .0030, .0150)) for s in (-1, 1)]+[box_mesh((0, y, z+s*.0135), (.0170, .0030, .0028)) for s in (-1, 1)]+[box_mesh((0, y+.001, z), (.0022, .0026, .0130))]); poe('FivelaMochila', atras(V), F, S_('b09a78'), 'metal', 'mochila', None, 'pe')
         if nome in ('Bandit', 'Chonky'):               # bone virado para tras, regulador na testa
-            V, F = enxuga(*sculpt(bone_b, (-.19, -.15, .72), (.19, .31, 1.04), .0026*q), 34000); g = gomo(V); al = aba_bone(V) > .018; el = np.arctan2(V[:, 2]-BC[2], np.hypot(V[:, 0], V[:, 1]-BC[1]))*.155; ponto = np.exp(-((g-.0060)/.0011)**2)*(np.sin(el*2*np.pi/.0085) > -.2)*al; th = np.arctan2(V[:, 0], V[:, 1]-BC[1]); meio = np.abs((th) % (np.pi/3)-np.pi/6)*np.hypot(V[:, 0], V[:, 1]-BC[1]); ilho = np.hypot(meio, el-.118); aba2 = V[:, 1] > .155; volta = ln((V-A(0, .146, .885))[:, [0, 1]]); ponto = np.maximum(ponto, aba2*sum(np.exp(-((volta-k)/.0012)**2) for k in (.075, .087, .099, .111))*(np.sin(np.arctan2(V[:, 0], V[:, 1]-.146)*60) > -.2))
-            trama = 1+.10*np.sin(th*150)*np.sin(el*1300)+.07*grao(V); base_ = S_('1c2a45' if nome == 'Bandit' else 'b98312'); C = base_*np.clip(trama, .6, 1.4)[:, None]*(1-.45*np.exp(-(g/.0022)**2)*al)[:, None]; C = mix(C, base_*2.1+.02, ponto*.75); C = mix(C, base_*.30, sm(.0052, .0036, np.abs(ilho-.0005))*al); poe('Bone', V, F, C, 'tecido', 'bone', la(V, grad(bone_b, V, 1.5e-3)), 'cabeca')
+            V, F = enxuga(*sculpt(bone_b, (-.24, -.15, .70), (.19, .33, 1.04), .0027*q), 32000); g = gomo(V); al = aba_bone(V) > .018; el = np.arctan2(V[:, 2]-BC[2], np.hypot(V[:, 0], V[:, 1]-BC[1]))*.155; ponto = np.exp(-((g-.0060)/.0011)**2)*(np.sin(el*2*np.pi/.0085) > -.2)*al; th = np.arctan2(V[:, 0], V[:, 1]-BC[1]); meio = np.abs((th) % (np.pi/3)-np.pi/6)*np.hypot(V[:, 0], V[:, 1]-BC[1]); ilho = np.hypot(meio, el-.118); Va = (V-A(*BC))@ABA+A(*BC); aba2 = Va[:, 1] > .155; volta = ln((Va-A(0, .140, .885))[:, [0, 1]]); ponto = np.maximum(ponto, aba2*sum(np.exp(-((volta-k)/.0012)**2) for k in (.075, .087, .099, .111))*(np.sin(np.arctan2(Va[:, 0], Va[:, 1]-.140)*60) > -.2))
+            trama = 1+.10*np.sin(th*150)*np.sin(el*1300)+.07*grao(V); base_ = S_('22365c' if nome == 'Bandit' else 'b98312'); C = base_*np.clip(trama, .6, 1.4)[:, None]*(1-.45*np.exp(-(g/.0022)**2)*al)[:, None]; C = mix(C, base_*2.1+.02, ponto*.75); C = mix(C, base_*.30, sm(.0052, .0036, np.abs(ilho-.0005))*al); poe('Bone', V, F, C, 'tecido', 'bone', la(V, grad(bone_b, V, 1.5e-3)), 'cabeca')
+            vira_ = S_('4a6cab' if nome == 'Bandit' else '7d5206'); topo_ = A(*BC)     # vivos: tubos finos por cima das costuras e da borda, que o LOD nao apaga
+            def vivo(P, rr):
+                ok = (vao(P) > .010)&(arco_bone(P) > .004); i = np.flatnonzero(np.diff(np.r_[0, ok, 0]))
+                for a_, b_ in zip(i[::2], i[1::2]):
+                    if b_-a_ > 3: V, F = tube(P[a_:b_], rr, 6); poe('Costura', V, F, vira_, 'tecido', 'bone', None, 'cabeca')
+            for k in range(6):
+                d = A(np.sin(k*np.pi/3), np.cos(k*np.pi/3), 0); g = np.linspace(.02, np.pi/2, 60)[:, None]; P = topo_+(d*A(BA[0], BA[1], 0))*np.sin(g)+A(0, 0, BA[2])*np.cos(g); P = topo_+(P-topo_)*(1+.0040/.153); vivo(P[aba_bone(P) > .018], .0019)
+            a = np.linspace(0, 2*np.pi, 241); P = np.stack([BA[0]*np.cos(a), BC[1]+BA[1]*np.sin(a), 0*a+.9], 1)
+            for _ in range(12): P[:, 2] = .914-(P[:, 1]-.02)*.27+.0165; k_ = np.sqrt(np.maximum(1-((P[:, 2]-BC[2])/BA[2])**2, 0))+.0065/.15; P[:, 0], P[:, 1] = BA[0]*k_*np.cos(a), BC[1]+BA[1]*k_*np.sin(a)
+            vivo(P.astype(np.float32), .0017); V, F = sculpt(lambda p: ell(p, (0, .022, 1.0225), (.0135, .0135, .0065)), (-.02, 0, 1.01), (.02, .045, 1.035), .0022); poe('Botao', V, F, vira_, 'tecido', 'bone', None, 'cabeca')
             th = np.radians(np.linspace(-119, -61, 24)); z = .9535; rx, ry = np.array(BA[:2])*np.sqrt(1-((z-.858)/BA[2])**2)+.0015; d = np.stack([np.cos(th), np.sin(th), 0*th], 1)
             for i0, i1, cr, ex, lg in ((0, 24, '182440' if nome == 'Bandit' else 'b07c14', 0, .0095), (11, 20, 'f0a81c' if nome == 'Bandit' else 'c8921e', .0022, .0105)): V, F, k = lona((d*A(rx, ry, 0)+A(0, .022, z))[i0:i1]+d[i0:i1]*ex, d[i0:i1], lg, .0042, True); poe('Regulador', V, F, S_(cr)*np.clip(k, .9, 1.05)[:, None], 'plastico', 'bone', None, 'cabeca')
         if nome == 'Sparky':                           # fones pousados na gola

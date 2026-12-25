@@ -236,15 +236,16 @@ void AMartYard::Goodbye() {
 }
 
 void AMartYard::Honk_Implementation() { if (Stage) Stage->Hear(TEXT("VanBuzina"), 0, Van().GetLocation() + FVector(0, 0, 80), 1, FMath::FRandRange(.97f, 1.04f)); }
-void AMartYard::Chat_Implementation(uint8 Which) {
-    if (Which >= deubicho::TalkCount) return;
-    const auto Speak = [this](int32 Who, const char* Text) {
-        for (auto* R : Everyone()) if (R->Hero == Who) {
-            R->Words = UTF8_TO_TCHAR(Text);
-            R->WordsEnd = GetWorld()->GetTimeSeconds() + 1.6 + R->Words.Len() * .055;
+void AMartYard::Chat_Implementation(uint8 Which) { Converse(this, Which); }
+void AMartYard::Converse(AActor* Host, uint8 Which) {
+    if (Which >= deubicho::TalkCount || !Host) return;
+    const auto Speak = [Host](int32 Who, const char* Text) {
+        for (TActorIterator<AMartRaccoon> It(Host->GetWorld()); It; ++It) if (It->Hero == Who && !It->IsHidden()) {
+            It->Words = UTF8_TO_TCHAR(Text);
+            It->WordsEnd = Host->GetWorld()->GetTimeSeconds() + 1.6 + It->Words.Len() * .055;
             static const TCHAR* Throat[] = {TEXT("VozBandit"), TEXT("VozChonky"), TEXT("VozSneaky"), TEXT("VozSparky")};
-            const int32 Mood = R->Words.EndsWith(TEXT("?")) ? 2 : R->Words.EndsWith(TEXT("!")) ? 3 : 1;
-            R->Utter(*FString::Printf(TEXT("%s%d"), Throat[Who], Mood), 0, .8f);
+            const int32 Kind4 = It->Words.EndsWith(TEXT("?")) ? 2 : It->Words.EndsWith(TEXT("!")) ? 3 : 1;
+            It->Utter(*FString::Printf(TEXT("%s%d"), Throat[Who], Kind4), 0, .8f);
         }
     };
     const auto& T = deubicho::Talks[Which];
@@ -253,8 +254,9 @@ void AMartYard::Chat_Implementation(uint8 Which) {
     FTimerHandle Later;
     const int32 Other = T.other;
     const char* Answer = T.answer;
-    const USoundBase* Take = Stage ? Stage->Spoken(T.who, UTF8_TO_TCHAR(T.line)) : nullptr; // nobody talks over a recording
-    GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [Speak, Other, Answer] { Speak(Other, Answer); }), Take ? Take->GetDuration() + .2f : 1.1f + .05f * FCStringAnsi::Strlen(T.line), false);
+    const auto* Set4 = AMartStage::Find(Host->GetWorld());
+    const USoundBase* Take = Set4 ? Set4->Spoken(T.who, UTF8_TO_TCHAR(T.line)) : nullptr; // nobody talks over a recording
+    Host->GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(Host, [Speak, Other, Answer] { Speak(Other, Answer); }), Take ? Take->GetDuration() + .2f : 1.1f + .05f * FCStringAnsi::Strlen(T.line), false);
 }
 
 AMartYard::FReach AMartYard::Reach(const AMartRaccoon& Who, const FVector& Eye, const FVector& Way) const {

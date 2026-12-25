@@ -15,7 +15,7 @@ UCLASS(NotPlaceable, Transient)
 class DEUBICHO_API AMartFilm : public AActor {
     GENERATED_BODY()
 public:
-    enum EReel { Zero, Entrance, Escape, Home, Hook, ShortEntrance, Reels };
+    enum EReel { Zero, Entrance, Escape, Home, Hook, ShortEntrance, Overture, Reels };
     AMartFilm();
     static AMartFilm* Roll(UWorld* World, AMartStage* InStage, int32 Which, int32 HomeMask = 15, bool bSeen = false, int32 Crew = 15);
     static UStaticMeshComponent* BuildVan(AActor* Owner, const AMartStage* From, TMap<FName, TObjectPtr<UStaticMeshComponent>>& Out); // hull, doors, hatch and wheels, by name
@@ -54,6 +54,17 @@ private:
     static UStaticMeshComponent* Piece(AActor* Owner, const AMartStage* From, FName Name, USceneComponent* Parent);
     UStaticMeshComponent* Prop(FName Name);
     void Frame(const deubicho::FCut& Cut, float In);
+    // The opening, Rules/V4.h: steps, deeds, faces and gazes come from its tables, the rest is the same film as any other.
+    bool bV4 = false;
+    void Move4(int32 Who, deubicho::EPlace Place, bool bCut, float Dt);
+    void Arrange4(deubicho::EPlace Place);
+    void Frame4(int32 Cut, float In);
+    void Light4(deubicho::EPlace Place);
+    void Drive4();
+    bool bShop = true;
+    FTransform InHand(int32 Who, FName Bone) const; // where that bone took what was held at rest, in the world
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Things; // one for each line of V4::Things, made when first seen
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Glows;
     void Move(int32 Who, deubicho::EPlace Place, float Dt);
     void Arrange(deubicho::EPlace Place);
     void Cues();

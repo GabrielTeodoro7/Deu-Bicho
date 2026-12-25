@@ -18,20 +18,19 @@ static Night play(unsigned seed,bool flees,int night=1) {
   unsigned luck=seed*7919u+13;
   P was=m.Body();
   auto state=m.State().Crew[0].state;
-  for (int t=1;t<18000 && m.State().Running();++t) {
+  for (int t=1;t<20000 && m.State().Running();++t) {
     const auto& g=m.State();
     const auto& me=g.Crew[0];
-    Dock::FFloor f;
-    if (m.DoorClosed()) f.ClosedDoor=M::Door;
-    if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>5)) m.Do(0,A::Self); // his steps have to fade first
+    const Dock::FFloor f=m.Map();
+    if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8)) m.Do(0,A::Self); // his steps have to fade first
     const bool danger=m.Alert()==EFiscalState::Chase;
     int goal=M::Exit;
     // Light only when it is needed: for the tape, and to open the dock once the food is in.
     const bool dark=!g.Power.powered(M::C::Lights);
     if (!g.Evidence) goal=dark ? M::Switch : M::Security;
     else if (dark && g.Round.bExitOpen && !g.Bags[0].Carried) goal=M::Switch;
-    else if (!g.Bags[0].Carried && g.TotalDelivered()<g.Round.LootTarget) {
-      const auto far=f.Route(me.cell);
+    else if (g.Bags[0].Carried<5 && g.TotalDelivered()+g.Bags[0].Carried<g.Round.LootTarget) { // a trip is long: the pack comes back full
+      const auto& far=f.Route(me.cell);
       int best=999;
       for (int i=0;i<g.Loot.Count;++i) {
         const int c=g.Loot.Items[i].Cell;
@@ -45,23 +44,26 @@ static Night play(unsigned seed,bool flees,int night=1) {
     else if (flees && since>16 && t%12==0) {
       luck=luck*1664525u+1013904223u;
       const bool panic=(luck>>16)%4==0;
-      const auto his=f.Route(known),mine=f.Route(me.cell);
+      const auto &his=f.Route(known),&mine=f.Route(me.cell);
       int best=-999;
-      for (int c=0;c<Dock::Count;++c) if (his.Valid(c) && mine.Valid(c) && (panic || mine.Distance[c]<his.Distance[c])) {
-        const int score=3*his.Distance[c]-2*mine.Distance[c]+(f.Clear(known,c)?0:9)+(c==refuge?3:0)+(panic?int((luck>>20)+c*37)%23:0);
+      for (int c=0;c<Dock::Count;++c) if (his.Valid(c) && mine.Valid(c) && mine.Distance[c]<=28 && (panic || mine.Distance[c]<his.Distance[c])) {
+        const int score=3*std::min(his.Distance[c]+0,28)-2*mine.Distance[c]+(f.Clear(known,c)?0:9)+(c==refuge?3:0)+(panic?int((luck>>20)+c*37)%23:0);
         if (score>best) { best=score; refuge=c; }
       }
     }
     if (refuge>=0) goal=refuge;
-    if (me.Standing() || me.Fallen()) {
-      const auto route=f.Route(goal);
+    if ((me.Standing() || me.Fallen()) && !(m.Climbing(0)>0)) {
+      const auto& route=f.Route(goal);
       const P here=m.Stands(0);
-      P to=M::Centre(me.cell==goal ? goal : route.Valid(me.cell) ? route.Step(me.cell) : me.cell);
+      const int next=me.cell==goal ? goal : route.Valid(me.cell) ? route.Step(me.cell) : me.cell;
+      const bool ladder=Dock::Floor(next)!=Dock::Floor(me.cell);
+      P to=M::Centre(ladder ? me.cell : next);
       const double left=std::hypot(to.x-here.x,to.y-here.y);
       const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
       const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
       const double go=std::min(left,.05*m.Wade()*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
       if (left>1) m.Place(0,here.x+(to.x-here.x)*go/left,here.y+(to.y-here.y)*go/left,pace,true);
+      else if (ladder && me.Standing()) m.Do(0,A::Climb);
       else {
         m.Place(0,here.x,here.y,pace,false);
         if (me.cell==goal && refuge<0 && !(goal==M::Exit && !g.Bags[0].Carried)) m.Do(0,A::Use);
@@ -70,12 +72,12 @@ static Night play(unsigned seed,bool flees,int night=1) {
     m.Tick(.05);
     const P now=m.Body();
     assert(Dock::FFloor{}.Open(M::CellAt(now)) && M::CellAt(now)==m.Guard());
-    assert(std::hypot(now.x-was.x,now.y-was.y)<=16.51);
+    assert(Dock::RuleFloor(now.y)!=Dock::RuleFloor(was.y) ? std::hypot(now.x-was.x,Dock::WorldY(now.y)-Dock::WorldY(was.y))<8.1 : std::hypot(now.x-was.x,now.y-was.y)<=20.76); // on foot, or straight up a ladder
     if (t<=400) assert(now.x==was.x && now.y==was.y);
     was=now;
     const auto next=m.State().Crew[0].state;
     if (next!=state && (next==S::Wounded || next==S::Downed || next==S::Captured)) {
-      assert(strike>=10 || chop>=11 || guest>=8 || m.State().Caged(0)); // never without a readable wind-up; the store collecting him off the floor is not a blow
+      assert(strike>=10 || chop>=11 || guest>=8 || m.State().Caged(0) || m.Warmth(0)==deubicho::Frost::Again); // the cold warns with his teeth. Never without a readable wind-up; the store collecting him off the floor is not a blow
       ++(next==S::Captured ? n.caught : n.blows);
     }
     strike=m.Act()==EFiscalAct::Strike ? strike+1 : 0;

@@ -109,6 +109,10 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
         if (Bots[i].IsValid()) Bots[i]->Enlist(Kind);
     }
     for (int32 i=0;i<Total;++i) Drive(i);
+    bWaiting=true;
+    WaitAge=Ripe=0;
+    Talk={};
+    Talk.seed=unsigned(Seed)|1u;
     Publish();
     return Mission.State().Running();
 }
@@ -165,7 +169,7 @@ void AHappyMartState::Apply(AMartController* Sender,EMartAction Action,int32 Tar
     static_assert(uint8(EMartAction::Throw)==uint8(Cmd::Throw));
     for (int32 i=0;i<Slots.Num();++i) if (Slots[i].Get()==Sender) {
         const auto& Me=Mission.State().Crew[i];
-        if (const auto* R=Sender->GetPawn<AMartRaccoon>(); R && R->Climbing() && Action!=EMartAction::Help) return; // both paws on the ladder
+        if (const auto* R=Sender->GetPawn<AMartRaccoon>(); (bWaiting || (R && R->Climbing())) && Action!=EMartAction::Help) return; // outside there is nothing to take; on a ladder both paws are busy
         const int32 Before=Mission.State().Bags[i].Carried;
         if (Action==EMartAction::Throw) {
             if (auto* R=Sender->GetPawn<AMartRaccoon>(); R && Mission.Toss(i)) R->Throw();
@@ -189,6 +193,7 @@ void AHappyMartState::Tick(float DeltaSeconds) {
     if (!HasAuthority() || !Mission.State().Running()) return;
     for (int32 i=0;i<Slots.Num();++i)
         if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
+    if (bWaiting) { Gather(DeltaSeconds); Publish(); return; }
     Glance();
     Haunt(DeltaSeconds);
     for (int32 i=0;i<Mission.State().Humans;++i) {
@@ -211,6 +216,46 @@ void AHappyMartState::Tick(float DeltaSeconds) {
 #endif
     if (!Mission.State().Running()) Settle();
     Publish();
+}
+
+// Outside. They walk about, chat and dance; the machine's ones wander until somebody goes to the door.
+void AHappyMartState::Gather(float Dt) {
+    WaitAge+=Dt;
+    const FVector Door=AMartStage::Threshold();
+    const Dock::FFloor Floor;
+    uint32 Cast4=0;
+    uint8 Need=0, Near=0;
+    bool bCalled=WaitAge>40;
+    for (int32 i=0;i<Mission.State().Humans;++i) {
+        Drive(i);
+        const auto* R=Hero(i);
+        if (!R || !Mission.State().Crew[i].online) continue;
+        Need|=1<<i;
+        Cast4|=1u<<Roles[i];
+        if (AMartStage::Apart(R->Feet(),Door)<430) { Near|=1<<i; bCalled|=!Bots[i].IsValid(); }
+    }
+    for (int32 i=0;i<Mission.State().Humans;++i) if (Bots[i].IsValid() || (bPilot && i==0)) if (auto* R=Hero(i)) {
+        const int32 Here=AMartStage::CellOf(R->Feet());
+        if (bCalled || bPilot) Whither[i]=Dock::At(0,28+i,37);
+        else if (WaitAge>Restless[i]) {
+            Restless[i]=WaitAge+FMath::FRandRange(6.f,13.f);
+            if (FMath::FRand()<.4f) { R->ShowPose(AMartYard::GestureClip(FMath::RandRange(0,AMartYard::Gestures-1))); Whither[i]=-1; }
+            else Whither[i]=Dock::At(0,FMath::RandRange(20,42),FMath::RandRange(37,42));
+        }
+        const int32 Next=Whither[i]>=0 ? Floor.Route(Whither[i]).Step(Here) : -1;
+        if (Next<0 || Dock::Row(Next)<37) { R->Go(R->Feet()); continue; } // never through the shut door
+        R->Go(AMartStage::At(Next));
+    }
+    Talk.Age(Dt);
+    if (const int32 Said=Talk.Tick(Dt,Cast4,Ripe>0 ? deubicho::ETopic::Ready : deubicho::ETopic::Any); Said>=0) Chat(uint8(Said));
+    View.AtDoor=Near;
+    Ripe=Need && Near==Need ? Ripe+Dt : 0;
+    if (Ripe>1.2f) { bWaiting=false; for (int32& W:Whither) W=-1; }
+}
+void AHappyMartState::Chat_Implementation(uint8 Which) { AMartYard::Converse(this,Which); }
+void AMartController::ServerGesture_Implementation(uint8 Which) {
+    const auto* GS=GetWorld()->GetGameState<AHappyMartState>();
+    if (auto* R=GetPawn<AMartRaccoon>(); R && GS && GS->View.bWaiting && Which<AMartYard::Gestures) R->ShowPose(AMartYard::GestureClip(Which));
 }
 
 // The impostor. It wears one of them, comes to the others, stops a little too far away and does not blink. A torch held on it, or a hand, is enough.
@@ -709,6 +754,7 @@ void AHappyMartState::Publish() {
     View.bFading=Mission.Fading();
     View.bCameras=G.Power.powered(deubicho::PowerGrid::Circuit::Cameras);
     View.bFuse=G.Fuse;
+    View.bWaiting=bWaiting;
     View.LockWays=uint8(Mission.LockWays());
     View.CardHolder=Mission.CardHolder();
     View.bHatchOpen=Mission.HatchOpen();

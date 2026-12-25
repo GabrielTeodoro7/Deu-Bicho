@@ -97,7 +97,7 @@ int main() {
       t.m.Arrive(night);
       Point crew[4],goal[4];
       bool prey[4]={true,true,true,true};
-      for (int i=0;i<4;++i) crew[i]=goal[i]=M::Centre(Dock::At(0,14+2*i,22));
+      for (int i=0;i<4;++i) crew[i]=goal[i]=M::Centre(i<2 ? Dock::At(0,16+4*i,22) : Dock::At(0,48+3*(i-2),30));
       bool watched=false;
       for (int n=0;n<12000;++n) {
         if (n%900==0) { const int door=Dock::At(0,16,22); t.floor.ClosedDoor=roll(2) ? door : -1; for (int i=0;i<4;++i) if (M::CellAt(crew[i])==door || M::CellAt(goal[i])==door) t.floor.ClosedDoor=-1; }
@@ -108,7 +108,8 @@ int main() {
           crew[i]=goal[i];
           if (roll(30)) continue;
           const int next=Dock::Neighbor(M::CellAt(crew[i]),int(roll(4)));
-          if (t.floor.Open(next)) goal[i]=M::Centre(next);
+          if (t.floor.Open(next) && Dock::In(Dock::Named(i<2 ? "Mercearia" : "Brinquedos"),next)) // they shop where it lives: the store is too big to meet by chance
+            goal[i]=M::Centre(next);
         }
         if (roll(watched ? 25 : 70)==0) watched=!watched;
         int victim=-1;

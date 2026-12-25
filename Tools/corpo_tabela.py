@@ -33,10 +33,10 @@ def aneis(linha, volta, r):                          # raio por linha e angulo; 
     return T
 def raio(P, a, b): t = np.clip((P-a)@(b-a)/((b-a)@(b-a)), 0, 1)[:, None]; return float(np.percentile(np.linalg.norm(P-(a+t*(b-a)), axis=1), 65))
 def corpo(p):
-    o, P, D = malha(p); t = P[np.isin(D, ['quadril', 'coluna', 'peito'])]; meio = o['quadril'][2]; topo = o['bracoE'][2]+2; t = t[(t[:, 2] > meio-10) & (t[:, 2] < topo) & (np.abs(t[:, 1]) < 45) & (np.abs(t[:, 0]) < o['bracoE'][0]+5)]     # a cava da manga nao e barriga
+    o, P, D = malha(p); t = P[np.isin(D, ['quadril', 'coluna', 'peito', 'mochila', 'cordaoE', 'cordaoE2', 'cordaoD', 'cordaoD2'])]; meio = o['quadril'][2]; topo = o['bracoE'][2]+2; t = t[(t[:, 2] > meio-10) & (t[:, 2] < topo) & (np.abs(t[:, 1]) < 45) & (np.abs(t[:, 0]) < o['bracoE'][0]+5)]     # a cava da manga nao e barriga
     lo, hi = float(t[:, 2].min()), topo; c = np.array([0, (np.percentile(t[:, 1], 5)+np.percentile(t[:, 1], 95))/2]); d = t[:, :2]-c
     tr = aneis((t[:, 2]-lo)/(hi-lo)*(L-1), np.arctan2(d[:, 1], d[:, 0]), np.hypot(*d.T))
-    h = P[np.isin(D, ['cabeca', 'queixo', 'cantoE', 'cantoD', 'olhoE', 'olhoD', 'palpE', 'palpD', 'sobrE', 'sobrD', 'oculos'])]; m = (np.percentile(h, 4, 0)+np.percentile(h, 96, 0))/2; m[0] = 0; q = h-m; r = np.linalg.norm(q, axis=1)
+    h = P[np.isin(D, ['cabeca', 'queixo', 'cantoE', 'cantoD', 'olhoE', 'olhoD', 'palpE', 'palpD', 'sobrE', 'sobrD', 'oculos', 'bone'])]; m = (np.percentile(h, 4, 0)+np.percentile(h, 96, 0))/2; m[0] = 0; q = h-m; r = np.linalg.norm(q, axis=1)
     cr = aneis((np.arcsin(np.clip(q[:, 2]/r, -1, 1))/np.pi+.5)*(L-1), np.arctan2(q[:, 1], q[:, 0]), r)
     s = lambda n: P[D == n]; mao = s('maoE'); u = (o['maoE']-o['antebracoE']); u = u/np.linalg.norm(u); ponta = mao[(mao@u) > np.percentile(mao@u, 92)].mean(0); fino = (mao-o['maoE'])@np.linalg.svd(mao-mao.mean(0), full_matrices=False)[2][2]
     return dict(c=c, lo=lo, hi=hi, tr=tr, m=m, cr=cr, raios=[raio(s('coxaE'), o['coxaE'], o['canelaE']), raio(s('canelaE'), o['canelaE'], o['peE']), min(4.2, raio(s('bracoE'), o['bracoE'], o['antebracoE'])), min(3., raio(s('antebracoE'), o['antebracoE'], o['maoE'])), min(2.4, float(np.percentile(fino, 95)-np.percentile(fino, 5))/2)], ponta=ponta)

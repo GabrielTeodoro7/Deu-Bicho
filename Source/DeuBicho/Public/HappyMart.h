@@ -199,7 +199,7 @@ public:
     mode=EMode(std::clamp(int(how),0,Modes-1));
     shift=night=std::clamp(night,1,99);
     const bool half=mode==EMode::BlackFriday;
-    const int quota=UHeistRules::ForCrew(count,0).LootTarget+3*std::min(night-1,5)+(count==1 ? 5 : 0); // alone nobody else gets hurt, so there is more to carry
+    const int quota=UHeistRules::ForCrew(count,0).LootTarget+2*std::min(night-1,5)+(count==1 ? 5 : count-1); // many paws, more to carry; alone nobody else gets hurt, so there is more to carry
     game.Start(half ? (quota+1)/2-(count>1 ? 2 : 0) : quota,count,tuning); // getting four out of there is work enough
     game.Power.setGenerator(false); // the store sleeps in the dark; tape and exit need it awake
     if (tuning.events) director.Start(seed,int(mode),Length());
@@ -242,6 +242,7 @@ public:
       at[i]=Centre(int(*p));
       for (auto& site:sites) if (site.id==*p) site.occupied=true;
     }
+    lonely=Quiet()/8-int(Next()%600); // the first visit comes soon after he wakes up
     medical=Kits[Next()%2];
     spare=Fuses[Next()%2];
     if (tuning.captive>=0 && tuning.captive<game.Humans && game.Humans>1) { game.OnCaught(tuning.captive,cage); game.Jail(tuning.captive); } // Operação Chonky: one of them has been in there since yesterday
@@ -355,7 +356,7 @@ public:
 private:
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
-  int up[4]={},span[4]={1,1,1,1},ways=0,burnt=0,lonely=0;
+  int up[4]={},span[4]={1,1,1,1},ways=0,burnt=0,lonely=0,errand=0,drawn=-1; bool met=false; // met: the first seat has had him close.   drawn: who he is being led to
   float heat[Dock::Sectors]={};
   Point trail; // which way the quarry was going
   // Inventory: five seconds after a shelf loses something, he comes to count it.
@@ -598,13 +599,14 @@ private:
         Announce(ECall::Cut);
       }
       Begin(EFiscalAct::Look,Glance);
+      errand=0; // seen to it
       if (guard==clue) habit[clue]=0;
       const int suspect=Suspect();
       if (suspect>=0) clue=suspect;
       else if (alert.State==EFiscalState::Patrol) clue=Round();
       return;
     }
-    Advance(floor,to,Wade()*(Annoyed() ? .7 : 1)*rules().pace*(Danger() ? (Late() ? 415 : 400) : alert.State==EFiscalState::Patrol ? (ByRoom(guard) && ticks<away ? 320 : Late() ? 345 : 300) : 380)); // he does not linger on the way out
+    Advance(floor,to,Wade()*(Annoyed() ? .7 : 1)*rules().pace*(Danger() ? (Late() ? 415 : 400) : alert.State==EFiscalState::Patrol ? (ByRoom(guard) && ticks<away ? 320 : drawn>=0 && Dock::Manhattan(guard,game.Crew[drawn].cell)>14 ? 380 : Late() ? 345 : 300) : 380)); // he does not linger on the way out
   }
   // The wind-up is readable, so stepping away makes him miss.
   void Land() {
@@ -626,6 +628,8 @@ private:
   int Round() {
     static constexpr int Outside=Dock::Named("Estacionamento");
     const Dock::FRoute& far=floor.Route(guard);
+    // Food on the floor offends him: if he can see some from here, that comes first.
+    for (int i=0;i<game.Loot.Count;++i) if (const auto& item=game.Loot.Items[i]; item.State==ELootState::World && item.Cell!=item.Id && item.Cell!=Exit && item.Cell!=game.Vault && item.Cell!=guard && far.Valid(item.Cell) && !ByRoom(item.Cell) && floor.Tile(item.Cell)!='H' && floor.Clear(guard,item.Cell)) return item.Cell;
     double sum=0,want[Dock::Sectors];
     int spots[Dock::Sectors];
     for (int s=0;s<Dock::Sectors;++s) {
@@ -686,6 +690,25 @@ private:
   }
   bool Blocked() const { return director.On(EEvent::ExitBlocked); }
   int Absent() const { return (butcher.Here() ? 0 : 1)+(promo.Here() ? 0 : 2)+(dangler.Here() ? 0 : 4)+(doll.act==EMannequinAct::Away ? 8 : 0); }
+  // Too quiet for too long: something tells him where to walk next. He goes there on foot, like on any round, and still has to notice them.
+  // Half the time it is the first seat, where there is always a person.
+  int Quiet() const { return int(rules().nose/Step/(1+.1*(std::min(shift,6)-1))); }
+  void Draw() {
+    met|=Dock::Manhattan(guard,game.Crew[0].cell)<=9 && ticks>Calm;
+    if (ticks<=Calm || Danger() || cutting || cargo>=0) return;
+    if (drawn<0) {
+      if (++lonely<Quiet() && (met || lonely<Quiet()/8)) return;
+      lonely=0;
+      drawn=!met || Next()%2 ? 0 : int(Next()%unsigned(game.Humans));
+    }
+    const auto& a=game.Crew[drawn];
+    if (!a.Standing() || locker[drawn]>=0 || Dock::FFloor::Den(a.cell) || Dock::Manhattan(guard,a.cell)<=6) { drawn=-1; return; }
+    if (alert.State!=EFiscalState::Patrol || act!=EFiscalAct::Roam || ticks<errand || ticks%60) return;
+    for (int k=0;k<8;++k) { // near them, never on them
+      const int c=Dock::At(Dock::Floor(a.cell),a.cell%Dock::Width+int(Next()%9)-4,Dock::Row(a.cell)+int(Next()%9)-4);
+      if (floor.Open(c) && floor.Tile(c)!='H' && !ByRoom(c)) { clue=c; return; }
+    }
+  }
   bool Doorway() const {
     for (int i=0;i<game.Humans;++i) if (game.Crew[i].cell==Door) return true;
     return guard==Door || (butcher.Here() && butcher.guard==Door) || (promo.Here() && promo.guard==Door) || (doll.Here() && doll.guard==Door);
@@ -778,7 +801,7 @@ private:
     if (spill>=0 && ticks>=spillAt) { Announce(ECall::Spill,spill); noise=spill; spill=-1; }
     if (lock<1e-8) lock=0;
     if (ticks%20==0) for (float& h:heat) h*=.985f;
-    if (++lonely>=rules().nose/Step/(1+.3*(std::min(shift,6)-1))) { lonely=0; const int i=int(Next()%unsigned(game.Humans)); if (game.Crew[i].Standing()) Stir(game.Crew[i].cell,12); } // too quiet for too long: something tells him where
+    Draw();
     int seen=-1;
     bool close=false;
     for (int i=0;i<game.Humans;++i) {
@@ -817,7 +840,7 @@ private:
     gaze=seen<0 ? std::max(0,gaze-1) : std::min(Glimpse,gaze+(close?4:1));
     if (seen>=0 && !Danger() && gaze<Glimpse) { noise=seen; seen=-1; }
     if (seen>=0) clue=seen;
-    else if (noise>=0 && !Danger()) clue=noise;
+    else if (noise>=0 && !Danger()) { clue=noise; errand=ticks+800; }
     if (seen>=0 || noise>=0) lonely=0;
     const bool calm=!Danger(),hunting=Danger() && seen<0 && guard==clue;
     if (hunting) clue=Likely(clue);

@@ -132,8 +132,8 @@ return float3(.62, .80, 1.)*o*(1 - a)*3.2;""", 'CMOT_FLOAT3', P.MP_EMISSIVE_COLO
             if not any(ML.connect_material_expressions(p, '', n, q) for q in ('Position', '', 'World Position')): aviso('TITULO pele do Fiscal: ruido sem posicao')
             return n
         ruga, poro = ruido(.28, 3, 500), ruido(2.4, 2, 800)
-        conta(m, no, 'float3 c = pow(max(C.rgb, .0001), .80); return lerp(c, dot(c, float3(.3, .5, .2))*float3(.92, 1., 1.02), .35)*lerp(.95, 1.35, G);', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, C=(vc, ''), G=(ruga, '')); conta(m, no, 'return lerp(.25, .40, saturate(G*.6 + O*.4));', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 300, G=(ruga, ''), O=(poro, ''))
-        conta(m, no, """float h = G*.05 + O*.012; float3 x = ddx(W), y = ddy(W), a = cross(y, N), b = cross(N, x); float d = dot(x, a);
+        conta(m, no, 'float3 c = pow(max(C.rgb, .0001), .80); return lerp(c, dot(c, float3(.3, .5, .2))*float3(.92, 1., 1.02), .35)*lerp(1.5, 2.1, G);', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, C=(vc, ''), G=(ruga, '')); conta(m, no, 'return lerp(.25, .40, saturate(G*.6 + O*.4));', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 300, G=(ruga, ''), O=(poro, ''))
+        conta(m, no, """float h = G*.09 + O*.012; float3 x = ddx(W), y = ddy(W), a = cross(y, N), b = cross(N, x); float d = dot(x, a);
 float3 g = sign(d)*(ddx(h)*a + ddy(h)*b); return normalize(max(abs(d), 1e-6)*N - g);""", 'CMOT_FLOAT3', P.MP_NORMAL, 700, G=(ruga, ''), O=(poro, ''), W=(w, ''), N=(no(unreal.MaterialExpressionVertexNormalWS, 1050, -900), ''))
     def olho_fiscal(m, no): m.set_editor_property('used_with_skeletal_mesh', True); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT); conta(m, no, 'return C.rgb/max(.05, max(C.r, max(C.g, C.b)))*float3(5., 8.5, 12.);', 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 0, C=(no(unreal.MaterialExpressionVertexColor, 0, -900), ''))
     def cor_lisa(rugo): return lambda m, no: (ML.connect_material_property(no(unreal.MaterialExpressionVertexColor, 0), '', P.MP_BASE_COLOR), num(m, no, rugo, P.MP_ROUGHNESS, 400))

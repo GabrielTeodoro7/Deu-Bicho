@@ -45,7 +45,7 @@ Um teste que falha não se afrouxa para passar: explique o número.
 ## Ciclo no PC
 1. Edite aqui, copie para `<pasta do projeto>` pela ponte de arquivos, conferindo a data do destino antes de gravar.
 2. Se estiver jogando: `Shift+F1` solta o mouse, **pare o Play**, e só depois `QUIT_EDITOR` na caixa Cmd.
-3. Para obrigar a recompilar, grave de novo `Binaries/Win64/UnrealEditor.modules`; ao abrir o projeto, aceite "Missing modules". Uns 75 s.
+3. Para obrigar a recompilar, grave `Binaries/Win64/UnrealEditor.modules` com `"BuildId": "0"` (o mesmo número de antes não recompila); ao abrir o projeto, aceite "Missing modules". Uns 75 s.
 4. Leia `Saved/Logs/DeuBicho.log`: precisa de `Result: Succeeded` e nenhum erro.
 5. Mudou arte, som, material ou mapa: `py mapa.py` (uns 2 min). Fotos em `Saved/Screenshots/WindowsEditor/mapa_*.png`.
 6. Play. Console: `Noite N`, `Ir X Y`, `Olhar pitch yaw`, `Piloto`, `Filmar`, `Presagio 0-5`, `Mesa comida`, `Cena 0-6`. Olhe o filme ou a foto antes de dizer que ficou bom.

@@ -168,6 +168,10 @@ public:
     bool Soft() const; // the player asked for few flashes
     float EndAge = 0; // since the night was over
     float ShiftAge = 0; // since this shift opened here
+    float Virus = -1; // seconds since it began, below 0 there is none
+    float Glitch() const; // 0 to 1, a burst every 1.7 s. 0 for whoever asked for few flashes
+    double SealedAt = -99; // when the doors slammed
+    static FVector Threshold() { return At(Dock::At(0, 30, 37)) - FVector(100, 0, 0); } // outside, in the middle of the central door
     bool Frighten(deubicho::EScare What, const AHappyMartState& State); // false when the place will not do
     double Mute = 0; // everything holds its breath until then
     double BlindFrom = -9, BlindEnd = -9; // this player's own torch
@@ -303,6 +307,30 @@ private:
     void ShowGuard(const AHappyMartState& State, float Dt);
     void ShowButcher(const AHappyMartState& State, float Dt);
     void ShowLockers(const AHappyMartState& State, float Dt);
+    // The glass front: closed until the crew gathers, open while they go in, then shut for the night.
+    void HangFront(); // the leaves mercado.py left aside become ones that slide, and every opening gets a lock
+    void ShowFront(const AHappyMartState& State, float Dt);
+    struct FLeaf { FVector Open, Shut; };
+    TArray<FLeaf> Runs;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Leaves;
+    UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Locks;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Sign4; // the light of the sign over the door
+    float SignPower = 0, Closing = 0;
+    int32 FrontWas = -1; // -1: not seen yet, whoever arrives late finds it as it is
+    double SignEnd = 0;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Marks[4]; // where each of them waits, lit once he is there
+    UPROPERTY() TObjectPtr<class UPointLightComponent> MarkLights[4];
+    // The virus: only pictures, inside this window.
+    void ShowVirus(const AHappyMartState& State, float Dt);
+    void WireScreens();
+    TArray<FTransform> Screens; // every monitor the store has, facing +X
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Panes;
+    UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> Portrait;
+    UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> Film4;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Sitter; // his face, posing far away
+    UPROPERTY() TObjectPtr<UStaticMesh> PaneMesh;
+    UPROPERTY() TObjectPtr<UMaterialInterface> PaneMaterial;
+    double NextFrame = 0;
     USkeletalMeshComponent* Monster(USkeletalMesh* Mesh, float Size);
     void ShowItems(const AHappyMartState& State, float Dt);
 };

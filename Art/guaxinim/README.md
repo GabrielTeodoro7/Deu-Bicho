@@ -16,13 +16,13 @@ O vulto do Fiscal em `cena.py` e so silhueta de composicao.
 
 ## A equipe (Bandit, Chonky, Sneaky, Sparky)
 
-`bichos.py` faz os quatro a partir da tabela `BICHOS`: malha com rosto articulado (33 ossos) e um `.pelo` com os fios para o Groom da Unreal. Precisa de `fast_simplification`.
+`bichos.py` faz os quatro a partir da tabela `BICHOS`: malha com rosto articulado (40 ossos) e um `.pelo` com os fios para o Groom da Unreal. Precisa de `fast_simplification`.
 
 ```sh
 python3 bichos.py Sneaky Sneaky.glb 1.5 1            # grava tambem Sneaky.pelo e Sneaky.nomes
 python3 bichos.py mede Sneaky.glb medida.png         # silhueta e pontos contra a prancha
 python3 bichos.py prova prova.jpg Sneaky.glb 12      # ao lado da prancha
-python3 guaxinim_vivo.py base.glb 1.5 1 && python3 atuacao.py base.glb Guaxinim.glb tudo   # Bandit com os 54 clipes
+python3 guaxinim_vivo.py base.glb 1.5 1 && python3 atuacao.py base.glb Guaxinim.glb tudo   # Bandit com todos os clipes; depois menu_clipes.py, cabeca.py e Tools/corpo_tabela.py
 ```
 
 ## O Fiscal e os produtos

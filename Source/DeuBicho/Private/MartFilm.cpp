@@ -3,11 +3,13 @@
 #include "HappyMartState.h"
 #include "MartRaccoon.h"
 #include "Rules/Script.h"
+#include "Rules/V4.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -35,7 +37,8 @@ AMartFilm* AMartFilm::Roll(UWorld* World, AMartStage* InStage, int32 Which, int3
     auto* F = World && InStage ? World->SpawnActor<AMartFilm>() : nullptr;
     if (!F) return nullptr;
     F->Stage = InStage;
-    F->Reel = Which == Zero ? deubicho::EpisodeZero() : Which == Escape ? deubicho::TheEscape(HomeMask, bSeen, Crew) : Which == Home ? deubicho::TheReturn() : Which == Hook ? deubicho::TheHook() : deubicho::TheEntrance();
+    F->bV4 = Which == Overture;
+    F->Reel = F->bV4 ? deubicho::V4::Film() : Which == Zero ? deubicho::EpisodeZero() : Which == Escape ? deubicho::TheEscape(HomeMask, bSeen, Crew) : Which == Home ? deubicho::TheReturn() : Which == Hook ? deubicho::TheHook() : deubicho::TheEntrance();
     if (Which == ShortEntrance) for (const auto& C : F->Reel.cuts) if (C.place == EPlace::Store) { F->Clock = F->Last = C.start; break; } // the walk was seen once already
     F->Lens = World->SpawnActor<ACameraActor>();
     F->Lens->GetCameraComponent()->SetConstraintAspectRatio(false);
@@ -74,7 +77,7 @@ AMartFilm* AMartFilm::Roll(UWorld* World, AMartStage* InStage, int32 Which, int3
     }
     for (TActorIterator<AActor> It(World); It; ++It) {
         if (It->ActorHasTag(TEXT("RuaAnda"))) { F->Road.Add(*It); F->RoadAt.Add(It->GetActorLocation().Y); }
-        const bool bPoster = It->ActorHasTag(TEXT("TituloBicho")) || It->ActorHasTag(TEXT("TituloFiscal")) || It->ActorHasTag(TEXT("TituloLanterna"));
+        const bool bPoster = It->ActorHasTag(TEXT("TituloBicho")) || It->ActorHasTag(TEXT("TituloFiscal")) || It->ActorHasTag(TEXT("TituloLanterna")) || (F->bV4 && It->ActorHasTag(TEXT("VanMercado"))); // the van of the film drives in
         const auto* Extra = It->ActorHasTag(TEXT("Elenco")) ? Cast<ASkeletalMeshActor>(*It) : nullptr;
         const int32 Part = Extra ? FCString::Atoi(*It->Tags.Last().ToString()) : -1;
         if ((!bPoster && Part != 0 && Part != 1 && Part != 7) || It->IsHidden()) continue; // the ones the puppets stand in for
@@ -100,7 +103,9 @@ UStaticMeshComponent* AMartFilm::Piece(AActor* Owner, const AMartStage* From, FN
     auto* P = NewObject<UStaticMeshComponent>(Owner);
     P->SetupAttachment(Parent);
     P->SetMobility(EComponentMobility::Movable);
-    if (UStaticMesh* Mesh = From->Set(Name)) P->SetStaticMesh(Mesh);
+    UStaticMesh* Mesh = From->Set(Name);
+    if (!Mesh) Mesh = Name == TEXT("Carrinho") ? From->Cart.Get() : Name == TEXT("LanternaMao") ? From->Lantern.Get() : nullptr;
+    if (Mesh) P->SetStaticMesh(Mesh);
     else UE_LOG(LogTemp, Warning, TEXT("FILME sem a peca %s"), *Name.ToString());
     P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     P->RegisterComponent();
@@ -252,8 +257,154 @@ void AMartFilm::Arrange(EPlace Place) {
     }
     Stage->OpenFront(Door);
     if (Place != EPlace::Street) return;
+    Drive4();
+}
+
+// ---------------------------------------------------------------- the opening
+namespace Film4 = deubicho::V4;
+static float Brake(float U, bool bBrakes) { U = FMath::Clamp(U, 0.f, 1.f); return bBrakes ? 1 - (1 - U) * (1 - U) : U; }
+
+FTransform AMartFilm::InHand(int32 Who, FName Bone) const {
+    const auto* Model = Troupe[Who].Get();
+    if (!Model->GetSkeletalMeshAsset() || Model->GetBoneIndex(Bone) == INDEX_NONE) return FTransform::Identity;
+    const FTransform Rest(Model->GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(Bone)), Now = Model->GetSocketTransform(Bone, RTS_Component);
+    const FQuat Turn = Model->GetComponentQuat() * Now.GetRotation() * Rest.GetRotation().Inverse(); // from the body at rest to the hand
+    return FTransform(Turn, Model->GetSocketLocation(Bone));
+}
+
+void AMartFilm::Move4(int32 Who, EPlace Place, bool bCut, float Dt) {
+    auto* Model = Troupe[Who].Get();
+    auto* A = Cast<UMartAnim>(Model->GetAnimInstance());
+    const Film4::FStep* Step = nullptr;
+    for (const auto& S : Film4::Steps) if (S.who == Who && S.at <= Clock && Clock < S.until) Step = &S;
+    if (Model->bHiddenInGame == (Step != nullptr)) Model->SetHiddenInGame(!Step, true);
+    if (Who < 4) { Torches[Who]->SetVisibility(false); Grips[Who]->SetVisibility(false); }
+    if (!Step) { Doing[Who] = -1; return; }
+    const float K = Step->over > 0 ? Brake((Clock - Step->at) / Step->over, Step->brakes) : 1;
+    FVector P = FMath::Lerp(To(Step->from), To(Step->to), K);
+    P.Z += Step->arc * 4 * K * (1 - K) + (Place == EPlace::Street ? 26.5f : 0.f);
+    Model->SetWorldLocationAndRotation(Origin(Place) + P, FRotator(0, Step->face - 90, 0));
+    if (!A) return;
+    int32 Deed = -1, Face4 = -1, Gaze4 = -1;
+    for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Film4::Deeds)); ++i) if (Film4::Deeds[i].who == Who && Film4::Deeds[i].at <= Clock) Deed = i;
+    for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Film4::Looks)); ++i) if (Film4::Looks[i].who == Who && Film4::Looks[i].at <= Clock) Face4 = i;
+    for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Film4::Gazes)); ++i) if (Film4::Gazes[i].who == Who && Film4::Gazes[i].at <= Clock) Gaze4 = i;
+    if (Deed >= 0 && Deed != Doing[Who]) {
+        const auto& D = Film4::Deeds[Deed];
+        const auto* Clip = Stage->Clip(FName(D.clip));
+        if (!Clip) { UE_LOG(LogTemp, Warning, TEXT("FILME sem o clipe %hs"), D.clip); Clip = Stage->Clip(Who == deubicho::Role::Fiscal ? TEXT("F_Imovel") : TEXT("Parado")); }
+        const bool bSame = bCut && Doing[Who] >= 0 && !D.once && D.from <= 0 && A->Playing(Clip); // the same thing from another side goes on, it does not start again
+        if (!bSame) {
+            if (bCut || Doing[Who] < 0) A->Layers.Empty();
+            const float Blend = bCut ? .01f : .25f;
+            if (D.once) A->Once(Clip, D.rate, Blend); else A->Loop(Clip, D.rate, Blend);
+            if (D.from > 0 && A->Layers.Num()) A->Layers.Last().Time = D.from;
+        }
+        Doing[Who] = Deed;
+    }
+    if (Face4 >= 0) A->Face(Film4::Looks[Face4].face, Film4::Looks[Face4].power);
+    FVector At4 = FVector::ZeroVector;
+    if (Gaze4 >= 0) {
+        const auto& G = Film4::Gazes[Gaze4];
+        if (G.at_who >= 0 && !Troupe[G.at_who]->bHiddenInGame) At4 = Eyes(G.at_who);
+        if (G.at_who == -2) At4 = Origin(Place) + To(G.at_spot);
+    }
+    A->Look(At4.IsZero() || Who == deubicho::Role::Fiscal ? nullptr : &At4, 55, Dt);
+}
+
+void AMartFilm::Arrange4(EPlace Place) {
+    Things.SetNum(UE_ARRAY_COUNT(Film4::Things));
+    TSet<UStaticMeshComponent*> Out;
+    for (int32 i = 0; i < Things.Num(); ++i) {
+        const auto& T = Film4::Things[i];
+        const FName Name(T.prop);
+        if (T.at > Clock || Clock >= T.until) continue;
+        auto* C = Things[i].Get();
+        if (!C) { C = Prop(Name); Things[i] = C; } // one of each is enough: they never appear twice at once
+        if (!C) continue;
+        Out.Add(C);
+        if (C->bHiddenInGame) C->SetHiddenInGame(false, true);
+        if (T.who >= 0) { // cm off the hand: side, up, front of the body at rest. Its own turn is told in the axes of the model file, up and front the other way round
+            const FTransform Hand = InHand(T.who, FName(T.bone));
+            const FQuat Own = FQuat(FVector::XAxisVector, FMath::DegreesToRadians(-T.turn.x)) * FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(-T.turn.y)) * FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-T.turn.z));
+            C->SetWorldLocationAndRotation(Hand.TransformPosition(FVector(T.from.x, T.from.z, T.from.y)), Hand.GetRotation() * Own);
+            continue;
+        }
+        const float K = T.over > 0 ? Brake((Clock - T.at) / T.over, T.brakes) : 1;
+        const FQuat Turn = FRotator(0, FMath::Lerp(T.yaw, T.yaw2, K), 0).Quaternion() * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(-FMath::Lerp(T.lay, T.lay2, K)));
+        C->SetWorldLocationAndRotation(Origin(Place) + FMath::Lerp(To(T.from), To(T.to), K) + FVector(0, 0, T.arc * 4 * K * (1 - K)), Turn);
+    }
+    for (const auto& [Name, C] : Props) if (C && C->GetAttachParent() == GetRootComponent() && !Out.Contains(C) && !C->bHiddenInGame) C->SetHiddenInGame(true, true); // what hangs from the van goes with it
+    if (Place == EPlace::Street) Drive4();
+}
+
+void AMartFilm::Light4(EPlace Place) {
+    // The shop's lamps have two states here, on and off; the script never swings them more than three times in a second, and not at all for whoever asked for few flashes.
+    float Shop = Film4::Level(Film4::Shop, Clock);
+    if (Stage->Soft()) for (const auto& L : Film4::Shop) if (L.at > Clock && L.at < Clock + .8f) Shop = FMath::Min(Shop, L.value);
+    if (const bool bOn = Place != EPlace::Store || Shop > .35f; bOn != bShop) { bShop = bOn; Stage->Power(bOn); }
+    auto& Look4 = Lens->GetCameraComponent()->PostProcessSettings;
+    const float Gain = FMath::Sqrt(Film4::Level(Film4::Gain, Clock)); // the animatic's exposure is of another tone curve: half of it, in stops
+    Look4.bOverride_ColorGain = true;
+    Look4.ColorGain = FVector4(Gain, Gain, Gain, 1);
+    int32 Used = 0;
+    for (const auto& G : Film4::Glows) if (G.at <= Clock && Clock < G.until) {
+        if (Used >= Glows.Num()) {
+            auto* L = NewObject<UPointLightComponent>(this);
+            L->SetupAttachment(GetRootComponent());
+            L->SetMobility(EComponentMobility::Movable);
+            L->SetCastShadows(false);
+            L->RegisterComponent();
+            Glows.Add(L);
+        }
+        auto* L = Glows[Used++].Get();
+        const float Most = FMath::Max3(G.colour.x, G.colour.y, G.colour.z);
+        L->SetWorldLocation(Origin(Place) + To(G.spot));
+        L->SetLightColor(FLinearColor(G.colour.x / Most, G.colour.y / Most, G.colour.z / Most));
+        L->SetIntensity(700 * Most);
+        L->SetAttenuationRadius(G.reach * 3);
+        L->SetVisibility(true);
+    }
+    for (int32 i = Used; i < Glows.Num(); ++i) Glows[i]->SetVisibility(false);
+}
+
+// Either where the script put it, or on somebody: az degrees round them, d away from their eyes, up over them, aimed low so the head has air, side of them.
+void AMartFilm::Frame4(int32 Cut, float In) {
+    const auto& C = Film4::Cuts[Cut];
+    const auto& Z = Film4::Focus[Cut];
+    const float K = FMath::Clamp(In / C.length, 0.f, 1.f), Soft = C.soft ? K * K * (3 - 2 * K) : K;
+    const auto* PC = Cast<AMartController>(GetWorld()->GetFirstPlayerController());
+    const float Shake = PC && PC->bCalmCamera ? 0 : C.shake;
+    FVector At = Origin(C.place) + FMath::Lerp(To(C.from), To(C.to), Soft), Aim = Origin(C.place) + FMath::Lerp(To(C.look), To(C.look2), Soft);
+    if (Z.who) {
+        FVector Sum = FVector::ZeroVector;
+        int32 Many = 0;
+        for (int32 i = 0; i < 4; ++i) if (Z.who >> i & 1 && !Troupe[i]->bHiddenInGame) {
+            if (In <= 0) { Troupe[i]->TickAnimation(.02f, false); Troupe[i]->RefreshBoneTransforms(); } // this cut's pose, not the last one's
+            Sum += Eyes(i);
+            ++Many;
+        }
+        if (Many) {
+            const FVector Now = Sum / Many;
+            Reframe = In <= 0 ? Now : FMath::VInterpTo(Reframe, Now, GetWorld()->GetDeltaSeconds(), 2.2f); // it breathes with them, it does not nod with them
+            const FVector Off = FRotator(0, FMath::Lerp(Z.az, Z.az2, Soft), 0).Vector();
+            At = Reframe + Off * FMath::Lerp(Z.d, Z.d2, Soft) + FVector(0, 0, Z.up);
+            Aim = Reframe + FVector(Off.Y, -Off.X, 0) * Z.side - FVector(0, 0, Z.low);
+        }
+    }
+    const float T = Clock;
+    const FVector Hand(.35 * FMath::Sin(T * .9), .3 * FMath::Sin(T * 1.3 + 2), .3 * FMath::Sin(T * 1.1 + 4));
+    At += Hand;
+    Aim += Hand * .4 + FVector(FMath::Sin(T * 17), 0, FMath::Sin(T * 21)) * 1.2 * Shake;
+    At.Z = FMath::Max(At.Z, Origin(C.place).Z + 10);
+    Lens->SetActorLocationAndRotation(At, (Aim - At).Rotation());
+    Lens->GetCameraComponent()->SetFieldOfView(FMath::Lerp(C.fov, C.fov2, Soft));
+}
+
+// The van stands still and the city goes by.
+void AMartFilm::Drive4() {
     constexpr double Speed = 900;
-    for (int32 i = 0; i < Road.Num(); ++i) { // the van stands still and the city goes by
+    for (int32 i = 0; i < Road.Num(); ++i) {
         FVector P = Road[i]->GetActorLocation();
         P.Y = 6000 + FMath::Wrap(RoadAt[i] - 6000 - Clock * Speed, -double(AMartStage::RoadCm) / 2, double(AMartStage::RoadCm) / 2);
         Road[i]->SetActorLocation(P);
@@ -315,11 +466,16 @@ void AMartFilm::Tick(float Dt) {
     const auto& Cut = Reel.cuts[C];
     const bool bFresh = C != Shown;
     if (bFresh) {
-        if (Shown < 0 || Reel.cuts[Shown].place != Cut.place) { Hush(); Stage->Power(Cut.place != EPlace::Store); }
+        if (Shown < 0 || Reel.cuts[Shown].place != Cut.place) { Hush(); if (!bV4) Stage->Power(Cut.place != EPlace::Store); }
         Shown = C;
         if (PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
     }
-    if (!Cut.dark) {
+    if (!Cut.dark && bV4) {
+        for (int32 i = 0; i < 5; ++i) Move4(i, Cut.place, bFresh, Dt);
+        Frame4(C, bFresh ? 0 : FMath::Max(.001f, Clock - Cut.start));
+        Arrange4(Cut.place);
+        Light4(Cut.place);
+    } else if (!Cut.dark) {
         for (int32 i = 0; i < 5; ++i) Move(i, Cut.place, Dt);
         Frame(Cut, bFresh ? 0 : FMath::Max(.001f, Clock - Cut.start));
         Arrange(Cut.place);

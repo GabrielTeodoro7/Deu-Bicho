@@ -39,6 +39,7 @@ public:
     struct FReach { int32 What = -1; const TCHAR* Name = TEXT(""); const TCHAR* Verb = TEXT(""); };
     FReach Reach(const AMartRaccoon& Who, const FVector& Eye, const FVector& Way) const;
     static const TCHAR* GestureClip(int32 Which);
+    static void Converse(AActor* Host, uint8 Which); // every machine: deubicho::Talks out of the mouths of whoever plays those two
     static constexpr int32 Gestures = 6;
     UFUNCTION(NetMulticast, Reliable) void Chat(uint8 Which);
 private:
