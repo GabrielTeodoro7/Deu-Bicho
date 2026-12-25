@@ -36,6 +36,7 @@ Os botões do controle viram teclas em `AMartController::InputKey`; as dicas mud
 | Ver tudo | Tab | VOLTAR | sempre | segurar | no começo |
 | Microfone | N | VOLTAR + baixo | sempre | tocar | não |
 | Pausa | Esc ou P | MENU | sempre | tocar | não |
+| Brilho | pela pausa | pela pausa | sempre | tocar | não |
 | Sensibilidade / visão / câmera calma | [ ] / - = / M | pela pausa | sempre | tocar | não |
 
 O X tem uma ação por estado: caído usa o kit, arrastado debate-se, preso força. Fora disso não faz nada. As dicas saem de `AMartController::Offer`, que também decide o que o E faz.
@@ -54,8 +55,8 @@ O X tem uma ação por estado: caído usa o kit, arrastado debate-se, preso for�
 | Mesa: dividir | A D, Enter ou R | direcional, RB | `Table` |
 | Mesa: escolher | 1 a 9, L entrega lata | direcional e X | `Table` |
 
-## Estacionamento (`Park`)
-Enter pronto (direcional cima), 1 a 4 roupa (direita), 5 a 0 gestos (esquerda sorteia um), E usar (X), F lanterna ou faróis (Y), R carrinho ou rádio (RB), T entrar no carrinho (baixo), clique buzina (RT).
+## Estacionamento (antes da noite)
+É o começo do turno, no mesmo mapa. Andar, pular, lanterna (F), carrinho (R e T) e pausa como na tabela de cima; 5 a 0 gestos (direcional esquerdo sorteia um). Não há tecla de pronto: a porta do meio abre três segundos depois de todos chegarem perto dela. Usar, pegar e arremessar ficam desligados até a noite começar.
 
 ## Consertado nesta rodada
 - V e o direcional trocavam para a câmera de fora. Não existe mais essa tecla.
@@ -64,4 +65,4 @@ Enter pronto (direcional cima), 1 a 4 roupa (direita), 5 a 0 gestos (esquerda so
 - A dica ficava na tela para sempre a 28%. Agora some em 4 s e volta quando muda.
 
 ## Console, só para teste
-`Planta` (só no título: voa pela loja vazia; WASD, Q E, Shift, 1 2 3 andar, Esc), `Noite N`, `Ir X Y` (linha + 44 por andar), `Olhar`, `Evento N`, `Susto N`, `Isca`, `Filmar`, `Prova Nome`, `Cinema N`, `Cena N`, `Mesa N`, `Piloto`, `Presagio N`.
+`Planta` (só no título: voa pela loja vazia; WASD, Q E, Shift, 1 2 3 andar, Esc), `Noite N`, `Ir X Y` (linha + 44 por andar), `Olhar`, `Evento N`, `Susto N`, `Isca`, `Filmar`, `Prova Nome`, `Cinema N`, `Cena N`, `Mesa N`, `Piloto`, `Presagio N`, `Bicho 1-6` (um dos monstros novos entra na sua frente e faz os sete clipes), `gamma N`.

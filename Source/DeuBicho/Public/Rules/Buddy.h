@@ -161,7 +161,7 @@ private:
     if (spill>=0 && visible(spill)) { seen[spill]=1; spill=-1; }
     for (int i=0;i<loot.Count;++i) {
       const auto& item=loot.Items[i];
-      if (item.State==ELootState::World && visible(item.Cell) && item.Cell!=HappyMart::Exit) { seen[item.Cell]=item.bHeavy ? 3 : 2; if (item.Cell!=item.Id) spill=item.Cell; }
+      if (item.State==ELootState::World && visible(item.Cell) && item.Cell!=HappyMart::Exit && item.Cell!=HappyMart::Drop) { seen[item.Cell]=item.bHeavy ? 3 : 2; if (item.Cell!=item.Id) spill=item.Cell; }
     }
   }
   void Obey() {
@@ -247,9 +247,29 @@ private:
     goal=c;
   }
 
+  // One of the creatures is warning this very raccoon, in plain view: out of its reach and out of its sight, whichever is closer.
+  int Dodge(const HappyMart& m,const Dock::FFloor& floor) {
+    for (int k=0;k<Beasts;++k) {
+      const Beast& b=m.Of(k);
+      if (!b.Hunting() || b.mark!=self || b.act==EBeastAct::Hold || Walker::Gap(here,b.body)>1300 || !floor.Clear(cell,b.guard)) continue;
+      if (b.act==EBeastAct::Warn && b.full-b.timer<Trait().react) continue; // it takes a moment
+      const auto& mine=floor.Route(cell);
+      int best=-1,top=-9999;
+      Around(cell,6,[&](int c) {
+        if (!Reach(c) || Corner(c) || mine.Distance[c]>8 || Taken(g0(m),c)) return;
+        const int score=(floor.Clear(c,b.guard) ? 0 : 14)+3*std::min(8,Dock::Manhattan(c,b.guard))-3*mine.Distance[c]+(c==goal ? 4 : 0);
+        if (score>top) { top=score; best=c; }
+      });
+      return best;
+    }
+    return -1;
+  }
+  static const FHeistSession& g0(const HappyMart& m) { return m.State(); }
+
   // Immediate danger beats any order.
   bool Reflex(const HappyMart& m,const Dock::FFloor& floor) {
     const auto& g=m.State();
+    if (const int c=Dodge(m,floor); c>=0) { Set(EBuddyTask::Evade,c); calmAt=now+20; return true; }
     const bool running=task==EBuddyTask::Flee || task==EBuddyTask::Evade;
     const double gap=Walker::Gap(here,fiscal.at);
     const bool line=fiscal.cell>=0 && floor.Clear(fiscal.cell,cell);
@@ -298,15 +318,23 @@ private:
 
   void Choose(const HappyMart& m,const Dock::FFloor& floor) {
     const auto& g=m.State();
+    // Before the night: by the middle door, each in its own place, then straight in.
+    if (m.Gate()==HappyMart::EGate::Gather || (m.Gate()==HappyMart::EGate::Enter && Dock::Outside(cell))) {
+      patient=lure=-1;
+      Set(EBuddyTask::Follow,Dock::At(0,27+self,m.Gate()==HappyMart::EGate::Gather ? Dock::Front : Dock::Front-2));
+      return;
+    }
     const bool lit=g.Power.powered(C::Lights);
+    // A friend in the Cart's teeth: a tug is enough, and it is quick.
+    for (int i=0;i<g.Humans;++i) if (i!=self && m.HeldBy(i)>=0 && Reach(g.Crew[i].cell) && way.Distance[g.Crew[i].cell]<14) { patient=-1; Set(EBuddyTask::Rescue,g.Crew[i].cell); return; }
     patient=Patient(g);
     const int locked=Locked(g);
     if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && order!=EBuddyOrder::Wait && order!=EBuddyOrder::Hide && (order==EBuddyOrder::Help || First(g,locked)))
       if (const int c=Key(m,g,locked); c!=locked) { patient=-1; Set(EBuddyTask::Unlock,c); Say(EBuddySay::Helping); return; }
     lure=locked>=0 && patient<0 && Aware(fiscal,60) && !fiscal.angry && m.Tosses(self)>0 && Dock::Manhattan(fiscal.cell,locked)<=4 ? Decoy(floor,locked) : -1;
     // The cage does not kill. What he has on his back gets home first, unless the way there is the long one.
-    if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && g.Bags[self].Carried>0 && Reach(HappyMart::Exit) &&
-        (patient<0 || way.Distance[HappyMart::Exit]<=way.Distance[locked])) { patient=-1; Set(EBuddyTask::Deliver,HappyMart::Exit); return; }
+    if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && g.Bags[self].Carried>0 && Reach(HappyMart::Drop) &&
+        (patient<0 || way.Distance[HappyMart::Drop]<=way.Distance[locked])) { patient=-1; Set(EBuddyTask::Deliver,HappyMart::Drop); return; }
     if (patient>=0) { Set(EBuddyTask::Rescue,g.Crew[patient].cell); Say(EBuddySay::Helping); return; }
     if (locked>=0 && lure<0 && order!=EBuddyOrder::Wait && order!=EBuddyOrder::Hide && Aware(fiscal,40) && Dock::Manhattan(fiscal.cell,locked)<=4 && First(g,locked))
       if (const int c=Lurk(floor,locked); c>=0) { Set(EBuddyTask::Follow,c); return; }
@@ -315,7 +343,7 @@ private:
     switch (g.Valid(leader) && g.Crew[leader].state==S::Dead ? EBuddyOrder::Auto : order) {
       case EBuddyOrder::Wait: Set(EBuddyTask::Wait,post); return;
       case EBuddyOrder::Hide: if (Burrow(m)) return; Say(EBuddySay::CantReach); break;
-      case EBuddyOrder::Leave: if (Reach(HappyMart::Exit)) { Set(EBuddyTask::Leave,HappyMart::Exit); return; } break;
+      case EBuddyOrder::Leave: Set(EBuddyTask::Leave,Reach(HappyMart::Exit) ? HappyMart::Exit : HappyMart::Drop); return;
       case EBuddyOrder::Loot: if (Fetch(g,false)) return; Say(EBuddySay::CantReach); break;
       case EBuddyOrder::Help:
         if (!lit && Reach(HappyMart::Switch)) { Set(EBuddyTask::Power,HappyMart::Switch); return; }
@@ -444,7 +472,7 @@ private:
     int best=-1,least=0;
     const auto consider=[&](int c) {
       const bool look=!seen[c] && Dock::FFloor{}.Tile(c)=='L';
-      if ((!look && seen[c]<2) || !Reach(c) || LockerIn(c)>=0 || c==HappyMart::Exit) return;
+      if ((!look && seen[c]<2) || !Reach(c) || LockerIn(c)>=0 || c==HappyMart::Exit || c==HappyMart::Drop) return;
       if (c==HappyMart::Security && !g.Evidence) return; // Use would copy the tape there, and that is the player's call
       if (seen[c]==3 && bag.Carried>0) return;
       const bool roams=order==EBuddyOrder::Auto; // told to help, it stays close
@@ -458,9 +486,9 @@ private:
       Set(EBuddyTask::Loot,best);
       return true;
     }
-    if (bag.Carried<=0 || !Reach(HappyMart::Exit)) return false;
+    if (bag.Carried<=0 || !Reach(HappyMart::Drop)) return false;
     if (full) Say(EBuddySay::Full);
-    Set(EBuddyTask::Deliver,HappyMart::Exit);
+    Set(EBuddyTask::Deliver,HappyMart::Drop);
     return true;
   }
   bool Closer(const FHeistSession& g,int c) const {
@@ -470,7 +498,7 @@ private:
   // A place of its own, 1.4 to 3.2 m from the player and in sight of them.
   void Escort(const HappyMart& m,const Dock::FFloor& floor) {
     const auto& g=m.State();
-    if (!Led(g)) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : cell); return; }
+    if (!Led(g)) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : Reach(HappyMart::Drop) ? HappyMart::Drop : cell); return; }
     const int friendly=g.Crew[leader].cell;
     const Point them=m.Stands(leader);
     int best=-1,least=0;
@@ -511,7 +539,7 @@ private:
     Settle(out);
     switch (task) {
       case EBuddyTask::Loot: if (seen[cell]>1) Ask(out,Cmd::Use); else plan=0; break;
-      case EBuddyTask::Deliver: case EBuddyTask::Leave: if (bag.Carried>0) Ask(out,Cmd::Use); break;
+      case EBuddyTask::Deliver: case EBuddyTask::Leave: if (bag.Carried>0 && cell==HappyMart::Drop) Ask(out,Cmd::Use); break;
       case EBuddyTask::Power: if (!g.Power.powered(C::Lights)) Ask(out,Cmd::Use); else plan=0; break;
       case EBuddyTask::Unlock: Ask(out,Cmd::Use); break;
       case EBuddyTask::Tape: if (!g.Evidence) Ask(out,Cmd::Use); else plan=0; break;
@@ -574,7 +602,7 @@ private:
   // Its own spot inside the cell. Four raccoons fit on the dock without standing on each other.
   void Settle(FBuddyMove& out) {
     Point to=Walker::Centre(cell);
-    if (cell==HappyMart::Exit) to={to.x+(self%2?45:-45),to.y+(self/2?45:-45)};
+    if (cell==HappyMart::Exit || cell==HappyMart::Drop) to={to.x+(self%2?45:-45),to.y+(self/2?45:-45)};
     still=now;
     anchor=here;
     if (Walker::Gap(here,to)<5) return;

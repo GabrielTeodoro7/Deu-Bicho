@@ -20,8 +20,7 @@ static void reflexes() {
       bot.Start(1,K(k),seed);
       bot.Order(O::Wait);
       for (int t=0;t<60;++t) { obey(m,1,bot.Think(m)); m.Tick(.05); }
-      Dock::FFloor f;
-      if (m.DoorClosed()) f.ClosedDoor=M::Door;
+      const Dock::FFloor f=m.Map();
       const int cell=m.State().Crew[1].cell;
       M other=m;
       for (int c=0;c<Dock::Count;++c) if (f.Clear(cell,c) && Dock::Manhattan(cell,c)==2) { body(other).guard=c; body(other).body=M::Centre(c); }
@@ -87,7 +86,7 @@ static void orders() {
       }
       if (what==O::Hide && t==399) hidden=m.Hidden(1) && m.Hidden(2) && m.Hidden(3);
       lit|=what==O::Help && m.State().Power.powered(M::C::Lights);
-      out|=m.State().Crew[1].cell==M::Exit;
+      out|=m.State().Crew[1].cell==M::Drop; // the front is locked until the job is done: by the middle door
       m.Tick(.05);
     }
     hid+=hidden; power+=lit; tape+=what==O::Help && m.State().Evidence; dock+=what==O::Leave && out;

@@ -25,9 +25,12 @@ def pele(saida, nome, c, W, B, clipes):
             R = np.stack([X@np.asarray(p.get(n, (np.eye(3), 0))[0], np.float64)@X.T for p, _ in ps]); Q_ = quat(R)
             for k in range(1, len(ps)): Q_[k] *= 1 if Q_[k]@Q_[k-1] >= 0 else -1
             d = np.stack([y(A(*p.get(n, (0, (0, 0, 0)))[1])) for p, _ in ps]); d = d+(np.stack([y(A(*z)) for _, z in ps]) if n == 'raiz' else 0)
+            if np.abs(np.abs(Q_[:, 3])-1).max() < 1e-7 and np.abs(d).max() < 1e-7: continue   # osso que nao se mexe nao ganha trilha: a trilha levaria o tamanho deste corpo para os outros tres
             for arr, tipo, cam in ((Q_.astype('<f4'), 'VEC4', 'rotation'), ((d+np.float32(nd[i]['translation'])).astype('<f4'), 'VEC3', 'translation')):
                 if modo == 'STEP' and np.ptp(arr, 0).max() < 1e-7: continue
                 sam.append(dict(input=ti, output=put(arr, tipo, 5126), interpolation=modo)); ch.append(dict(sampler=len(sam)-1, target=dict(node=i, path=cam)))
+        for n in {k for p, _ in ps for k in p.get('_esc', {})}:   # escala uniforme opcional por osso: pose['_esc'] = {osso: k}
+            k = np.array([p.get('_esc', {}).get(n, 1.) for p, _ in ps]); sam.append(dict(input=ti, output=put(np.repeat(k[:, None], 3, 1).astype('<f4'), 'VEC3', 5126), interpolation=modo)); ch.append(dict(sampler=len(sam)-1, target=dict(node=nm.index(n), path='scale')))
         anims.append(dict(name=clipe, channels=ch, samplers=sam))
     while len(b) % 4: b.append(0)
     j = json.dumps(dict(asset=dict(version='2.0', generator='DEU BICHO! Gabriel Teodoro / GATEON Games'), scene=0, scenes=[dict(nodes=[0, len(nd)-1])], nodes=nd, meshes=[dict(name='SK_'+nome, primitives=prim)], skins=[skin], animations=anims, materials=mats, accessors=ac, bufferViews=bv, buffers=[dict(byteLength=len(b))])).encode(); j += b' '*(-len(j) % 4)

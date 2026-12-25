@@ -63,7 +63,7 @@ class Bicho:
             for p in m['primitives']:
                 a = p['attributes']; mt = g.j['materials'][p['material']]['name']; C = f32(g.ac(a['COLOR_0'])[:, :3]).copy()
                 if h < 4 and 'tecido' in mt: r = np.clip((C[:, 0]*.38-C[:, 1:].max(1))*45, 0, 1)[:, None]; C = f32(C*(1-r)+np.float32(MOLETOM[h])*C[:, :1]*1.15*r)
-                if h == 4: C = f32(C*.16)               # so vulto
+                if h == 4: C = C*0                      # so vulto
                 s.P.append((f32(g.ac(a['POSITION'])), i32(g.ac(a['JOINTS_0'])), f32(g.ac(a['WEIGHTS_0'])), i32(g.ac(p['indices'])).reshape(-1, 3), C, 1.1 if 'olho' in mt and h < 4 else .5 if 'luz' in mt else 0.))
     def zera(s): s.giro = s.sobe = None; s.m = None; s.t = None
     def pose(s, camadas, m, alvo, dt, pisca, boca, chao, face, cola):
@@ -117,7 +117,7 @@ class Lugar:
             for p in c['pecas']:
                 if p['peca'][3:] in ('Ervilha', 'Moeda', 'Calculadora'): continue
                 (anda if p.get('etiqueta') == 'RuaAnda' else fixo).append((glb('Cozinha' if nome == 'Kitchen' else 'Rua').peca(p['peca']), [v/100 for v in p['pos']], p['yaw'], un))
-            s.fixo, s.corre = junta(fixo), [(a[1], junta([(a[0], (a[1][0], 0, a[1][2]), a[2], un)])) for a in anda]; k = 1.15 if nome == 'Kitchen' else 1.5; s.luzes = [(l['nome'], *gl([v/100 for v in l['pos']]), *(np.float32(l['cor'])*l['forca_relativa']*k), .62 if nome == 'Kitchen' else 3.4) for l in c['luzes']]
+            s.fixo, s.corre = junta(fixo), [(a[1], junta([(a[0], (a[1][0], 0, a[1][2]), a[2], un)])) for a in anda]; k = 1.15 if nome == 'Kitchen' else .55; s.luzes = [(l['nome'], *gl([v/100 for v in l['pos']]), *(np.float32(l['cor'])*l['forca_relativa']*k), .62 if nome == 'Kitchen' else 3.4) for l in c['luzes']]
             if nome == 'Kitchen': s.amb = (.16, .115, .085)
         else:                                        # Store: o mercado grande, montado pelo proprio Content/Python/mercado.py
             sys.path.insert(0, str(RAIZ/'Content/Python')); import mercado as K
@@ -128,7 +128,7 @@ class Lugar:
             cor = dict(Teto=(.02, .022, .026), Rodape=(.10, .012, .012), Viga=(.035, .038, .042), Muro=(.05, .05, .052), Agua=(.006, .01, .01), **K.FORA)
             for n, x, y, z, a, b, c in pl.cubos:
                 if n != 'Vidro' and y+b > 56 and x+a > 15 and x-a < 105 and z > -1 and z < 12: l.append((caixa((x, y, z), (a, b, c), cor.get(n, (.07, .075, .07))), (0, 0, 0), 0, un))
-            s.fixo, s.corre = junta(l), []; s.luzes = [(n, *gl((x, y, z)), *(np.float32(c)*f*.00016), 3.2) for n, x, y, z, c, f, *_ in pl.luzes if y > 58 and 20 < x < 100]; s.luzes += [('Neon', x, 5., 75.8, 1.7, .10, .07, 2.6) for x in (46, 53, 60, 67, 74)]+[('LojaDentro', x, 3., 69., .85, .80, .60, 2.4) for x in (40, 50, 60, 70, 80)]; s.nev = (.006, .008, .014, .012); s.amb = (.055, .070, .115)
+            s.folha = [(junta([(acha('Folha'), (0, 0, 0), 0, (w/2, 1, 1))]), x, d) for _, x, w, d in pl.folhas]; s.fixo, s.corre = junta(l), []; s.luzes = [(n, *gl((x, y, z)), *(np.float32(c)*f*.00016), 3.2) for n, x, y, z, c, f, *_ in pl.luzes if y > 58 and 20 < x < 100]; s.luzes += [('Neon', x, 5., 75.8, 1.7, .10, .07, 2.6) for x in (46, 53, 60, 67, 74)]+[('LojaDentro', x, 3., 69., .85, .80, .60, 2.4) for x in (40, 50, 60, 70, 80)]; s.nev = (.006, .008, .014, .012); s.amb = (.040, .055, .095)
 VAN = [('VanCasco', (0, 0, 0), 0), ('VanPortaE', (.834, .92, .36), 0), ('VanPortaD', (-.834, .92, .36), 0), ('VanMala', (0, -1.8, 1.62), 0), ('VanVolante', (.38, .86, .845), 0), ('VanRoda', (.7, 1.3, .29), 0), ('VanRoda', (-.7, 1.3, .29), 180), ('VanRoda', (.7, -1.12, .29), 0), ('VanRoda', (-.7, -1.12, .29), 180)]
 # ---------------------------------------------------------------- filme
 def onde(l, t, ini):                                 # pos, face e clipe de quem anda: [{em, dura, ate, clipe, face}]
@@ -149,11 +149,13 @@ class Filme:
     def peca(s, nome):
         if nome not in s.pc: s.pc[nome] = junta([(acha(n), p, g, (1, 1, 1)) for n, p, g in VAN]) if nome == 'Van' else junta([(acha(nome), (0, 0, 0), 0, (1, 1, 1))])
         return s.pc[nome]
-    def quadro(s, t, dt=1/12):
+    def quadro(s, t, dt=1/12, so_pose=False):
         p = [q for q in s.d['planos'] if q['t'] <= t+1e-6][-1]; T = t-p['t']; W, H = s.W, s.H
-        if p['lugar'] == 'Black': return np.zeros((H, W, 3), np.uint8), p
-        L = s.lug.setdefault(p['lugar'], None) or s.lug.__setitem__(p['lugar'], Lugar(p['lugar'])) or s.lug[p['lugar']]; novo = s.ult != p['id']; s.ult = p['id']; bi = {}; desenhos = [(*q, None) for q in L.fixo]
-        for (x, y, z), m in L.corre: yy = (y/1-9*t+24) % 48-24; desenhos += [(V+np.float32([0, 0, yy]), *r, None) for V, *r in m]
+        if p['lugar'] == 'Black' and not so_pose: return np.zeros((H, W, 3), np.uint8), p
+        L = None if so_pose else s.lug.setdefault(p['lugar'], None) or s.lug.__setitem__(p['lugar'], Lugar(p['lugar'])) or s.lug[p['lugar']]; novo = s.ult != p['id']; s.ult = p['id']; bi = {}; desenhos = [(*q, None) for q in L.fixo] if L else []
+        for (x, y, z), m in L.corre if L else (): yy = (y/1-9*t+24) % 48-24; desenhos += [(V+np.float32([0, 0, yy]), *r, None) for V, *r in m]
+        ab = next((float(np.interp(T, *zip(*z['portas']))) if z is p else z['portas'][-1][1] for z in reversed(s.d['planos'][:s.d['planos'].index(p)+1]) if 'portas' in z), 1.)
+        for k, (m, x, d_) in enumerate(getattr(L, 'folha', [])): o_ = ab if k in (2, 3) else 0.; desenhos += [(V+np.float32([x+d_*(1-o_), 0, 74.17]), *r, None) for V, *r in m]
         falando = {f['quem']: (a, f) for a, f in s.falas if a <= t < a+f['dura']}; pos0 = {}
         for n, e in p['elenco'].items(): q, f, a = onde(e.get('anda', []), T, e); q[2] += .265 if p['lugar'] == 'Street' else 0; pos0[n] = q, f, a
         for n, e in p['elenco'].items():
@@ -165,16 +167,17 @@ class Filme:
             al = None if ol is None else gl(s.alvo(p, ol, pos0, bi)); pi = [0, 0]
             for v in e.get('piscadas', []): u = T-v; k = np.interp(u, [-.05, 0, .06, .17], [0, 1, 1, 0]); k2 = np.interp(u-.02, [-.05, 0, .06, .17], [0, .94, .94, 0]); pi = [max(pi[0], k), max(pi[1], k2)]
             fa = falando.get(n); v = s.voz(fa[1]['som']) if fa else None; bo = .30*float(v[min(len(v)-1, int((t-fa[0])*100))]) if fa else 0.; b.pose(cam, MASC[ex['expressao']]*ex['intensidade'], al, dt, pi, bo, gl(q), f, None); bi[n] = b
-            for V, J, Wt, F, C, br in b.P: o = np.empty_like(V); s.lib.pele(len(V), p_(V), p_(J), p_(Wt), p_(b.M), p_(o)); desenhos.append((o, F, C, None, None, br, None))
+            for V, J, Wt, F, C, br in () if so_pose else b.P: o = np.empty_like(V); s.lib.pele(len(V), p_(V), p_(J), p_(Wt), p_(b.M), p_(o)); desenhos.append((o, F, C, None, None, br, None))
+        if so_pose: s.bis = bi; return None, p
         for a in p['aderecos']:
             if not a['em'] <= T < a.get('some', 1e9): continue
             m = s.peca(a['peca'])
-            if 'osso' in a: Q = bi[a['quem']].W[bi[a['quem']].ix[a['osso']]]; R = Q[:3, :3]@np.float32(Ro.from_euler('XYZ', a.get('vira', (0, 0, 0)), degrees=True).as_matrix()); o = Q[:3, 3]+Q[:3, :3]@np.float32(a.get('cm', (0, 0, 0)))/100
+            if 'osso' in a: Q = bi[a['quem']].W[bi[a['quem']].ix[a['osso']]].copy(); Q[:3, :3] /= np.linalg.norm(Q[:3, :3], axis=0); R = Q[:3, :3]@np.float32(Ro.from_euler('XYZ', a.get('vira', (0, 0, 0)), degrees=True).as_matrix()); o = Q[:3, 3]+Q[:3, :3]@np.float32(a.get('cm', (0, 0, 0)))/100
             else: u = min(1., (T-a['em'])/a['dura']) if a.get('dura') else 1.; u = 1-(1-u)**2 if a.get('suaviza') == 'freia' else u; b_ = a.get('ate', a['de']); o = gl([x+(y-x)*u for x, y in zip(a['de'], b_)]); o[1] += a.get('arco', 0)*4*u*(1-u); g = a.get('giro', 0); R = giro(g+(a.get('giro2', g)-g)*u); r = a.get('deita'); R = R if r is None else R@np.float32(Ro.from_euler('x', r[0]+(r[1]-r[0])*u, degrees=True).as_matrix())
             desenhos += [(f32(V@R.T+o), *r_, None) for V, *r_ in m]
         c = p['camera']; u = liso(c.get('parada_ate', 0), p['dura'], T) if c.get('suaviza') != 'reta' else T/p['dura']; mi = lambda a, b: gl([x+(y-x)*u for x, y in zip(c[a], c[b])]); o, m = mi('pos', 'pos_fim'), mi('mira', 'mira_fim'); tr = c.get('treme', 0); m = m+np.float32([math.sin(T*17), math.sin(T*21), 0])*.012*tr
         f = (m-o)/np.linalg.norm(m-o); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); cam = f32(np.r_[o, r, np.cross(r, f), f, W/2/math.tan(math.radians(c['fov_h']/2))]); Z = np.zeros((H, W), np.float32); Gb = np.zeros((H, W, 7), np.float32)
-        lz = p.get('luz', {}); fat = lambda n: next((float(np.interp(T, *zip(*v))) if isinstance(v, list) else v for k, v in lz.items() if k != 'extra' and k in n), 1.); lj = fat('LojaDentro')
+        lz = p.get('luz', {}); fat = lambda n: next((float(np.interp(T, *zip(*v))) if isinstance(v, list) else v for k, v in lz.items() if k != 'extra' and k in n), 1.);
         for V, F, C, U, X, br, _ in desenhos: V = f32(V); s.lib.desenha(len(F), p_(F), p_(V), p_(C), p_(U), p_(X), X.shape[1] if X is not None else 0, X.shape[0] if X is not None else 0, ctypes.c_float(br*(lz.get('emissivo', 1) if br > 2 else 1)), p_(cam), W, H, p_(Z), p_(Gb))
         li = [(*l[1:4], *(np.float32(l[4:7])*fat(l[0])), l[7]) for l in L.luzes]+[(*gl(e['pos']), *e['cor'], e['alcance']) for e in lz.get('extra', []) if e.get('de', 0) <= T < e.get('ate', 1e9)]; k = o; li = sorted(li, key=lambda l: np.linalg.norm(np.float32(l[:3])-k))[:22]; Ls = f32(li); S = f32([(*gl(q[:2]+[max(q[2]-(.265 if p['lugar'] == 'Street' else 0), 0)]), .34 if n != 'Fiscal' else .5) for n, (q, _, _) in pos0.items()] or [(0, -9, 0, 1)]); out = np.empty((H, W, 3), np.float32); am = f32(np.float32(L.amb)*lz.get('ambiente', 1)); nv = f32(L.nev); s.lib.luz(p_(cam), W, H, p_(Z), p_(Gb), len(Ls), p_(Ls), len(S), p_(S), p_(am), p_(nv), p_(out))
         im = (np.clip(1-np.exp(-out*fat('exposicao')*(1 if 'exposicao' in lz else 2.6)), 0, 1)**(1/2.2)*255).astype(np.uint8); s.bis = bi; s.cam = cam; return im, p
@@ -217,7 +220,8 @@ if __name__ == '__main__':
         for p in F.d['planos']:
             if len(sys.argv) > 3 and p['id'] not in sys.argv[3:]: continue
             for u in (.12, .5, .92):
-                for k in range(3 if u < .2 else 1): im, _ = F.quadro(p['t']+p['dura']*u, .3)
+                for k in range(2): F.quadro(p['t']+p['dura']*u, .3, True)
+                im, _ = F.quadro(p['t']+p['dura']*u, .01)
                 q.append(cv2.resize(veste(im, p, F, p['t']+p['dura']*u), (480, 270)))
         while len(q) % 6: q.append(q[0]*0)
         cv2.imwrite(sys.argv[2], np.vstack([np.hstack(q[i:i+6]) for i in range(0, len(q), 6)])[..., ::-1], [1, 86])

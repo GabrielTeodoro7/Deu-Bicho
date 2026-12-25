@@ -11,7 +11,7 @@ struct Mannequin : Walker {
   // .8 s to finish the blow, 25 s out of the store.
   static constexpr int Settle=6,Looming=50,Windup=8,Follow=16,Absence=500,Poses=6,Scent=9;
   static constexpr double Pace=260,Near=150,Lost=210,Swing=220,Distance=800;
-  static constexpr int Dock7=Dock::Planta::Van;
+  static constexpr int Dock7=Dock::Drop;
   // Grocery shelf ends and the toy aisle.
   static constexpr int Spots[]={Dock::At(0,16,15),Dock::At(0,19,19),Dock::At(0,16,24),Dock::At(0,50,24),Dock::At(0,54,25),Dock::At(0,57,28)};
   EMannequinAct act=EMannequinAct::Away;

@@ -38,3 +38,6 @@ O GLB passou em checagem estrutural (indices, pesos somando 1, quaternios unitar
 `python3 loja.py Loja.glb` gera as 55 pecas da loja e `python3 som_jogo.py Modelos` os cinco sons. Coloque `Loja.glb`, `Fiscal.glb` (`python3 exportar_fiscal.py Fiscal.glb 1`, com `pip install fast-simplification`), `Guaxinim.glb` e os `.wav` em `Modelos/`, na raiz do projeto, compile o modulo DeuBicho e rode `py mapa.py` no console do editor. O script le a grade de `DockFloor.h` e recria `/Game/Mapas/HappyMart`, apagando o que houver nesse mapa.
 
 Compilado e jogado no editor da Unreal 5.9 em 22/12/2026, com um jogador: andar, perseguicao, golpe, jaula, abrir a jaula, derrota, recomecar e a missao inteira ate a fuga perfeita. Sem teste de partida em rede ou jogo empacotado.
+
+## As criaturas novas
+`monstro.py` e a oficina (malha, pesos, cinematica, molas, pendulos, conferencia, GLB) e cada criatura e um arquivo: `python3 m_vigia.py Vigia.glb 1`, e o mesmo para `m_carrinho`, `m_caixa`, `m_ninhada`, `m_faxineiro` e `m_repositor`. Pede `pip install fast-simplification`. Todas trazem os clipes Parado, Andar, Correr, Aviso, Susto, Pegar e Procurar a 30 q/s. Carrinho (dentes, goela, lingua) e Caixa (luz acesa) usam escala de osso para esconder pecas.

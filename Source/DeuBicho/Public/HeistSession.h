@@ -18,7 +18,9 @@ enum class EPingKind : uint8 { Help, Danger, Objective };
 namespace deubicho {
 struct Tuning {
   double bleed = 40, revive = 3, hold = 3, grace = 15, vulnerable = 5;
+  bool lobby = false; // the night waits in the car park for everybody, see HappyMart::Gate
   int captive = -1; // who starts the night in the cage, -1 for nobody
+  bool creatures = true; // the six of Rules/Shifts.h and the virus
   bool soloKit = true, events = true; // events: the director may change the night
   bool Valid() const {
     for (double t : {bleed, revive, hold, grace, vulnerable})
@@ -124,6 +126,20 @@ struct FHeistSession {
       item.Owner=-1;
       item.Cell=Crew[m].cell;
     }
+  }
+  // One small thing out of the pack, onto the floor. False when there is nothing to take.
+  bool Pinch(int m) {
+    if (!Running() || !Valid(m) || Bags[m].bCarryingHeavy) return false;
+    for (int i=Loot.Count-1; i>=0; --i) {
+      auto& item=Loot.Items[i];
+      if (item.State!=ELootState::Carried || item.Owner!=m) continue;
+      Bags[m].Carried-=item.Value;
+      item.State=ELootState::World;
+      item.Owner=-1;
+      item.Cell=Crew[m].cell;
+      return true;
+    }
+    return false;
   }
   bool Ping(int m, EPingKind kind) {
     if (!Running() || !Valid(m) || !Crew[m].online || Crew[m].state==S::Dead ||

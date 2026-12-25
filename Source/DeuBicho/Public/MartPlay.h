@@ -33,6 +33,12 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     static AMartStage* Find(const UWorld* In);
     static constexpr double Ceiling = 498;
+    enum class EBeast : uint8 { Away, Idle, Walk, Run, Warn, Scare, Grab, Search };
+    static constexpr int32 Kinds = 6;
+    int32 Arrived = -1; // which of them has just come in, and what the clock said
+    double ArrivedAt = -99;
+    float ArrivedHour = 0;
+    static const TCHAR* BeastName(int32 Kind);
     int32 Walls = 0;
     // Rules centimetres to level centimetres and back, floors included. Only through DockFloor.h.
     static FVector World(double X, double Y) { return FVector(Dock::WorldX(X), Dock::WorldY(Y), Dock::WorldZ(Y)); }
@@ -87,6 +93,7 @@ public:
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UObject>> Furs; // strands and their bindings, so the packaged game brings them
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USkeletalMesh>> Paws; // forearms seen from his own eyes, fur in the mesh, one pair per raccoon
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Hair;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<USkeletalMesh>> Breeds; // by hero, all on the raccoon's skeleton
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Fiscal;
@@ -310,8 +317,9 @@ private:
     // The glass front: closed until the crew gathers, open while they go in, then shut for the night.
     void HangFront(); // the leaves mercado.py left aside become ones that slide, and every opening gets a lock
     void ShowFront(const AHappyMartState& State, float Dt);
-    struct FLeaf { FVector Open, Shut; };
+    struct FLeaf { FVector Open, Shut; bool bMiddle; };
     TArray<FLeaf> Runs;
+    TArray<bool> Mids; // which of the locks are of the middle door, the only one that ever opens
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Leaves;
     UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Locks;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Sign4; // the light of the sign over the door
@@ -332,6 +340,16 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> PaneMaterial;
     double NextFrame = 0;
     USkeletalMeshComponent* Monster(USkeletalMesh* Mesh, float Size);
+    // The monsters by table: one row in Beasts says how each looks, moves and sounds. A model that is not in the project yet is only a light and its noises.
+    void HireBeasts();
+    void ShowBeasts(const AHappyMartState& State, float Dt);
+    const UAnimSequence* BeastClip(int32 Kind, EBeast Act) const;
+    UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> BeastBody; // null where there is no model
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> BeastClips; // seven for each
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> BeastLamp;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Backlight; // behind whoever has just come in
+    struct FBeastSeen { FVector Pos = FVector::ZeroVector; float Yaw = 0; uint8 Act = 0; bool bCame = false; };
+    FBeastSeen BeastSeen[Kinds];
     void ShowItems(const AHappyMartState& State, float Dt);
 };
 

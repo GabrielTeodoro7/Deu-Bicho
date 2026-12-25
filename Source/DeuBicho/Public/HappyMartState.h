@@ -83,6 +83,16 @@ struct FMartLootView {
     UPROPERTY(BlueprintReadOnly) bool bDelivered = false;
 };
 
+// One of the monsters drawn by table, see Beasts in MartPlay.cpp.
+USTRUCT(BlueprintType)
+struct FMartBeastView {
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly) uint8 Kind = 0;
+    UPROPERTY(BlueprintReadOnly) uint8 Act = 0; // AMartStage::EBeast, 0 while he is not in the store
+    UPROPERTY(BlueprintReadOnly) FVector2D At = FVector2D::ZeroVector;
+    UPROPERTY(BlueprintReadOnly) float Yaw = 0;
+};
+
 USTRUCT(BlueprintType)
 struct FMartView {
     GENERATED_BODY()
@@ -110,6 +120,7 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) float PromoYaw = 0;
     UPROPERTY(BlueprintReadOnly) uint8 PromoAct = 0; // EPromoterAct
     UPROPERTY(BlueprintReadOnly) int32 PromoMark = -1; // who may take the sample now
+    UPROPERTY(BlueprintReadOnly) TArray<FMartBeastView> Beasts;
     UPROPERTY(BlueprintReadOnly) int32 Burp = -1;
     UPROPERTY(BlueprintReadOnly) float Hour = 23;
     UPROPERTY(BlueprintReadOnly) uint8 Call = 0; // loudspeaker, see ECall
@@ -153,9 +164,11 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) bool bEmergency = false;
     UPROPERTY(BlueprintReadOnly) bool bFuse = false;
     // The cage: any one of three ways opens it, see HappyMart::EWay.
-    UPROPERTY(BlueprintReadOnly) bool bWaiting = false; // in the car park: the night has not begun
-    UPROPERTY(BlueprintReadOnly) uint8 AtDoor = 0; // one bit for each who is at the door
-    UPROPERTY(BlueprintReadOnly) bool bSealed = false; // the doors are shut behind them
+    UPROPERTY(BlueprintReadOnly) bool bWaiting = false; // the night has not begun: in the car park, or on the way in
+    UPROPERTY(BlueprintReadOnly) uint8 Front = 2; // HappyMart::EGate: what the doors do
+    UPROPERTY(BlueprintReadOnly) uint8 AtDoor = 0; // one bit for each who is where he has to be: by the door, then inside
+    UPROPERTY(BlueprintReadOnly) float FrontLeft = 0; // countdown, or how long they wait for the last one
+    UPROPERTY(BlueprintReadOnly) bool bCounting = false;
     UPROPERTY(BlueprintReadOnly) uint8 LockWays = 0;
     UPROPERTY(BlueprintReadOnly) int32 CardHolder = -1; // -1: the card is still in the cold room
     UPROPERTY(BlueprintReadOnly) bool bHatchOpen = false; // the panel's shortcut into his office
@@ -187,6 +200,7 @@ public:
     UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food
     UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
     UFUNCTION(Exec) void Presagio(int32 What); // testing: one omen now
+    UFUNCTION(Exec) void Bicho(int32 Which); // testing: 1 to 6, one of the new monsters comes in and does everything it knows, three seconds each
     UPROPERTY() TObjectPtr<class AMartStage> Stage;
 private:
     friend class AHappyMartState;
@@ -240,6 +254,8 @@ public:
     UPROPERTY(Config) float Sensitivity = 1;
     UPROPERTY(Config) float ViewAngle = 82;
     UPROPERTY(Config) bool bCalmCamera = false;
+    UPROPERTY(Config) int32 Bright = 0; // -2 to 6, on top of the picture: for whoever cannot see in the dark
+    void SetBright();
     UPROPERTY(Config) bool bFewFlashes = false; // no strobing: lightning, lamps, torch
     UPROPERTY(Config) int32 Captions = 0; // 0 small, 2 large
     void Enter(); // host: from the car park into the store
@@ -247,8 +263,8 @@ public:
     double ParkedAt = 0;
     const TCHAR* Before4 = TEXT(""); // the thing in reach there, and what E does to it
     const TCHAR* Verb4 = TEXT("");
-    static constexpr int32 MenuRows = 13;
-    static constexpr int32 Manual = 8; // Manual: the row that shows every command
+    static constexpr int32 MenuRows = 14;
+    static constexpr int32 Manual = 9; // Manual: the row that shows every command
     bool bPad = false; // the last thing touched was a gamepad
     FString Key(const TCHAR* Which) const; // what that key is called on what he is holding
     FString Offer(bool& bLadder) const; // the one thing worth doing here, and whether it is taking hold of a ladder
@@ -321,6 +337,7 @@ public:
     void Pilot();
     void Finish(int32 Food);
     void Portend(int32 What);
+    void Parade(int32 Which, const FVector& Where, float Yaw);
     void Summon(int32 Event) { if (HasAuthority()) Mission.Summon(static_cast<deubicho::EEvent>(Event)); } // testing
     // Between nights, host only.
     void Deal(int32 ToDon);
@@ -352,12 +369,11 @@ private:
     void Glance();
     FVector2D Aside = FVector2D::ZeroVector; // where the one on the ceiling really hangs while he is over somebody
     void Haunt(float Dt);
-    // The car park. The clock of the rules stands still until everybody is at the central door.
+    // The car park. The rules say when the doors open; here the machine's ones pass the time.
     void Gather(float Dt);
     UFUNCTION(NetMulticast, Reliable) void Chat(uint8 Which); // deubicho::Talks
     deubicho::FSmallTalk Talk;
-    bool bWaiting = false;
-    float WaitAge = 0, Ripe = 0;
+    float WaitAge = 0, Parading = 0;
     double Restless[4] = {};
     int32 Whither[4] = {-1, -1, -1, -1};
     float NextOmen = 45, NextNote = 0;

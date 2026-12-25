@@ -38,9 +38,14 @@ struct Player {
     const auto route=[&](int c) -> const Dock::FRoute& { return f.Route(c); };
     if (m.Climbing(0)>0) return;
     if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8)) m.Do(0,A::Self); // with friends about he keeps quiet in there
-    const bool danger=m.Alert()==EFiscalState::Chase;
+    // A creature that has picked him counts as danger too, and that is who he runs from.
+    const deubicho::Beast* beast=nullptr;
+    for (int k=0;k<deubicho::Beasts;++k) if (const auto& b=m.Of(k); b.Hunting() && b.mark==0 && f.Clear(b.guard,me.cell)) beast=&b;
+    m.ShineOn(5,m.Of(5).mark==0 && beast==&m.Of(5) && deubicho::Walker::Gap(m.Stands(0),beast->body)<450); // light on the little ones
+    if (m.HeldBy(0)>=0) { if (t%8==0) m.Do(0,A::Self); return; }
+    const bool danger=m.Alert()==EFiscalState::Chase || beast;
     if (known<0) known=m.Guard();
-    int goal=M::Exit,friendly=-1;
+    int goal=g.Bags[0].Carried || m.Gate()!=M::EGate::Leave ? M::Drop : M::Exit,friendly=-1;
     if (how!=Human::Parked) {
       const bool dark=!g.Power.powered(M::C::Lights); // light only for the tape and for the dock
       if (!g.Evidence) goal=dark ? M::Switch : M::Security;
@@ -63,6 +68,7 @@ struct Player {
     // Same human limits as the rehearsal: .8 s to react, no sight through shelves, one bad turn in four.
     since=danger ? since+1 : 0;
     if (f.Clear(m.Guard(),me.cell) || t%60==0) known=m.Guard();
+    if (beast) known=beast->guard;
     if (!danger) refuge=-1;
     else if (since>16 && t%12==0) {
       luck=luck*1664525u+1013904223u;
@@ -89,13 +95,14 @@ struct Player {
     m.Place(0,here.x,here.y,pace,false);
     if (me.cell!=goal || refuge>=0) return;
     if (friendly>0) { if (g.Crew[friendly].helper<0) m.Do(0,A::Aid,friendly); }
-    else if (goal!=M::Exit || g.Bags[0].Carried) m.Do(0,A::Use);
+    else if (goal!=M::Exit && (goal!=M::Drop || g.Bags[0].Carried)) m.Do(0,A::Use);
   }
 };
 // What Unreal does with a decision. A cell in `cart` is blocked by something the rules know nothing about.
 static void obey(M& m,int b,const FBuddyMove& d,int cart=-1) {
   const auto& a=m.State().Crew[b];
   m.Lamp(b,d.lamp);
+  if (const auto& eggs=m.Of(5); eggs.mark==b && eggs.Hunting()) m.ShineOn(5,d.lamp && deubicho::Walker::Gap(m.Stands(b),eggs.body)<450 && m.Map().Clear(a.cell,eggs.guard));
   if (a.Standing() && !(m.Climbing(b)>0)) {
     const P here=m.Stands(b);
     const int to=M::CellAt({d.x,d.y});

@@ -24,7 +24,7 @@ static Night play(unsigned seed,bool flees,int night=1) {
     const Dock::FFloor f=m.Map();
     if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8)) m.Do(0,A::Self); // his steps have to fade first
     const bool danger=m.Alert()==EFiscalState::Chase;
-    int goal=M::Exit;
+    int goal=g.Bags[0].Carried || m.Gate()!=M::EGate::Leave ? M::Drop : M::Exit;
     // Light only when it is needed: for the tape, and to open the dock once the food is in.
     const bool dark=!g.Power.powered(M::C::Lights);
     if (!g.Evidence) goal=dark ? M::Switch : M::Security;
@@ -66,7 +66,7 @@ static Night play(unsigned seed,bool flees,int night=1) {
       else if (ladder && me.Standing()) m.Do(0,A::Climb);
       else {
         m.Place(0,here.x,here.y,pace,false);
-        if (me.cell==goal && refuge<0 && !(goal==M::Exit && !g.Bags[0].Carried)) m.Do(0,A::Use);
+        if (me.cell==goal && refuge<0 && goal!=M::Exit && !(goal==M::Drop && !g.Bags[0].Carried)) m.Do(0,A::Use);
       }
     }
     m.Tick(.05);

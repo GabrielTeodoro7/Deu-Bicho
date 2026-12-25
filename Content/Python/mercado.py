@@ -12,7 +12,20 @@ def ler(raiz):
     return dict(G=G, M=M, J=json.load(open(j, encoding='utf-8')), S=[(n, *map(int, r), int(c, 16)) for n, *r, c in re.findall(r'\{"([^"]+)",(\d),(\d+),(\d+),(\d+),(\d+),0x(\w+)\}', t)], L=[(int(a), int(b), n) for a, b, n in re.findall(r'\{(\d+),(\d+),"([^"]+)"\}', t)], A={k: int(v) for k, v in re.findall(r'(Card|Panel|Breaker|Cage|Van)=(\d+)', t)})
 # passagens que nao estao no mapa da parede. So cobrem celulas que a grade ja deixa livres: cortina nao barra ninguem, e o Fiscal cabe por baixo dos 3 m
 # nome, andar, celulas, bordas com cortina (celula, 'N' 'S' 'L' 'O'), onde fica o ninho e o giro dele, o que esta escrito na parede
-LUAR = 1.6                                             # quanto da propria cor aparece no escuro total (branco da camera fica perto de 10)
+# ================================================================ TOM: tudo o que clareia ou escurece a loja esta aqui. Mudou um numero, rode py mapa.py: os materiais trocam de nome sozinhos
+# A exposicao, a vinheta e a lanterna sao do jogo (C++). Escureca de um lado so.
+TOM = dict(
+    luar=.95,                                          # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
+    luar_predio=1.25,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
+    luar_patio=1.5, placas=3.4,                        # asfalto; brilho das placas
+    poca=(5200, 1150, 40), quente=(1., .70, .40),      # lampada comum: forca, alcance em cm, meio angulo do cone; cor
+    falha=(4200, 1050, 46),                            # a que falha, uma por setor: continua acesa sem energia
+    cinza=.42,                                         # 0 = luz do setor na cor pura, 1 = branca. Era 0: o piso ficava verde-neon
+    nevoa=(.70, (.030, .042, .055)),                   # densidade de cada bolha de 22 m e a cor que ela mesma emite: o fundo fica mais claro que o vulto
+    poste=(11000, 1900, 58), lua=32000, marquise=4200, fachada=3000, recorte=2400)
+# marco = o que se reconhece de longe e nao apaga com a energia: forca, alcance em cm, altura
+MARCOS = {'Planeta Ervilha': (2300, 1050, 1.8), 'Padaria': (3600, 1150, 2.4), 'Hortifrúti': (1500, 900, 3.4), 'Câmara fria': (3400, 1350, 4.6), 'Fliperama': (3000, 1200, 3.6), 'Sala do Fiscal': (2800, 1300, 4.0), 'Segurança': (1300, 850, 2.2), 'Gerador': (2400, 1100, 2.8), 'Caixa 07': (4200, 1500, 4.4), 'Bebidas': (3400, 1350, 2.2), 'Mirante': (1100, 900, 2.6)}
+# ================================================================
 FACHADA, RUA = 74., 76.6                               # face da loja para o estacionamento; daqui para fora chove
 DOCA = (8.3, 11.7, .85, 3.9)                           # vao no muro norte onde o caminhao encosta de re: x, x, z, z
 FORA = dict(Asfalto=(.014, .015, .018), Testa=(.16, .018, .018), Montante=(.05, .055, .06), Tinta=(.42, .41, .36), Meiofio=(.40, .28, .03), Mureta=(.12, .12, .115))
@@ -109,6 +122,7 @@ class Plano:
         cb('Meiofio', (x0+.1, RUA-.12, 0), (x1-.1, RUA, .010)); [cb('Tinta', (x, RUA+.2, 0), (x+.55, 79.2, .008)) for x in range(56, 65)]      # faixa de pedestre
         for x in range(17, 105, 3):
             if not 53 < x < 70: cb('Tinta', (x-.05, 78.4, 0), (x+.05, 84, .008))
+        s.encontro = (60, 80.4); p('PontoEncontro', *s.encontro, .010); assert all(s.t(0, int((s.encontro[0]+i)//C), int((s.encontro[1]+j)//C)) == '.' for i in (-1.5, 1.5) for j in (-1.5, 1.5)), 'ponto de encontro em cima de alguma coisa'
         # mundo em volta
         for a, b in (((-40, 74, -.4), (14, 88, -.03)), ((106, 74, -.4), (160, 88, -.03)), ((-40, 88, -.4), (160, 170, -.03)), ((-40, -30, -.4), (2, 74, -.03)), ((118, -30, -.4), (160, 74, -.03)), ((2, -30, -.4), (118, 2, -.03))): cb('Asfalto', a, b)
         [p('PatioRua', x, 91, 0) for x in (-4, 60, 124)]; [s.pecas.append(('PatioPredio'+'ABC'[k % 3], -30+k*13, 116+3*(k % 2), 0, 180, 1.55, 1.3, 1.5+.35*(k % 3))) for k in range(15)]; [p('Arvore'+'AB'[k % 2], x, yy, 0, k*70) for k, (x, yy) in enumerate(((10, 92), (24, 105.5), (47, 106), (75, 105), (97, 106), (111, 91), (8, 80), (111, 80)))]
@@ -216,17 +230,21 @@ class Plano:
             if tp == 'shelf': [s.peca('LuzPrateleira', q[0]*C+1, q[1]*C+1, ALT[f]+(0 if s.t(f, *q) == '#' else .95), 90) for q in cel if s.t(f, *q) == '#']
             if tp == 'till': [s.peca('Pendura%02d' % (32-32+(12, 0, 13, 20)[q[0] % 4]), q[0]*C+1, q[1]*C+1, ALT[f]+3.1) for q in cel[:1]]
     def iluminar(s):
-        marco = {'Planeta Ervilha': (3400, 1250, 1.8), 'Padaria': (6500, 1900, 2.8), 'Hortifrúti': (5200, 1800, 4.6), 'Câmara fria': (6000, 1900, 4.8), 'Fliperama': (5600, 1800, 4.4), 'Sala do Fiscal': (4600, 1700, 4.2), 'Segurança': (3600, 1400, 2.6), 'Gerador': (4600, 1500, 3), 'Caixa 07': (8200, 2100, 4.6), 'Bebidas': (7200, 2000, 3.6), 'Corredor de serviço': (3200, 1700, 4.8), 'Mirante': (3000, 1500, 3), 'Estacionamento': (15000, 2600, 5.2)}
+        """pocas isoladas: cada setor tem o seu marco ou uma lampada que falha (ficam sem energia) e, longe dela, lampadas comuns que jogam luz so para baixo"""
+        T = TOM; s.cones = {}; F = lambda *q: s.luzes.append((*q, False, False)); pura = {'Caixa 07': (1., .34, .16), 'Bebidas': (.74, .90, 1.), 'Padaria': (1., .52, .20)}
         for n, f, x1, y1, x2, y2, c in s.d['S']:
-            cor = [((c >> k & 255)/255)**2.2 for k in (16, 8, 0)]; m = max(cor); cor = tuple(round(.25+.75*v/m if n not in marco else v/m, 3) for v in cor); w, d = x2-x1, y2-y1; g = 3 if n == 'Caixa 07' else 1 if w*d < 110 else 2; F, r, z = marco.get(n, (7000 if f == 0 else 4400, 2000 if f == 0 else 1500, 5.2 if f == 0 else 3.2))
-            for k in range(g+(n == 'Corredor de serviço')*2): t = (k+.5)/(g+(n == 'Corredor de serviço')*2); x, y = (x1+w*t, (y1+y2)/2) if w >= d else ((x1+x2)/2, y1+d*t); s.luzes.append(('%s%d' % (n.replace(' ', ''), k), x*C, y*C+(3.6 if n == 'Planeta Ervilha' else 5.6 if n == 'Estacionamento' else 0), ALT[f]+z, {'Estacionamento': (1., .56, .22), 'Caixa 07': (1., .42, .20), 'Bebidas': (.74, .90, 1.)}.get(n, cor), F, r, n in ('Planeta Ervilha', 'Padaria', 'Sala do Fiscal', 'Câmara fria') and k == 0, n not in marco))
-            if n == 'Estacionamento': s.luzes[-2:] = [(q[0], (37, 83)[k], *q[2:]) for k, q in enumerate(s.luzes[-2:])]
-            if n not in marco: [s.peca('Luminaria', q[1], q[2], q[3]+.1) for q in s.luzes[-(g+(n == 'Corredor de serviço')*2):]]
-        s.luzes.append(('Fachada', 60, 79., 6.6, (1., .10, .07), 3800, 2400, False, False)); poste = (1., .56, .22)
-        s.luzes += [('Poste%d' % k, x, 86.6, 5.2, poste, 15000, 2600, False, False) for k, x in enumerate((20, 100))]+[('Marquise%d' % k, x, 76.4, 3.5, (1., .74, .50), 7000, 1700, False, False) for k, x in enumerate((34, 60, 86))]
-        s.luzes += [('Lua%d' % k, x, 99, 27, (.50, .68, 1.), 60000, 5200, False, False) for k, x in enumerate((36, 84))]      # canal proprio: so o patio e os predios a recebem, nunca o lado de dentro
-        s.luzes += [('Recorte%d' % k, x, 56, 3.4, (.42, .68, 1.), 5200, 1700, False, False) for k, x in enumerate((50.5, 69.5))]      # frio nos cantos da ervilha
-        assert len(s.luzes) <= 70, len(s.luzes)
+            if n == 'Estacionamento': continue
+            cor = [((c >> k & 255)/255)**2.2 for k in (16, 8, 0)]; cor = pura.get(n) or tuple(round(T['cinza']+(1-T['cinza'])*v/max(cor), 3) for v in cor); w, d = (x2-x1)*C, (y2-y1)*C; z = ALT[f]; no = lambda k: (x1*C+w*k, (y1+y2)*C/2) if w >= d else ((x1+x2)*C/2, y1*C+d*k); nome = n.replace(' ', '')
+            if n in MARCOS: m = MARCOS[n]; x, y = no(.5); s.luzes.append((nome+'0', x, y+(3.6 if n == 'Planeta Ervilha' else 0), z+m[2], cor, m[0], m[1], n in ('Planeta Ervilha', 'Padaria', 'Sala do Fiscal', 'Câmara fria'), False)); pontos = {'Caixa 07': (.14, .86), 'Planeta Ervilha': (), 'Mirante': ()}.get(n, (.86,) if w*d > 430 else ())
+            else: pontos = {'Corredor de serviço': (.12, .5, .88)}.get(n, (.2, .8) if w*d > 480 else (.5,))
+            for k, q in enumerate(pontos):
+                ruim = k == len(pontos)-1 and n != 'Planeta Ervilha'; m = T['falha' if ruim else 'poca']; x, y = no(q); h = 5.2 if f == 0 else 3.5; s.cones[nome+str(k+1)] = (m[2], ruim); s.luzes.append((nome+str(k+1), x, y, z+h, T['quente'] if ruim or f == 0 else (.80, .92, .86), m[0]*(1 if f == 0 else .6), m[1], False, not ruim)); s.peca('Luminaria', x, y, z+h+.1)
+        for k, x in enumerate((20, 37, 83, 100)): s.cones['Poste%d' % k] = (T['poste'][2], k == 3); F('Poste%d' % k, x, 86.4, 5.15, (1., .56, .22), T['poste'][0], T['poste'][1])
+        F('Fachada', 60, 79., 6.6, (1., .10, .07), T['fachada'], 2200); [F('Marquise%d' % k, x, 76.4, 3.5, (1., .74, .50), T['marquise'], 1100) for k, x in enumerate((40, 80))]
+        [F('Lua%d' % k, x, 99, 27, (.50, .68, 1.), T['lua'], 5200) for k, x in enumerate((36, 84))]             # canal proprio: so o patio e os predios a recebem, nunca o lado de dentro
+        [F('Recorte%d' % k, x, 56, 3.4, (.50, .70, 1.), T['recorte'], 1100) for k, x in enumerate((50.5, 69.5))]  # frio nos cantos da ervilha
+        assert len(s.luzes) <= 70, len(s.luzes); assert len({q[0] for q in s.luzes}) == len(s.luzes), 'luz com nome repetido'
+        for n, f, x1, y1, x2, y2, _ in s.d['S']: assert any(x1*C <= q[1] <= x2*C and y1*C <= q[2] <= y2*C and abs(q[3]-ALT[f]) < 7 and not q[8] for q in s.luzes), 'setor todo preto sem energia: '+n
     def confere(s):
         """a colisao gerada contra a grade: o que as regras abrem esta livre para o Chonky, o que elas fecham barra"""
         por = {}
@@ -263,6 +281,7 @@ def montar_mercado(importar, material):
     import unreal, random
     E = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); ML = unreal.MaterialEditingLibrary; P = unreal.MaterialProperty; V = unreal.Vector; A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); RAIZ = unreal.SystemLibrary.get_project_directory(); mundo = lambda x, y, z: V(20000+x*100, y*100, z*100); giro = lambda g, p=0: unreal.Rotator(roll=0, pitch=p, yaw=g)
     pl = Plano(RAIZ); unreal.log('MERCADO grade confere %s' % pl.confere()); A.destroy_actors([a for a in A.get_all_level_actors() if str(a.get_folder_path()).split('/')[0] == 'Mercado'])
+    import zlib; versao = '_%08x' % zlib.crc32(repr(sorted(TOM.items())).encode()); [E.delete_asset(q) for q in E.list_assets('/Game/Materiais', False) if re.search(r'/M_ME_(Cor|Rotulo2?|Placa\w*|PlacaLoja|Predio\d?|Asfalto)(_\w+)*\.', q) and versao not in q]      # tons antigos: o disco agradece
     M_ = lambda n: E.load_asset('/Game/Materiais/' + n); velhas = '/Game/Modelos/Mercado/Mercado/Textures'; glb = os.path.join(RAIZ, 'Modelos', 'Mercado.glb'); disco = os.path.join(RAIZ, 'Content', 'Modelos', 'Mercado', 'Mercado', 'StaticMeshes'); feito = max([os.path.getmtime(os.path.join(disco, f)) for f in os.listdir(disco)], default=0) if os.path.isdir(disco) else 0
     if feito < os.path.getmtime(glb) and E.does_directory_exist(velhas): unreal.log('MERCADO texturas velhas apagadas: %s' % E.delete_directory(velhas))      # a importacao troca as malhas e reaproveita a textura que achar
     me = importar('Mercado'); png = max((f for f in os.listdir(os.path.join(RAIZ, 'Modelos')) if f.startswith('MercadoPlacas_') and f.endswith('.png')), key=lambda f: os.path.getmtime(os.path.join(RAIZ, 'Modelos', f)))[:-4]; pm = importar(png, 'png'); loja = importar('Loja'); placa, rot = (next(a for a in l if isinstance(a, unreal.Texture2D) and k in a.get_name()) for l, k in ((pm, png), (loja, 'otulo'))); AMB = 'float3(.55, .74, 1.)*(.75 + .45*saturate(N.z))'
@@ -275,12 +294,12 @@ def montar_mercado(importar, material):
         if not ML.connect_material_property(x, '', prop): unreal.log_warning('MERCADO %s: %s nao ligou' % (m.get_name(), prop))
     def fecha_(m): [m.set_editor_property(k, True) for k in ('used_with_nanite', 'used_with_instanced_static_meshes')]; ML.recompile_material(m); E.save_loaded_asset(m); return m
     def ambiente(nome, tex, rugo, acesa=0.):           # so do mercado: a propria cor acende um fio de luar. Sem energia e sem lanterna ainda se ve a silhueta, e nao custa lampada
-        p = '/Game/Materiais/' + nome
+        nome += versao; p = '/Game/Materiais/' + nome
         if E.does_asset_exist(p): return E.load_asset(p)
         m = T.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); b, s = no(unreal.MaterialExpressionTextureSample if tex else unreal.MaterialExpressionVertexColor, 0), 'RGB' if tex else ''
         if tex: b.set_editor_property('texture', tex)
-        ML.connect_material_property(b, s, P.MP_BASE_COLOR); r = no(unreal.MaterialExpressionConstant, 500); r.set_editor_property('r', rugo); ML.connect_material_property(r, '', P.MP_ROUGHNESS); custom(m, no, 'return B*(%s*%.2f + %.2f);' % (AMB, LUAR, acesa), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 250, B=(b, s), N=(no(unreal.MaterialExpressionVertexNormalWS, 350), '')); return fecha_(m)
-    mats = {'cor': ambiente('M_ME_Cor', None, .5), 'rotulo': ambiente('M_ME_Rotulo2', rot, .4, .25), 'placa': ambiente('M_ME_Placa_' + png[-8:], placa, .5, 4.5), 'luz': M_('M_HM_Luz')}; [(m.set_editor_property('used_with_instanced_static_meshes', True), ML.recompile_material(m), E.save_loaded_asset(m)) for m in mats.values() if not m.get_editor_property('used_with_instanced_static_meshes')]; S = {a.get_name().replace('SM_', ''): a for a in loja if isinstance(a, unreal.StaticMesh)}; troca = {'M_HM_Cor': mats['cor'], 'M_HM_Rotulo': mats['rotulo'], 'M_HM_Placa': ambiente('M_ME_PlacaLoja', next(a for a in loja if isinstance(a, unreal.Texture2D) and 'laca' in a.get_name()), .5, 3.)}
+        ML.connect_material_property(b, s, P.MP_BASE_COLOR); r = no(unreal.MaterialExpressionConstant, 500); r.set_editor_property('r', rugo); ML.connect_material_property(r, '', P.MP_ROUGHNESS); custom(m, no, 'return B*(%s*%.2f + %.2f);' % (AMB, TOM['luar'], acesa), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 250, B=(b, s), N=(no(unreal.MaterialExpressionVertexNormalWS, 350), '')); return fecha_(m)
+    mats = {'cor': ambiente('M_ME_Cor', None, .5), 'rotulo': ambiente('M_ME_Rotulo2', rot, .4, .25), 'placa': ambiente('M_ME_Placa_' + png[-8:], placa, .5, TOM['placas']), 'luz': M_('M_HM_Luz')}; [(m.set_editor_property('used_with_instanced_static_meshes', True), ML.recompile_material(m), E.save_loaded_asset(m)) for m in mats.values() if not m.get_editor_property('used_with_instanced_static_meshes')]; S = {a.get_name().replace('SM_', ''): a for a in loja if isinstance(a, unreal.StaticMesh)}; troca = {'M_HM_Cor': mats['cor'], 'M_HM_Rotulo': mats['rotulo'], 'M_HM_Placa': ambiente('M_ME_PlacaLoja', next(a for a in loja if isinstance(a, unreal.Texture2D) and 'laca' in a.get_name()), .5, TOM['placas']*.7)}
     for a in me:
         if not isinstance(a, unreal.StaticMesh): continue
         for i, sm in enumerate(a.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); a.set_material(i, next((m for k, m in mats.items() if k in s), mats['cor']))
@@ -288,12 +307,12 @@ def montar_mercado(importar, material):
     S.update({a.get_name().replace('SM_', ''): a for a in importar('Patio') if isinstance(a, unreal.StaticMesh)})      # cerca, postes, portao, rua, predios e ceu do quintal, ja com material
     z = S['ChuvaBloco'].get_editor_property('nanite_settings'); z.set_editor_property('enabled', False); S['ChuvaBloco'].set_editor_property('nanite_settings', z); E.save_loaded_asset(S['ChuvaBloco'])      # transparente nao vive em Nanite
     def asfalto():                                     # brita que recebe a luz do poste, poca que devolve o letreiro, aneis de gota
-        p = '/Game/Materiais/M_ME_Asfalto'
+        p = '/Game/Materiais/M_ME_Asfalto' + versao
         if E.does_asset_exist(p): return E.load_asset(p)
-        m = T.create_asset('M_ME_Asfalto', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); m.set_editor_property('tangent_space_normal', False); w, t, r = no(unreal.MaterialExpressionWorldPosition, 0), no(unreal.MaterialExpressionTime, 200), no(unreal.MaterialExpressionNoise, 400)
+        m = T.create_asset('M_ME_Asfalto' + versao, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); m.set_editor_property('tangent_space_normal', False); w, t, r = no(unreal.MaterialExpressionWorldPosition, 0), no(unreal.MaterialExpressionTime, 200), no(unreal.MaterialExpressionNoise, 400)
         for k, v in (('scale', .0045), ('levels', 4), ('output_min', .0), ('output_max', 1.), ('turbulence', False)): r.set_editor_property(k, v)
         BRITA = 'float2 q = floor(W.xy/1.7); float h = frac(sin(dot(q, float2(12.99, 78.23)))*43758.55); float p = smoothstep(.50, .60, R); float3 c = float3(.062, .066, .074)*lerp(.65, 1.45, h)*lerp(1., .28, p);'
-        custom(m, no, BRITA + 'return c;', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=(w, ''), R=(r, '')); custom(m, no, 'return lerp(.46, .06, smoothstep(.50, .60, R));', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 300, R=(r, '')); custom(m, no, BRITA + 'return c*float3(.55, .74, 1.)*2.4;', 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 600, W=(w, ''), R=(r, ''))
+        custom(m, no, BRITA + 'return c;', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=(w, ''), R=(r, '')); custom(m, no, 'return lerp(.46, .06, smoothstep(.50, .60, R));', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 300, R=(r, '')); custom(m, no, BRITA + 'return c*float3(.55, .74, 1.)*%.2f;' % TOM['luar_patio'], 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 600, W=(w, ''), R=(r, ''))
         custom(m, no, '''float2 g = 0; for (int i = 0; i < 2; i++) { float2 p = W.xy/(22. + i*15.) + i*float2(3.7, 9.1); float h = frac(sin(dot(floor(p), float2(127.1, 311.7)) + i*17.)*43758.5453); float a = frac(T*(1.05 - i*.17) + h); float2 d = frac(p) - .5; float l = length(d) + 1e-4, r = a*.33; g += d/l*sin((l - r)*85.)*exp(-abs(l - r)*24.)*(1 - a)*(1 - a)*smoothstep(.5, .36, l); }
 return normalize(float3(g*.22*smoothstep(.45, .60, R), 1));''', 'CMOT_FLOAT3', P.MP_NORMAL, 900, W=(w, ''), T=(t, ''), R=(r, '')); return fecha_(m)
     def vidro():
@@ -312,9 +331,9 @@ if (a.z > .5) {
 }
 return c*v;'''
     def predio():                                      # ladrilho de 1 m pelo mundo, junta escura, umidade em mancha; a cor vem de cada setor
-        p = '/Game/Materiais/M_ME_Predio4'
+        p = '/Game/Materiais/M_ME_Predio4' + versao
         if E.does_asset_exist(p): return E.load_asset(p)
-        m = T.create_asset('M_ME_Predio4', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); w = no(unreal.MaterialExpressionWorldPosition, 0); c = no(unreal.MaterialExpressionVectorParameter, 200); c.set_editor_property('parameter_name', 'Tinta'); c.set_editor_property('default_value', unreal.LinearColor(.05, .055, .06, 1)); n = no(unreal.MaterialExpressionVertexNormalWS, 400); r = no(unreal.MaterialExpressionNoise, 600)
+        m = T.create_asset('M_ME_Predio4' + versao, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); w = no(unreal.MaterialExpressionWorldPosition, 0); c = no(unreal.MaterialExpressionVectorParameter, 200); c.set_editor_property('parameter_name', 'Tinta'); c.set_editor_property('default_value', unreal.LinearColor(.05, .055, .06, 1)); n = no(unreal.MaterialExpressionVertexNormalWS, 400); r = no(unreal.MaterialExpressionNoise, 600)
         for k, v in (('scale', .004), ('levels', 3), ('output_min', .0), ('output_max', 1.), ('turbulence', False)): r.set_editor_property(k, v)
         def conta(cod, tipo, prop, y, **e):
             x = no(unreal.MaterialExpressionCustom, y, -400); l = []
@@ -322,7 +341,7 @@ return c*v;'''
             x.set_editor_property('inputs', l); x.set_editor_property('output_type', getattr(unreal.CustomMaterialOutputType, tipo)); x.set_editor_property('code', cod); [ML.connect_material_expressions(a, '', x, q) for q, a in e.items()]
             if not ML.connect_material_property(x, '', prop): unreal.log_warning('MERCADO material %s' % prop)
         conta(LADRILHO, 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=w, N=n, C=c, R=r); conta('return N.z > .5 ? lerp(.62, .20, smoothstep(.56, .92, R)) : .85;', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 400, N=n, R=r)
-        custom(m, no, LADRILHO.replace('return c*v', 'return c*v*%s*%.2f' % (AMB, LUAR*2.2)), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 800, W=(w, ''), N=(n, ''), C=(c, ''), R=(r, '')); return fecha_(m)
+        custom(m, no, LADRILHO.replace('return c*v', 'return c*v*%s*%.2f' % (AMB, TOM['luar_predio'])), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 800, W=(w, ''), N=(n, ''), C=(c, ''), R=(r, '')); return fecha_(m)
     base = predio()
     def tinta(n, cor):
         p = '/Game/Materiais/MI_ME_' + n; mi = E.load_asset(p) if E.does_asset_exist(p) else T.create_asset('MI_ME_' + n, '/Game/Materiais', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()); ML.set_material_instance_parent(mi, base); ML.set_material_instance_vector_parameter_value(mi, 'Tinta', unreal.LinearColor(*cor, 1)); E.save_loaded_asset(mi); return mi
@@ -372,6 +391,7 @@ return c*v;'''
     except Exception as e: unreal.log_warning('MERCADO planeta parado: %s' % e)
     for i, x, larg, anda in pl.folhas:                 # abertas. Para fechar: X do mundo + o numero da etiqueta Anda (cm). Sem colisao: quem fecha liga
         a, c = solto(S['Folha'], (x, FACHADA+.17, 0), 0, 'PortaFachada%d%s' % (i, 'E' if anda > 0 else 'D'), 'PortaFachada', 'Porta%d' % i, 'Anda%+d' % round(anda*100)); a.set_actor_scale3d(V(larg/2, 1, 1)); q, c = solto(cubo, (x, FACHADA+.17, 1.5), 0, 'VidroFachada%d' % i, 'VidroFachada'); q.set_actor_scale3d(V(larg-.1, .012, 2.7)); c.set_material(0, cm['Vidro']); c.set_cast_shadow(False); q.attach_to_actor(a, '', unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
+    guarda(A.spawn_actor_from_class(unreal.TargetPoint, mundo(*pl.encontro, 0)), 'PontoEncontro', 'Marcos', 'PontoEncontro')      # a roda onde os quatro se juntam; raio 1,6 m
     vm = {q.get_name(): q for q in importar('Van') if isinstance(q, unreal.StaticMesh)}      # dobradicas e rodas em MEDIDAS.txt; de lado na vaga, nariz para oeste
     for n, x, y, z, g in (('VanCasco', 0, 0, 0, 0), ('VanVidros', 0, 0, 0, 0), ('VanPortaE', .834, -.92, .36, 0), ('VanPortaD', -.834, -.92, .36, 0), ('VanMala', 0, 1.8, 1.62, 0), ('VanVolante', .38, -.745, .815, 0), ('VanRoda', .7, -1.3, .29, 0), ('VanRoda', -.7, -1.3, .29, 180), ('VanRoda', .7, 1.12, .29, 0), ('VanRoda', -.7, 1.12, .29, 180)):
         if 'SM_'+n in vm: solto(vm['SM_'+n], (pl.van[0]+y, pl.van[1]+x, z), 90+g, n, 'VanMercado')
@@ -385,7 +405,21 @@ return c*v;'''
             for k, v in (('radial_fog_extinction', .16), ('height_fog_extinction', .55), ('height_fog_falloff', 900.), ('fog_albedo', unreal.LinearColor(*cor, 1))): c.set_editor_property(k, v)
     except Exception as e: unreal.log_warning('MERCADO nevoa: %s' % e)
     f, x, y = onde(pl.d['A']['Card']); azul = material('M_ME_Cartao', (.05, .35, 1.), .3, 6); a, c = solto(cubo, (x*C+1, y*C+1, ALT[f]+1.0), 25, 'CartaoAzul', 'MercadoCartao'); a.set_actor_scale3d(V(.16, .02, .10)); c.set_material(0, azul)
-    for nome, x, y, z, cor, F, r, sombra, rede in pl.luzes: a = guarda(A.spawn_actor_from_class(unreal.PointLight, mundo(x, y, z)), 'Luz_' + nome, 'Luzes', *(['Rede'] if rede else ['Marco'])); c = a.point_light_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_light_color(unreal.LinearColor(*cor)); c.set_intensity(F); c.set_attenuation_radius(r); c.set_editor_property('source_radius', 20.); c.set_cast_shadows(sombra); nome[:3] == 'Lua' and nome[3:].isdigit() and c.set_lighting_channels(False, True, False)
+    def falhando():                                    # funcao de luz: apaga aos trancos, cada lampada no seu tempo. Nao precisa de C++
+        p = '/Game/Materiais/M_ME_Falha'
+        if E.does_asset_exist(p): return E.load_asset(p)
+        m = T.create_asset('M_ME_Falha', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); m.set_editor_property('material_domain', unreal.MaterialDomain.MD_LIGHT_FUNCTION); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y)
+        custom(m, no, 'float t = T + frac(dot(floor(P.xy/400.), float2(.137, .371)))*37.; float a = floor(t*11.), h = frac(sin(a*12.9898)*43758.5453), g = frac(sin(floor(t*.45)*78.233)*24634.63); return g > .62 ? (h > .45 ? 1. : .06) : g < .10 ? .06 : .88 + .12*sin(t*47.);', 'CMOT_FLOAT1', P.MP_EMISSIVE_COLOR, 0, T=(no(unreal.MaterialExpressionTime, 0), ''), P=(no(unreal.MaterialExpressionObjectPositionWS, 150), '')); ML.recompile_material(m); E.save_loaded_asset(m); return m
+    pisca = falhando()
+    for nome, x, y, z, cor, F, r, sombra, rede in pl.luzes:
+        cone, ruim = pl.cones.get(nome, (0, False)); a = guarda(A.spawn_actor_from_class(unreal.SpotLight if cone else unreal.PointLight, mundo(x, y, z)), 'Luz_' + nome, 'Luzes', *(['Rede'] if rede else ['Marco'] + ['Falha']*ruim)); c = a.light_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_light_color(unreal.LinearColor(*cor)); c.set_intensity(F); c.set_editor_property('attenuation_radius', r); c.set_editor_property('source_radius', 12.); c.set_cast_shadows(sombra); nome[:3] == 'Lua' and c.set_lighting_channels(False, True, False)
+        if cone: a.set_actor_rotation(giro(0, -90), False); c.set_editor_property('outer_cone_angle', float(cone)); c.set_editor_property('inner_cone_angle', cone*.45); c.set_editor_property('volumetric_scattering_intensity', 1.6)
+        if ruim: c.set_editor_property('light_function_material', pisca)
+    try:                                               # some com a distancia: bolhas que se cruzam por dentro da loja e param antes do patio
+        for andar, altura in ((0, 3.), (1, 10.), (2, -5.)):
+            for x in (16, 38, 60, 82, 104):
+                for y in (14, 33, 52): a = guarda(A.spawn_actor_from_class(unreal.LocalFogVolume, mundo(x, y, altura)), 'Bruma', 'Luzes', 'Bruma') if andar == 0 or (andar == 1 and y == 33 and x in (16, 104)) or (andar == 2 and y == 33) else None; a and a.set_actor_scale3d(V(4.4, 4.4, 4.4)); c = a and a.get_component_by_class(unreal.LocalFogVolumeComponent); [c.set_editor_property(k, v) for k, v in (('radial_fog_extinction', TOM['nevoa'][0]), ('height_fog_extinction', 0.), ('fog_albedo', unreal.LinearColor(.10, .12, .14, 1)), ('fog_emissive', unreal.LinearColor(*TOM['nevoa'][1], 1)))] if c else None
+    except Exception as e: unreal.log_warning('MERCADO bruma: %s' % e)
     # prova das placas: o que cada tipo recebeu, e a cor que o material de fato desenha
     usa = {}
     for n, a in S.items():

@@ -18,6 +18,6 @@ for v in a[5:]:
         if n == 'Vidro': continue
         if max(abs(X-x)-h, 0) > r or max(abs(Y-y)-i, 0) > r or max(abs(Z-z)-j, 0) > 14: continue
         cor_ = CORES.get(n) or tuple(.030+.055*((pl.d['S'][int(n[4:])][6] >> k & 255)/255)**2.2 for k in (16, 8, 0)); V, F = box_mesh((X, -Y, Z), (h, i, j)); c.add(n, V, F, np.float32(cor_), 'piso' if n[:4] == 'Piso' or n in ('Agua', 'Asfalto') else 'plastico')
-    lz = [(X, -Y, Z, .2, *(np.float32(cor_)*F_*.012)) for _, X, Y, Z, cor_, F_, R_, *_ in pl.luzes if ln(A(X, -Y, Z)-e) < R_/100+r]; c.h = []
+    lz = [(X, -Y, Z, .2, *(np.float32(cor_)*F_*(.012 if N_ not in pl.cones else .004))) for N_, X, Y, Z, cor_, F_, R_, *_ in pl.luzes if ln(A(X, -Y, Z)-e) < R_/100+r]; c.h = []
     im.append(tone(render(c, int(a[2]), int(a[3]), int(a[4]), e, e+f, 58, lz, sky=(.002, .004, .010, .010, .016, .022), fog=.012, depth=3), 1.5))
 im += [im[0]*0]*(len(im) % 2); cv2.imwrite(a[1], np.vstack([np.hstack(im[k:k+2]) for k in range(0, len(im), 2)])[..., ::-1])

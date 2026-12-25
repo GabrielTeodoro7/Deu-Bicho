@@ -598,6 +598,19 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Arm->bEnableCameraLag = false;
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
     Camera->SetupAttachment(Arm);
+    // The night as he sees it, over what the map says (mapa.py: bias 6.1, vignette .7, grain .3). Manual exposure: the eye never gets used to the dark. What is dark loses its colour, what the torch finds keeps it.
+    auto& Look4 = Camera->PostProcessSettings;
+    Look4.bOverride_AutoExposureBias = Look4.bOverride_VignetteIntensity = Look4.bOverride_FilmGrainIntensity = Look4.bOverride_SceneFringeIntensity = true;
+    Look4.bOverride_ColorSaturation = Look4.bOverride_ColorSaturationShadows = Look4.bOverride_ColorSaturationHighlights = Look4.bOverride_ColorContrastShadows = Look4.bOverride_FilmToe = true;
+    Look4.AutoExposureBias = 5.75f;
+    Look4.VignetteIntensity = .5f;
+    Look4.FilmGrainIntensity = .2f;
+    Look4.SceneFringeIntensity = Fringe;
+    Look4.ColorSaturation = FVector4(.92, .92, .92, 1);
+    Look4.ColorSaturationShadows = FVector4(.6, .64, .66, 1);
+    Look4.ColorSaturationHighlights = FVector4(1.08, 1.06, 1.04, 1);
+    Look4.ColorContrastShadows = FVector4(1.12, 1.12, 1.12, 1);
+    Look4.FilmToe = .62f;
     Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow")); // keeps the hero readable in the dark
     Glow->SetupAttachment(Arm, USpringArmComponent::SocketName);
     Glow->SetIntensity(260);
@@ -612,7 +625,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Torch->SetAttenuationRadius(2400);
     Torch->SetInnerConeAngle(11);
     Torch->SetOuterConeAngle(17);
-    Torch->SetLightColor(FLinearColor(1, .9f, .72f));
+    Torch->SetLightColor(FLinearColor(1, .8f, .54f));
     Torch->SetSourceRadius(2);
     Torch->SetVolumetricScatteringIntensity(1.5f);
     Torch->SetVisibility(false);
@@ -621,7 +634,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Spill->SetAttenuationRadius(1700);
     Spill->SetInnerConeAngle(14);
     Spill->SetOuterConeAngle(44);
-    Spill->SetLightColor(FLinearColor(1, .86f, .66f));
+    Spill->SetLightColor(FLinearColor(1, .76f, .5f));
     Spill->SetCastShadows(false);
     Spill->SetVisibility(false);
     Paw = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Paw"));
@@ -916,7 +929,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     Nod += NodSpeed * FMath::Min(Dt, .03f);
     Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob));
     Glow->SetVisibility(true);
-    Glow->SetIntensity(110);
+    Glow->SetIntensity(70);
 
     // His own two arms. Centimetres of a raccoon of one metre, from the eyes: forward, right, up.
     const bool bArms = Hands->GetSkeletalMeshAsset() && Hands->GetBoneIndex(TEXT("bracoE")) != INDEX_NONE;
@@ -1047,10 +1060,12 @@ void AMartRaccoon::Tick(float Dt) {
         for (auto& W : Worn) if (W) W->DestroyComponent();
         Worn.Empty();
         Tailor(GetMesh(), Hero, Stage, &Worn);
-        Hands->SetSkeletalMesh(GetMesh()->GetSkeletalMeshAsset());
+        USkeletalMesh* Own = Stage->Paws.IsValidIndex(Hero) ? Stage->Paws[Hero].Get() : nullptr;
+        Hands->SetSkeletalMesh(Own ? Own : GetMesh()->GetSkeletalMeshAsset());
         Hands->SetRelativeScale3D(FVector(GetMesh()->GetRelativeScale3D().Z));
         Hands->SetForcedLOD(1);
-        for (int32 i = 0; i < Hands->GetNumMaterials(); ++i) Hands->SetMaterial(i, GetMesh()->GetMaterial(i));
+        Hands->EmptyOverrideMaterials();
+        if (!Own) for (int32 i = 0; i < Hands->GetNumMaterials(); ++i) Hands->SetMaterial(i, GetMesh()->GetMaterial(i));
         if (const auto* Asset = GetMesh()->GetSkeletalMeshAsset()) {
             const bool bOwnEyes = GetMesh()->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE;
             EyeTall = FMath::Clamp(float(Asset->GetComposedRefPoseMatrix(bOwnEyes ? TEXT("olhoE") : TEXT("cabeca")).GetOrigin().Z + (bOwnEyes ? 0 : 17)) * float(GetMesh()->GetRelativeScale3D().Z), 40.f, 86.f); // a capsule is 92
@@ -1209,9 +1224,9 @@ void AMartRaccoon::Shine(float Dt) {
     const FRotator Want = GetViewRotation();
     Aim = FMath::RInterpTo(Aim, Want + FRotator(FMath::PerlinNoise1D(Clock * 2.6f), FMath::PerlinNoise1D(Clock * 2.1f + 50), 0) * (.8f + 5 * Scared) * (1 - .6f * Squeeze), Dt, 10);
     Held->SetWorldRotation(Aim + FRotator(0, -90, 0)); // the model points along +Y
-    Torch->SetInnerConeAngle(FMath::Lerp(5.f, 2.f, Squeeze));
-    Torch->SetOuterConeAngle(FMath::Lerp(18.f, 8.f, Squeeze));
-    Torch->SetAttenuationRadius(FMath::Lerp(2400.f, 4000.f, Squeeze));
+    Torch->SetInnerConeAngle(FMath::Lerp(3.f, 2.f, Squeeze));
+    Torch->SetOuterConeAngle(FMath::Lerp(21.f, 8.f, Squeeze));
+    Torch->SetAttenuationRadius(FMath::Lerp(2000.f, 4000.f, Squeeze));
     const bool bFlat = Me && Down(Me->Status);
     Torch->SetWorldLocationAndRotation(Feet() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? 22 : EyeTall * (bIsCrouched ? .6f : 1.f) - 5)) + Aim.Vector() * 26, Aim); // from in front of the lens, or his own paw burns white
     // It fails when he is close, the same way the ceiling lights do.
@@ -1224,7 +1239,7 @@ void AMartRaccoon::Shine(float Dt) {
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
     const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(.26f, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left);
-    Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.2f, .02f, Squeeze) * Left);
+    Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left);
 }
 
 void AMartRaccoon::Animate(float Dt) {

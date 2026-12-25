@@ -23,14 +23,17 @@ def material_pelo():
     next((s for s in ('BaseColor', 'Base Color', 'Color') if ML.connect_material_property(a, s, P.MP_BASE_COLOR)), None)
     for v, prop, y in ((.55, P.MP_ROUGHNESS, 300), (.25, P.MP_SPECULAR, 400)): k = ML.create_material_expression(m, unreal.MaterialExpressionConstant, -600, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', prop)
     ML.recompile_material(m); E.save_loaded_asset(m); return m
-def veste(nome, corpo):
-    """cada parte com o seu material, e os fios do .pelo presos na malha"""
+def cores(nome, corpo):
+    """cada parte com o seu material"""
     l = corpo.get_editor_property('materials'); tec, bri, cou = material('M_HM_BichoTecido', None, .8), material('M_HM_BichoBrilho', None, .08), material('M_HM_BichoCouro', None, .42)
     novo = unreal.Array(unreal.SkeletalMaterial)       # a lista que o editor devolve e copia: sem gravar outra no lugar, os quatro saem brancos
     for m in l: s = str(m.get_editor_property('material_slot_name')).lower(); k = m.copy(); k.set_editor_property('material_interface', bri if any(q in s for q in ('olho', 'nariz', 'dente', 'boca')) else cou if any(q in s for q in ('couro', 'plastico', 'metal', 'lata')) else tec); novo.append(k)
     if [m.get_editor_property('material_interface') for m in l] != [m.get_editor_property('material_interface') for m in novo]: corpo.set_editor_property('materials', novo); E.save_loaded_asset(corpo, False)
     errados = [str(m.get_editor_property('material_slot_name')) for m in corpo.get_editor_property('materials') if m.get_editor_property('material_interface') not in (tec, bri, cou)]
     if errados: unreal.log_warning('CORES %s sem material: %s' % (nome, errados))
+def veste(nome, corpo):
+    """as cores, e os fios do .pelo presos na malha"""
+    cores(nome, corpo)
     SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
     if SK.get_lod_count(corpo) < 3: unreal.log('LOD %s %s' % (nome, SK.regenerate_lod(corpo, 3, False, False))); E.save_loaded_asset(corpo)      # antes dos fios: a ligacao guarda um por nivel
     malha_ = os.path.join(RAIZ, 'Content', *corpo.get_path_name().split('.')[0].split('/')[2:]) + '.uasset'; d = '/Game/Modelos/' + nome; f = os.path.join(RAIZ, 'Modelos', nome + '.pelo'); ga = os.path.join(RAIZ, 'Content', 'Modelos', nome, 'G_%s.uasset' % nome)
@@ -65,11 +68,12 @@ def montar():
     QUATRO = ('Guaxinim', 'Chonky', 'Sneaky', 'Sparky')
     if any(velho(n) for n in QUATRO):      # corpo novo: esqueleto, clipes, fios e ligacao velhos saem juntos, senao o pelo fica para tras
         if E.does_asset_exist('/Game/Mapas/Prova'): L.load_level('/Game/Mapas/Prova')
-        unreal.SystemLibrary.collect_garbage(); [E.delete_directory('/Game/Modelos/' + n) for n in QUATRO]
+        unreal.SystemLibrary.collect_garbage(); [E.delete_directory('/Game/Modelos/' + p + n) for n in QUATRO for p in ('', 'Pata')]
     loja, fis, gua, aco, man = importar('Loja'), importar('Fiscal'), importar('Guaxinim'), importar('Acougueiro'), importar('Manequim')
     pe_ = lambda l: next(m for m in l if isinstance(m, unreal.SkeletalMesh)); ossos = pe_(gua).skeleton; bichos = [gua] + [importar(n, ossos=ossos) for n in ('Chonky', 'Sneaky', 'Sparky')]
     for l in bichos: unreal.log('BICHO %s esqueleto %s' % (pe_(l).get_name(), 'certo' if pe_(l).skeleton == ossos else 'ERRADO ' + str(pe_(l).skeleton)))
     fios_ = [x for n, l in zip(QUATRO, bichos) for x in veste(n, pe_(l))]
+    patas = [pe_(importar('Pata' + n, ossos=ossos)) for n in QUATRO]; [cores('Pata' + n, m) for n, m in zip(QUATRO, patas)]
     tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
     ach = lambda s: next(t for n, t in tex.items() if s in n)
     mats = {'cor': material('M_HM_Cor', None, .55), 'rotulo': material('M_HM_Rotulo', ach('Rotulo'), .38), 'placa': material('M_HM_Placa', ach('Placa'), .5, .6), 'luz': material('M_HM_Luz', None, .5, 14)}
@@ -248,7 +252,7 @@ def montar():
             E.save_loaded_asset(m); FS[n] = m
     unreal.log('FILME pecas %s' % sorted(FS))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage'); a.set_editor_property('pieces', list(FS.values())); a.set_editor_property('piece_names', list(FS))
-    for k, v in dict(breeds=[pe_(l) for l in bichos], furs=fios_, hair=material_pelo(), noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiBone', 'SM_TiOculos', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
+    for k, v in dict(breeds=[pe_(l) for l in bichos], paws=patas, furs=fios_, hair=material_pelo(), noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiBone', 'SM_TiOculos', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
     try: a.set_editor_property('menu_icons', [figura('MenuIc%02d' % i) for i in range(1, 10)])   # Continuar ... Sair, na ordem de 05_Icones
     except Exception as e: unreal.log_warning('MENU icones: %s' % e)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property('default_game_mode', modo)

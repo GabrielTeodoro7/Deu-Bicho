@@ -36,7 +36,7 @@ struct Walker {
     for (int i=0;i<=n;++i) for (int k=0;k<4;++k) {
       const Point p{a.x+(b.x-a.x)*i/n+(k%2?42:-42),a.y+(b.y-a.y)*i/n+(k/2?42:-42)};
       const int c=CellAt(p);
-      if (!f.Open(c) || (i && Dock::FFloor::Walled(was[k],c)) || (k && Dock::FFloor::Walled(was[k-1],c)) || (k>1 && Dock::FFloor::Walled(was[k-2],c))) return false;
+      if (!f.Open(c) || (i && f.Barred(was[k],c)) || (k && f.Barred(was[k-1],c)) || (k>1 && f.Barred(was[k-2],c))) return false;
       was[k]=c;
     }
     return true;

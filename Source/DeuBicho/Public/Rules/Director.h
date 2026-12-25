@@ -5,7 +5,7 @@
 #include <algorithm>
 namespace deubicho {
 static_assert(sizeof("ç")==3, "Director.h needs UTF-8 literals: compile with /utf-8");
-enum class EEvent : int { None, Flood, Intruder, TorchesOut, Promo, Doors, Impostor, ExitBlocked, Storm, Stranger, Contract };
+enum class EEvent : int { None, Flood, Intruder, TorchesOut, Promo, Doors, Impostor, ExitBlocked, Storm, Stranger, Contract, Virus };
 enum class EPhase : int { Quiet, Omen, Live, Leaving };
 enum class EVoice : int { Loudspeaker, Dom, Whisper };
 enum class EFavour : int { ColdMeat, NoRunning, LightsOut };
@@ -41,6 +41,7 @@ inline constexpr EventInfo EventTable[]={
   {80,8,11,-1,EVoice::Loudspeaker,"Previsão do tempo para dentro da loja: sim.","Trovoada. Ninguém ouve vocês. Vocês não ouvem ninguém.","A chuva passou. Agora dá para ouvir tudo de novo."},
   {90,4,13,-1,EVoice::Whisper,"Psiu. Atrás do freezer. Não aponta nada para mim.","","Deixa. Eu peço para outro. Eu sempre peço."},
   {10,3,9,0,EVoice::Dom,"Aqui é o Dom. Achei uma letrinha miúda no nosso papel.","","Assinado com a pata de vocês. Eu guardei o molde."},
+  {40,3,9,1,EVoice::Loudspeaker,"Atualizando o sistema da loja. Não desliguem os olhos.","O sistema está vendo vocês com os olhos novos.","Atualização concluída. Nada mudou. Podem conferir."},
 };
 inline constexpr int Events=int(sizeof(EventTable)/sizeof(EventTable[0]))-1;
 inline constexpr const char* FavourLine[]={

@@ -11,6 +11,8 @@
 #include "Rules/Memory.h"
 #include "Rules/Mode.h"
 #include "Rules/Director.h"
+#include "Rules/Shifts.h"
+#include "Rules/Virus.h"
 
 // Game-thread mission. Only commands cross the trust boundary, never client positions or timers.
 enum class EFiscalAct : uint8 { Roam, Look, Notice, Strike, Recover, Drag, Tidy, Dazzled, Taunt, Slam };
@@ -32,12 +34,17 @@ public:
   using Walker::CellAt;
   using S=ECrewStatus;
   using C=PowerGrid::Circuit;
-  static constexpr int Exit=Dock::Planta::Van, Security=Dock::At(1,17,10), Switch=Dock::At(2,33,10), Door=Dock::At(0,23,3),
+  static constexpr int Exit=Dock::Planta::Van, Drop=Dock::Drop, // out by the van, and where food is handed over: inside, by the middle door
+      Security=Dock::At(1,17,10), Switch=Dock::At(2,33,10), Door=Dock::At(0,23,3),
       Counter=Dock::At(0,50,31), Pallet=Dock::At(0,18,5), Camera=Dock::At(0,30,31), // the camera hangs over the tills and looks south
       Card=Dock::Planta::Card, Panel=Dock::Planta::Panel, Breaker=Dock::Planta::Breaker, // three ways to open the cage
       Kits[2]={Dock::At(0,6,31),Dock::At(1,50,10)}, Fuses[2]={Dock::At(0,14,5),Dock::At(2,48,29)};
   static_assert(Dock::In(Dock::Named("Segurança"),Security) && Dock::In(Dock::Named("Gerador"),Switch) && Dock::In(Dock::Named("Câmara fria"),Door) &&
       Dock::In(Dock::Named("Devoluções"),Counter) && Dock::In(Dock::Named("Estoque"),Pallet) && Dock::FFloor::Den(Dock::Planta::Cage));
+  // The front of the store. Gather: the car park, nobody hunts and the clock stands still. Enter: the middle door is open.
+  // Shut: locked for everybody. Leave: food and tape are done, the middle door opens again and stays open.
+  enum class EGate : uint8 { Gather, Enter, Shut, Leave };
+  static constexpr int Patience=1200,Count3=60; // ticks: a minute for the last one, three seconds of countdown
   // What has been used on the cage since it last shut. One is enough, in any order. Bits, so they replicate as one byte.
   enum EWay : int { WayCard=1, WayPanel=2, WayBreaker=4 };
   enum class Command : uint8 {
@@ -72,13 +79,14 @@ public:
   static constexpr int Alone=900; // 45 s for a friend to open the cage before he may work the lock himself
   static constexpr int Up=40,Laden=70; // ticks on a ladder, and with arms or pack full
   // Real movement. The server owns the pawn and reports where it stands.
+  bool AtDoor(int m) const { const int c=game.Crew[m].cell; return Dock::Outside(c) && Dock::Middle(c) && Dock::Row(c)<=Dock::Front+1; } // four metres
   bool Place(int m,double x,double y,EStealthMove stance,bool moving) {
     if (!game.Running() || !game.Valid(m) || !std::isfinite(x) || !std::isfinite(y) || stance>EStealthMove::Run) return false;
     auto& a=game.Crew[m];
-    if ((!a.Standing() && !a.Fallen()) || locker[m]>=0 || up[m]>0) return false;
+    if ((!a.Standing() && !a.Fallen()) || locker[m]>=0 || up[m]>0 || HeldBy(m)>=0) return false;
     int next=CellAt({x,y});
     if (next<0) return false;
-    if (!floor.Open(next)) next=a.cell; // leaning on a shut door still counts as this side of it
+    if (!floor.Open(next) || (Dock::Outside(next)!=Dock::Outside(a.cell) && floor.Doors==Dock::EFront::Shut)) next=a.cell; // leaning on a shut door still counts as this side of it
     at[m]={x,y};
     if (a.Fallen()) stance=EStealthMove::Crouch;
     const bool loaded=game.Passenger(m)>=0;
@@ -88,6 +96,29 @@ public:
     Hide(m,!loaded && !game.Bags[m].bCarryingHeavy && stance==EStealthMove::Crouch && floor.Tile(next)=='H');
     return true;
   }
+  EGate Gate() const { return gate; }
+  bool Begun() const { return begun; }                           // the clock is running and the store is awake
+  int Missing() const {                                          // Gather: who is not by the middle door. Enter: who is still outside
+    int n=0;
+    for (int i=0;i<game.Humans;++i) n+=game.Crew[i].online && (gate==EGate::Gather ? !AtDoor(i) : gate==EGate::Enter && Dock::Outside(game.Crew[i].cell));
+    return n;
+  }
+  double GateLeft() const { return gate!=EGate::Gather ? 0 : ready>0 ? (Count3-ready)*Step : waited>0 ? (Patience-waited)*Step : 0; } // the countdown, or how long they still wait for the last one
+  bool Counting() const { return gate==EGate::Gather && ready>0; }
+  // The six creatures of Shifts.h. Kind is the row of Roster; an act of Away is not in the store.
+  const Beast& Of(int kind) const { return kind==0 ? static_cast<const Beast&>(watchman) : kind==1 ? static_cast<const Beast&>(till) : kind==2 ? static_cast<const Beast&>(cart) : kind==3 ? static_cast<const Beast&>(janitor) : kind==4 ? static_cast<const Beast&>(stocker) : static_cast<const Beast&>(brood); }
+  void ShineOn(int kind,bool lit) { if (kind>=0 && kind<Beasts) beamed[kind]=lit; } // whether a torch is on it, only the engine can tell
+  int HeldBy(int m) const { return cart.act==EBeastAct::Hold && cart.mark==m ? int(EBeastKind::Cart) : -1; } // dragged about: he is at Stands, like in the Fiscal's hand
+  double Listed(int m) const { return listed[m]*Step; }          // seconds left with the Till's mark on him
+  bool Wet(int cell) const { for (int c:puddles) if (c==cell) return cell>=0; return Dock::In(Spray,cell) || Dock::In(Tank,cell) || Dock::In(Pumps,cell); }
+  const int (&Puddles() const)[12] { return puddles; }           // mopped cells, -1 for none
+  int ClockedIn() const { return entered; }                      // bits: who has come in at an hour so far. Bit Beasts is the guest of five o'clock
+  const char* Entry() const { return ticks<entryEnds ? entry : ""; } // what the loudspeaker prints while somebody clocks in
+  int Pursuing(int m) const { return Chasers(m,false); }
+  // The store in the screen. Read Glitched() for whom and what; every real number stays where it was.
+  const Glitch& Glitched() const { return virus.now; }
+  bool Infected(int m) const { return virus.On(ticks) && virus.now.target==m; }
+  double Age() const { return ticks*Step; }                      // seconds of night, the clock of Glitch::start (in ticks)
   // The three floors.
   const Dock::FFloor& Map() const { return floor; }              // tonight's store: door, hatch
   double Climbing(int m) const { return game.Valid(m) && up[m]>0 ? 1-double(up[m])/span[m] : 0; } // 0 to 1 on the ladder of his cell. Above 0 the rules own him: then he is at Stands
@@ -153,7 +184,7 @@ public:
   double Gait(int m) const {
     if (!game.Valid(m)) return 1;
     const auto& bag=game.Bags[m];
-    return Wade()*(cast[m]==0 && bag.bCarryingHeavy ? 1.1 : cast[m]==1 ? Burden(std::max(0,bag.Carried-3))/Burden(bag.Carried) : 1);
+    return Wade()*(slid[m]>0 ? .3 : 1)*(cast[m]==0 && bag.bCarryingHeavy ? 1.1 : cast[m]==1 ? Burden(std::max(0,bag.Carried-3))/Burden(bag.Carried) : 1);
   }
   double Hour() const { return 23+ticks*Step*7/Length(); }
   EMode Mode() const { return mode; }
@@ -203,22 +234,29 @@ public:
     game.Start(half ? (quota+1)/2-(count>1 ? 2 : 0) : quota,count,tuning); // getting four out of there is work enough
     game.Power.setGenerator(false); // the store sleeps in the dark; tape and exit need it awake
     if (tuning.events) director.Start(seed,int(mode),Length());
+    creatures=tuning.creatures;
+    fate=seed*747796405u+9973u;
+    virus.Start(seed);
     events=tuning.events;
     for (int i=0;i<4;++i) { charge[i]=rules().battery; distractions[i]=rules().tosses; }
     rng=seed;
     Next(); // there used to be two cages
     cage=game.Cage=Dock::Planta::Cage;
     game.Force=3;
+    begun=!tuning.lobby;
+    gate=begun ? EGate::Shut : EGate::Gather;
+    floor.Doors=Dock::EFront::Shut;
     floor.bHatchShut=true;
     game.Vault=Dock::At(0,56,2);
     guard=Next()%2 ? Dock::At(0,53,7) : Dock::At(1,50,16);
     body=Centre(guard);
     floor.ClosedDoor=Next()%2 ? Door : -1;
-    const auto& paths=floor.Route(Exit);
+    const auto& paths=floor.Route(begun ? Drop : Exit);
+    const auto& walk=floor.Route(Drop);
     std::vector<Spawn> sites;
     // Nine shelves (more on later nights) out of the possible ones, so no two nights ask for the same walk. The heavy one waits on its pallet.
     std::vector<int> stock;
-    for (int p=1; p<Dock::Count; ++p) if (floor.Tile(p)=='L' && p!=Frost::Shelf && paths.Distance[p]>5) stock.push_back(p);
+    for (int p=1; p<Dock::Count; ++p) if (floor.Tile(p)=='L' && p!=Frost::Shelf && walk.Distance[p]>5) stock.push_back(p);
     for (int i=0; i<20+2*std::min(night,7) && i<int(stock.size()); ++i) {
       std::swap(stock[i],stock[i+Next()%(stock.size()-i)]);
       game.Loot.Add(stock[i],2+int(Next()%2),false,stock[i]);
@@ -232,7 +270,7 @@ public:
     game.Loot.Add(Pallet,3,true,Pallet);
     game.Loot.Add(Frost::Shelf,5,false,Frost::Shelf); // the good meat is always in the cold
     for (unsigned p=1; p<Dock::Count; ++p) {
-      if (paths.Valid(p) && paths.Distance[p]<=3)
+      if (paths.Valid(p) && paths.Distance[p]<=3 && (begun || Dock::Row(int(p))>Dock::Front+1)) // nobody starts the night already at the door
         sites.push_back({p,false,floor.Sees(guard,facing,p,false),true});
     }
     for (int i=0; i<game.Humans; ++i) {
@@ -252,7 +290,10 @@ public:
   bool Do(int m,Command action,int target=-1,EStealthMove move=EStealthMove::Walk) {
     if (!game.Running() || !game.Valid(m) || !game.Crew[m].online) return false;
     auto& a=game.Crew[m];
+    if (!begun && action>Command::Up) return false; // nothing to do out here but walk in
     if (up[m]>0 && action!=Command::Help) return false; // both paws on the ladder
+    if (HeldBy(m)>=0 && action==Command::Self) { ++kicks; return true; }
+    if (HeldBy(m)>=0 && action!=Command::Help) return false;
     if (action<=Command::Up) return Move(m,int(action),move);
     switch (action) {
       case Command::Help: return game.Ping(m,EPingKind::Help);
@@ -295,7 +336,7 @@ public:
         Sound(p,EStealthMove::Walk,false);
         return true;
       }
-      if (p==Exit && !Blocked() && game.Deliver(m,0)>0) { handed=ticks; return true; }
+      if (p==Drop && !Blocked() && game.Deliver(m,0)>0) { handed=ticks; return true; }
       if (Unlock(m,p)) return true;
       if (p==Security && !game.Evidence && game.Power.powered(C::Cameras)) {
         game.Evidence=true; // The register recorded a sale after the store closed.
@@ -356,6 +397,17 @@ public:
 private:
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
+  static constexpr int Spray=Dock::Named("Hortifrúti"),Tank=Dock::Named("Cisterna"),Pumps=Dock::Named("Bombas"); // where there is water to wash in
+  Watchman watchman; Till till; Cart cart; Janitor janitor; Stocker stocker; Brood brood;
+  Virus virus;
+  bool beamed[Beasts]={};
+  Print prints[48];
+  int printAt=0,puddles[12]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1},puddleAt=0,kicks=0,entered=0,entryEnds=0,listed[4]={},relief[4]={},slid[4]={};
+  const char* entry="";
+  unsigned fate=1; // the creatures' own dice: what they roll does not move the Fiscal's
+  EGate gate=EGate::Shut;
+  bool begun=true,creatures=true;
+  int waited=0,ready=0;
   int up[4]={},span[4]={1,1,1,1},ways=0,burnt=0,lonely=0,errand=0,drawn=-1; bool met=false; // met: the first seat has had him close.   drawn: who he is being led to
   float heat[Dock::Sectors]={};
   Point trail; // which way the quarry was going
@@ -412,6 +464,109 @@ private:
   // Eight metres. Busy with somebody across the store, he leaves the rest free to help each other.
   bool Pressed(int cell) const { return Danger() && Dock::Manhattan(guard,cell)<=4; }
 
+  // How many are after this one, not counting creature `but`. Near: how many are close, whatever they are doing.
+  int Chasers(int m,bool close,int but=-1) const {
+    int n=0;
+    const auto add=[&](bool here,bool after,Point where) { n+=here && (close ? Gap(where,at[m])<1000 : after); };
+    int his=-1;
+    for (int i=0;i<game.Humans;++i) if (his<0 || Gap(at[i],quarry)<Gap(at[his],quarry)) his=i;
+    add(true,Danger() && his==m,body);
+    add(butcher.Here(),false,butcher.body);
+    add(promo.Here(),promo.act==EPromoterAct::Offer && promo.mark==m,promo.body);
+    add(doll.Here(),doll.act!=EMannequinAct::Pose && doll.mark==m,doll.body);
+    add(dangler.Here(),dangler.act!=EDanglerAct::Perch && dangler.mark==m,dangler.body);
+    for (int k=0;k<Beasts;++k) if (k!=but) { const Beast& b=Of(k); add(b.Here(),b.Hunting() && b.mark==m,b.body); }
+    return n;
+  }
+  template<class B> void Turn1(B& b,int kind,BeastWorld& w,const bool* fair) {
+    const auto& info=Roster[kind];
+    if (!b.Here()) {
+      if ((info.hour ? ticks<At(info.hour) : ticks<=Calm) || (ticks+kind*7)%20) return;
+      if (!b.Arrive(w,B::Where,int(sizeof(B::Where)/sizeof(int)))) return;
+      if (info.hour) { entered|=1<<kind; entry=info.entry; entryEnds=ticks+120; }
+      return;
+    }
+    bool prey[4]={};
+    for (int i=0;i<game.Humans;++i) prey[i]=fair[i] && (b.mark==i && b.Hunting() ? true : relief[i]<=0 && Chasers(i,false,kind)<Pursuers && Chasers(i,true,kind)<Company);
+    const int had=b.Hunting() ? b.mark : -1;
+    w.prey=prey; w.lit=beamed[kind];
+    w.hurt=w.shake=w.steal=w.scan=w.call=w.puddle=w.tidy=-1;
+    b.Tick(w);
+    const auto touched=[&](int m) { immunity[m]=Stagger; relief[m]=Relief; };
+    if (w.call>=0) { if (!Danger() && ticks>=away) noise=w.call; if (butcher.Here()) butcher.Hear(w.call); Stir(w.call,3); }
+    if (w.hurt>=0) { game.Damage(w.hurt); touched(w.hurt); }
+    if (w.shake>=0) { game.Drop(w.shake); touched(w.shake); Sound(game.Crew[w.shake].cell); }
+    if (w.steal>=0) game.Pinch(w.steal);
+    if (w.scan>=0) listed[w.scan]=Till::Listed;
+    if (w.puddle>=0) { puddles[puddleAt]=w.puddle; puddleAt=(puddleAt+1)%12; }
+    if (had>=0 && !b.Hunting() && had<4) relief[had]=std::max(relief[had],Relief/2);
+  }
+  void Creatures() {
+    if (ticks<=Calm) return;
+    Dock::FFloor mine=floor;
+    mine.bTables=true;
+    bool fair[4]={},noisy[4]={};
+    int food[4]={};
+    for (int i=0;i<game.Humans;++i) {
+      const auto& a=game.Crew[i];
+      if (relief[i]>0) --relief[i];
+      if (slid[i]>0) --slid[i];
+      if (listed[i]>0 && --listed[i]%40==0 && !Danger() && a.Standing()) noise=a.cell; // beep
+      fair[i]=a.Standing() && locker[i]<0 && !hidden[i] && immunity[i]<=0 && up[i]<=0 && !safe[i] && !Dock::FFloor::Den(a.cell) && !Dock::Outside(a.cell);
+      noisy[i]=loud[i]>ticks || listed[i]>0;
+      food[i]=game.Bags[i].bCarryingHeavy ? 0 : game.Bags[i].Carried;
+    }
+    bool pull=kicks>=8;
+    if (cart.act==EBeastAct::Hold) {
+      const int m=cart.mark;
+      if (!game.Crew[m].Standing()) pull=true;
+      for (int i=0;i<game.Humans;++i) pull|=i!=m && game.Crew[i].Standing() && Gap(at[i],cart.body)<190;
+      if (m>=0) fair[m]=true;
+    } else kicks=0;
+    BeastWorld w{mine,at,fair,noisy,food,prints,game.Humans,48,ticks,false,pull,&fate};
+    Turn1(watchman,0,w,fair); Turn1(till,1,w,fair); Turn1(cart,2,w,fair); Turn1(janitor,3,w,fair); Turn1(stocker,4,w,fair); Turn1(brood,5,w,fair);
+    if (cart.act==EBeastAct::Hold) { // whoever is in its teeth goes where it goes
+      const int m=cart.mark;
+      game.Interrupt(m);
+      at[m]=cart.body;
+      game.Crew[m].cell=cart.guard;
+    }
+    if (ticks==At(GuestHour)) { // the fifth of the hour, one of the old four that is not in tonight
+      const int gone=Absent();
+      if (gone&1) butcher.Arrive(); else if (gone&8) { doll.Arrive(rng); doll.Begin(EMannequinAct::Gone,0); } else if (gone&2) promo.Arrive(rng); else if (gone&4) dangler.Arrive(rng);
+      if (gone) { entered|=1<<Beasts; entry=GuestEntry; entryEnds=ticks+120; }
+    }
+  }
+  // After everything else has happened, so it never lands on somebody who has just been hit.
+  void Infect() {
+    unsigned fooled=0;
+    for (int i=0;i<game.Humans;++i) {
+      bool busy=cargo>=0 || HeldBy(i)>=0 || !game.Crew[i].Standing() || !game.Crew[i].online;
+      for (int j=0;j<game.Humans;++j) busy|=game.Crew[j].helper==i || game.Crew[j].helper>=0;
+      if (!busy) fooled|=1u<<i;
+    }
+    virus.Tick(ticks,fooled,director.tension,director.On(EEvent::Virus));
+  }
+  void Doors() {
+    using F=Dock::EFront;
+    if (gate==EGate::Gather) {
+      int here=0,all=0;
+      for (int i=0;i<game.Humans;++i) if (game.Crew[i].online) { ++all; here+=AtDoor(i); }
+      waited=all>1 && here==all-1 ? waited+1 : 0;
+      ready=all>0 && (here==all || waited>=Patience) ? ready+1 : 0; // somebody asleep cannot hold up the other three
+      if (ready<Count3) return;
+      gate=EGate::Enter;
+      floor.Doors=F::Middle;
+    }
+    if (gate==EGate::Enter) {
+      int in=0;
+      for (int i=0;i<game.Humans;++i) in+=game.Crew[i].online && !Dock::Outside(game.Crew[i].cell);
+      const int out=Missing();
+      if (!begun && in>0 && (!out || (waited>=Patience && out==1))) begun=true; // the last one can still come in: it only locks behind everybody
+      if (!out && in>0) { gate=EGate::Shut; floor.Doors=F::Shut; Sound(Drop); }
+    }
+    if (gate==EGate::Shut && game.Round.bExitOpen && game.Evidence) { gate=EGate::Leave; floor.Doors=F::Middle; Stir(Drop,8); }
+  }
   bool Ladder(int m) {
     const auto& a=game.Crew[m];
     if (!a.Standing() || locker[m]>=0 || floor.Climb(a.cell)<0) return false;
@@ -484,7 +639,11 @@ private:
     const bool loaded=passenger>=0 || game.Bags[m].bCarryingHeavy;
     const bool rattles=loaded || game.Bags[m].Carried>=8 || director.Water()>.5; // or splashes
     Hide(m,!loaded && stance==EStealthMove::Crouch && floor.Tile(next)=='H');
-    if (Sound(next,stance,rattles,cast[m]==2 ? .9 : 1)) loud[m]=ticks+10;
+    if (stance!=EStealthMove::Crouch) { prints[printAt]={next,ticks}; printAt=(printAt+1)%48; }
+    if (Wet(next)) listed[m]=0; // washed off
+    if (stance==EStealthMove::Run && passenger<0) for (int c:puddles) if (c==next) { slid[m]=16; Sound(next); } // legs everywhere
+    const bool heard=Sound(next,stance,rattles,cast[m]==2 ? .9 : 1);
+    if (heard || stance==EStealthMove::Run || (rattles && stance!=EStealthMove::Crouch)) loud[m]=ticks+10;
     game.SetInZone(m,next==Exit && !Blocked());
   }
   // Thunder shortens how far it goes. Same walls as FFloor::Hears.
@@ -540,20 +699,20 @@ private:
     if (a.state!=S::Captured) { cargo=-1; Begin(EFiscalAct::Recover,Miss); return; }
     act=EFiscalAct::Drag;
     timer=0;
-    const int gate=Dock::Neighbor(cage,Dock::Down);
-    a.cell=guard==cage ? gate : guard; // cutting the corner through the open cage is not being in it yet
+    const int bars=Dock::Neighbor(cage,Dock::Down);
+    a.cell=guard==cage ? bars : guard; // cutting the corner through the open cage is not being in it yet
     if (ticks<firm) { Turn(at[cargo]); return; } // the hand closes before he walks
-    Point to=Centre(gate);
-    const Dock::FFloor mine=Around(gate);
-    if (!Toward(mine,gate,to)) to=Centre(gate);
+    Point to=Centre(bars);
+    const Dock::FFloor mine=Around(bars);
+    if (!Toward(mine,bars,to)) to=Centre(bars);
     Advance(floor,to,Hauling);
-    a.cell=guard==cage ? gate : guard;
+    a.cell=guard==cage ? bars : guard;
     Point tail={body.x-std::cos(heading)*95,body.y-std::sin(heading)*95};
     if (!mine.Open(CellAt(tail))) tail=body;
     const double slack=std::min(Gap(at[cargo],tail),1e4),pull=slack>30 ? 30/slack : 1; // the body swings round behind him, it does not jump
     if (Gap(at[cargo],body)>1e5) at[cargo]=body; // up the ladder over his shoulder
     at[cargo]={at[cargo].x+(tail.x-at[cargo].x)*pull,at[cargo].y+(tail.y-at[cargo].y)*pull};
-    if (Gap(body,Centre(gate))>12) return;
+    if (Gap(body,Centre(bars))>12) return;
     dragged[cargo]=true;
     game.Jail(cargo);
     cargo=-1;
@@ -576,7 +735,7 @@ private:
       }
     for (int i=0;i<game.Loot.Count;++i) {
       auto& item=game.Loot.Items[i];
-      if (item.State!=ELootState::World || item.Cell!=guard || item.Cell==item.Id || guard==Exit || guard==game.Vault) continue;
+      if (item.State!=ELootState::World || item.Cell!=guard || item.Cell==item.Id || guard==Exit || guard==Drop || guard==game.Vault) continue;
       item.Cell=item.Id; // back where it belongs
       Begin(EFiscalAct::Tidy,Order);
       return;
@@ -629,7 +788,7 @@ private:
     static constexpr int Outside=Dock::Named("Estacionamento");
     const Dock::FRoute& far=floor.Route(guard);
     // Food on the floor offends him: if he can see some from here, that comes first.
-    for (int i=0;i<game.Loot.Count;++i) if (const auto& item=game.Loot.Items[i]; item.State==ELootState::World && item.Cell!=item.Id && item.Cell!=Exit && item.Cell!=game.Vault && item.Cell!=guard && far.Valid(item.Cell) && !ByRoom(item.Cell) && floor.Tile(item.Cell)!='H' && floor.Clear(guard,item.Cell)) return item.Cell;
+    for (int i=0;i<game.Loot.Count;++i) if (const auto& item=game.Loot.Items[i]; item.State==ELootState::World && item.Cell!=item.Id && item.Cell!=Exit && item.Cell!=Drop && item.Cell!=game.Vault && item.Cell!=guard && far.Valid(item.Cell) && !ByRoom(item.Cell) && floor.Tile(item.Cell)!='H' && floor.Clear(guard,item.Cell)) return item.Cell;
     double sum=0,want[Dock::Sectors];
     int spots[Dock::Sectors];
     for (int s=0;s<Dock::Sectors;++s) {
@@ -729,7 +888,7 @@ private:
       if (effort[i]>1e-8) ran=ticks;
       if (!a.Standing()) continue;
       ++p.free;
-      p.dock|=a.cell==Exit;
+      p.dock|=a.cell==Exit || a.cell==Drop;
       double near=1e9;
       for (int j=0;j<game.Humans;++j) if (j!=i && game.Crew[j].Standing()) { const double d=Gap(at[i],at[j]); near=std::min(near,d); p.split=std::max(p.split,d); }
       if (near<1e9 && near>most) { most=near; p.apart=i; }
@@ -788,6 +947,12 @@ private:
     game.Damage(m);
   }
   void Simulate() {
+    Doors();
+    if (!begun) { // the car park: they walk, and that is all
+      for (int i=0;i<game.Humans;++i) { auto& a=game.Crew[i]; a.stamina.tick(Step,effort[i]>1e-8,delay[i]>1e-8); delay[i]-=Step; effort[i]-=Step; }
+      game.Step(Step,false,0);
+      return;
+    }
     if (++ticks>=int(Length()/Step)) { game.ExpireMission(); return; }
     if (ticks==At(24) && game.Power.powered(C::Lights)) { game.Power.setGenerator(false); Announce(ECall::Midnight); }
     Direct();
@@ -796,7 +961,7 @@ private:
     if (!game.Power.powered(C::Lights)) cutting=false;
     else if (ticks==fuseAt && mode!=EMode::BlackFriday) cutting=true; // he comes to put it out himself
     else if (ticks==fuseAt) { game.Power.setGenerator(false); Announce(ECall::Cut); } // no hand needed
-    if (ticks==At(29)) { Announce(ECall::Truck); noise=Exit; } // he goes to meet the truck, right where you leave
+    if (ticks==At(29)) { Announce(ECall::Truck); noise=floor.Doors==Dock::EFront::Shut ? Drop : Exit; } // he goes to meet the truck, right where you leave
     if (gap>=0 && ticks>=gapAt) { noise=gap; gap=-1; }
     if (spill>=0 && ticks>=spillAt) { Announce(ECall::Spill,spill); noise=spill; spill=-1; }
     if (lock<1e-8) lock=0;
@@ -882,6 +1047,7 @@ private:
       if (bite==Frost::Loud) Sound(a.cell,EStealthMove::Run,false);
       if (bite==Frost::Wound && a.Standing()) game.Damage(i);
     }
+    if (creatures) Creatures();
     if (ticks>Calm) {
       bool prey[4]={};
       for (int i=0;i<game.Humans;++i) prey[i]=game.Crew[i].Standing() && locker[i]<0 && !hidden[i] && immunity[i]<=0;
@@ -924,6 +1090,7 @@ private:
     unsigned pressed=0;
     for (int i=0;i<game.Humans;++i) pressed|=unsigned(Pressed(game.Crew[i].cell))<<i;
     game.Step(Step,Danger(),pressed);
+    if (creatures && ticks>Calm) Infect();
   }
 };
 }

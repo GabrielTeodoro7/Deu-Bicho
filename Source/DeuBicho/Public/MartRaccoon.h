@@ -177,6 +177,7 @@ private:
     FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector, Foot = FVector::ZeroVector, FootSpeed = FVector::ZeroVector; // the two ends of a body on a chain
     FRotator Aim = FRotator::ZeroRotator;
     FQuat Sway = FQuat::Identity;
+    static constexpr float Fringe = .2f; // the lens: the least that can be felt
     UPROPERTY() TObjectPtr<USpotLightComponent> Torch; // the hot middle
     UPROPERTY() TObjectPtr<USpotLightComponent> Spill; // and the weak edge around it
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;

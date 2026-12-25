@@ -93,7 +93,7 @@ int main() {
     if (seed<100) { const auto b=Play(seed,mode,Crew(how)); assert(a.seq==b.seq && a.first==b.first); }
   }
   // Variety, and whether it answers to the crew.
-  const char* names[]={"","flood","intruder","torches out","sale","doors","double","dock shut","storm","stranger","contract"};
+  const char* names[]={"","flood","intruder","torches out","sale","doors","double","dock shut","storm","stranger","contract","virus"};
   int count[2][Events+1]={},full=0;
   std::set<std::string> kinds;
   std::map<std::string,int> often;

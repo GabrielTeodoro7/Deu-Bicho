@@ -49,6 +49,15 @@ constexpr bool In(int sector, int p) {
 }
 constexpr int SectorOf(int p) { for (int i = 0; i < Sectors; ++i) if (In(i, p)) return i; return -1; }
 
+// The front of the store: three doorways between the tills and the car park. Food is handed over just inside the middle one.
+constexpr int Front = Planta::Sectors[Named("Caixa 07")].y2; // first row outside
+constexpr int Drop = At(0, 30, Front - 1);
+constexpr int Yard = Named("Estacionamento");
+constexpr bool Outside(int p) { return Row(p) >= Front && In(Yard, p); }
+constexpr bool Middle(int p) { return p % Width >= 28 && p % Width <= 31; }
+enum class EFront : unsigned char { Open, Shut, Middle }; // Middle: only that one is open
+static_assert(Outside(Planta::Van) && !Outside(Drop) && Drop >= 0);
+
 // World centimetres, for the engine. Nobody else converts.
 constexpr int FloorAt(float Z) { return Z >= 700 ? 1 : Z < -150 ? 2 : 0; }
 constexpr int CellAt(float X, float Y, float Z) {
@@ -90,7 +99,13 @@ struct FFloor {
         const int w = Planta::Walls[lo / Width][lo % Width] - '0';
         return (hi == lo + 1 && (w & 1)) || (hi == lo + Width && (w & 2));
     }
-    bool Pass(int a, int b) const { return Open(b) && !Walled(a, b); }
+    EFront Doors = EFront::Open;
+    // A wall tonight: the drawn ones, and the front once it has locked. For everybody.
+    bool Barred(int a, int b) const {
+        if (Walled(a, b)) return true;
+        return Doors != EFront::Open && Outside(a) != Outside(b) && !(Doors == EFront::Middle && Middle(a) && Middle(b));
+    }
+    bool Pass(int a, int b) const { return Open(b) && !Barred(a, b); }
     // Where the ladder in this cell takes you now, -1 for nowhere.
     int Climb(int p) const { const int to = bHatchShut && Hatch(p) ? -1 : LinkOf(p); return Open(to) ? to : -1; }
     bool bTables = false; // O Fiscal walks around the counters, the crew crawls under them
@@ -114,7 +129,7 @@ struct FFloor {
         static thread_local std::vector<FRoute> kept(64);
         static thread_local int keys[64] = {}; // apart from the routes, to be searched quickly. No key is 0
         static thread_local unsigned used[64] = {}, clock = 0;
-        const int key = ((goal + 2) * (Count + 1) + ClosedDoor + 1) * 4 + int(bTables) * 2 + int(bHatchShut);
+        const int key = ((goal + 2) * (Count + 1) + ClosedDoor + 1) * 12 + int(Doors) * 4 + int(bTables) * 2 + int(bHatchShut);
         int old = 0;
         for (int k = 0; k < 64; ++k) {
             if (keys[k] == key) { used[k] = ++clock; return kept[k]; }
@@ -125,7 +140,7 @@ struct FFloor {
         return kept[old] = Flood(goal);
     }
     // Everything one step away on the drawing, walls already taken out. -1 ends the list; the ladder has LinkCost.
-    struct FWays { short to[6]; bool low, grate; }; // low: only they fit. grate: it rings
+    struct FWays { short to[6]; bool low, grate, front; }; // low: only they fit. grate: it rings. front: a step from the car park
     static const FWays& Ways(int p) {
         static const auto all = [] {
             std::vector<FWays> v(Count);
@@ -134,6 +149,7 @@ struct FFloor {
                 for (int d = 0; d < 4; ++d) if (const int n = Neighbor(c, d); FFloor{}.Pass(c, n)) v[c].to[k++] = short(n);
                 if (const int n = LinkOf(c); n >= 0) v[c].to[k++] = short(n);
                 v[c].to[k] = -1;
+                v[c].front = Floor(c) == 0 && (Row(c) == Front || Row(c) == Front - 1);
                 v[c].low = FFloor{}.Tile(c) == 'H';
                 v[c].grate = FFloor{}.Tile(c) == 'M';
             }
@@ -141,7 +157,7 @@ struct FFloor {
         }();
         return all[p];
     }
-    bool Step(int p, int n) const { return n != ClosedDoor && !(bTables && Ways(n).low) && !(bHatchShut && Ladder(p, n) && Hatch(n)); } // n out of Ways(p)
+    bool Step(int p, int n) const { return n != ClosedDoor && !(bTables && Ways(n).low) && !(Doors != EFront::Open && Ways(n).front && Barred(p, n)) && !(bHatchShut && Ladder(p, n) && Hatch(n)); } // n out of Ways(p)
     static constexpr bool Ladder(int p, int n) { return AbsDelta(n - p) > Width; } // the same, and it changes floor
     FRoute Flood(int goal) const {
         FRoute r;
@@ -185,7 +201,7 @@ struct FFloor {
             const int from = Index(x, y);
             if (edge == 0) {
                 const int side = Index(x + sx, y), other = Index(x, y + sy), to = Index(x + sx, y + sy);
-                if (!Pass(from, side) || !Pass(from, other) || Walled(side, to) || Walled(other, to)) return false;
+                if (!Pass(from, side) || !Pass(from, other) || Barred(side, to) || Barred(other, to)) return false;
             }
             if (edge <= 0) { x += sx; ++ix; }
             if (edge >= 0) { y += sy; ++iy; }
