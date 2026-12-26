@@ -86,7 +86,7 @@ public:
     if ((!a.Standing() && !a.Fallen()) || locker[m]>=0 || up[m]>0 || HeldBy(m)>=0) return false;
     int next=CellAt({x,y});
     if (next<0) return false;
-    if (!floor.Open(next) || (Dock::Outside(next)!=Dock::Outside(a.cell) && floor.Doors==Dock::EFront::Shut)) next=a.cell; // leaning on a shut door still counts as this side of it
+    if (!floor.Open(next) || (Dock::Outside(next)!=Dock::Outside(a.cell) && (floor.Doors==Dock::EFront::Shut || (gate==EGate::Enter && Dock::Outside(next))))) next=a.cell; // leaning on a shut door still counts as this side of it
     at[m]={x,y};
     if (a.Fallen()) stance=EStealthMove::Crouch;
     const bool loaded=game.Passenger(m)>=0;
