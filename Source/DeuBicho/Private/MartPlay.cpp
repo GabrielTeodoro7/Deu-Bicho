@@ -3349,8 +3349,7 @@ void AMartGameMode::OpenShift() {
     for (int32 i = 0; i < UE_ARRAY_COUNT(Carts); ++i)
         if (Parked.IsValidIndex(i)) AMartProp::Spawn(GetWorld(), AMartProp::Cart, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), Parked[i]));
         else Put(AMartProp::Cart, Carts[i].X, Carts[i].Y, FVector(FMath::FRandRange(-30.f, 30.f), 45, 56), FMath::FRandRange(0.f, 360.f));
-    const FIntPoint Piles[] = {{14, 4}, {19, 4}, {26, 4}, {44, 4}, {3, 21}, {18, 29}, {41, 21}, {51, 20}, {25, 24}, {53, 34}}; // each with a rack at its back
-    for (const auto& C : Piles) for (int32 i = 0; i < 3; ++i) Put(AMartProp::Carton, C.X, C.Y, FVector(i < 2 ? i * 50 - 60 : -35, -62, i < 2 ? 23 : 68), FMath::FRandRange(-8.f, 8.f));
+    for (const int32 C : Dock::Piles) for (int32 i = 0; i < 3; ++i) Put(AMartProp::Carton, C % Dock::Width, Dock::Row(C), FVector(i < 2 ? i * 50 - 60 : -35, -62, i < 2 ? 23 : 68), FMath::FRandRange(-8.f, 8.f)); // each with a rack at its back; the rules route him round them
     const bool bOpen = GetGameState<AHappyMartState>()->BeginShift(Players, Seed, Players.Num() ? Players[0]->Buddies : 0, Players.Num() ? Players[0]->Hardness : 1);
     UE_LOG(LogTemp, Display, TEXT("DEU BICHO!: turno %s, %d jogador(es), semente %d"), bOpen ? TEXT("aberto") : TEXT("recusado"), Players.Num(), Seed);
 }

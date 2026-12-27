@@ -416,6 +416,8 @@ private:
   int fined=0,since[4]={},picked[4]={},rattle[4]={},cast[4]={-1,-1,-1,-1};
   bool picking[4]={},jailed[4]={},dragged[4]={},caught[4]={},safe[4]={}; // caught: with his hands on the lock. safe: on the way out of the room
   int away=0,visit=0,idle=0; // his own room: until when he stays out of it, when he next looks in; when he last got anywhere
+  static constexpr int Stuck=20; // ticks without 30 cm before he steps aside (was 120: six seconds against a door)
+  int detour=-1,jams=0,walked=-9; // the cell he sidesteps to, sidesteps since he last arrived, last tick he walked
   Point spot;
   double exposure=0,glow=0;
   int shaky[4]={}; // ticks
@@ -689,8 +691,10 @@ private:
   // The floor as he walks it: around the counters, unless that leaves no way to get there.
   Dock::FFloor Around(int goal) const {
     Dock::FFloor mine=floor;
+    mine.bPiles=!Dock::Pile(goal) && !Dock::Pile(guard);
     mine.bTables=floor.Tile(goal)!='H' && floor.Tile(guard)!='H';
     if (!mine.Route(goal).Valid(guard)) mine.bTables=false;
+    if (!mine.Route(goal).Valid(guard)) mine.bPiles=false;
     return mine;
   }
   // He takes his catch to the cage himself. Until he gets there, the crew can still make him drop it.
@@ -742,15 +746,24 @@ private:
     }
     if (cutting && alert.State==EFiscalState::Patrol) clue=Switch; // he has decided the lights are a waste
     if (clue<0 || !floor.Open(clue)) clue=Round();
-    if (ticks-idle>120) { clue=Round(); idle=ticks; } // six seconds against something: try another way round
     if (clue==cage) clue=Dock::Neighbor(cage,Dock::Down); // he looks in from the bars
     const Dock::FFloor mine=Around(clue);
+    if (ticks-walked>1 || climb>0) idle=ticks; // a look, a blow or a ladder is not being stuck
+    walked=ticks;
+    if (ticks-idle>Stuck) { // a second against something: step to the side that gets him closer, twice, then another way round
+      idle=ticks;
+      detour=++jams>2 ? -1 : Aside(mine,mine.Route(clue),guard);
+      if (detour<0) { jams=0; clue=Round(); return; }
+    }
     const Point goal=sees ? quarry : Centre(clue);
     Point to=goal;
-    if (!Toward(mine,clue,to)) { clue=-1; return; }
+    if (detour>=0 && (guard==detour || !mine.Open(detour))) detour=-1;
+    if (detour>=0) to=Centre(detour);
+    else if (!Toward(mine,clue,to)) { clue=-1; return; }
     if (Gap(body,spot)>30) { spot=body; idle=ticks; }
     if (Gap(body,goal)<8) {
       idle=ticks;
+      jams=0;
       if (guard==Dock::Neighbor(cage,Dock::Down) && clue==guard && Inside()) { Begin(EFiscalAct::Taunt,80); return; }
       if (cutting && guard==Switch) {
         cutting=false;

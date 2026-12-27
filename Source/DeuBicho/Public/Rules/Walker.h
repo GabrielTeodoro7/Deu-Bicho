@@ -53,6 +53,17 @@ struct Walker {
     while (n!=cell && Wide(f,body,Centre(path.Step(n)))) to=Centre(n=path.Step(n));
     return true;
   }
+  // Stuck against something: the open cell next to him that is nearest the goal, not the one he was walking into. -1 for none.
+  static int Aside(const Dock::FFloor& f,const Dock::FRoute& path,int from) {
+    const int ahead=path.Step(from);
+    int best=-1;
+    for (int d=0;d<4;++d) {
+      const int n=Dock::Neighbor(from,d);
+      if (n==ahead || !f.Pass(from,n) || !path.Valid(n)) continue;
+      if (best<0 || path.Distance[n]<path.Distance[best]) best=n;
+    }
+    return best;
+  }
   void Advance(const Dock::FFloor& floor,Point to,double pace) {
     if (const int c=CellAt(to); Dock::Floor(c)!=Dock::Floor(guard)) {
       if (++climb>=Climbing) { climb=0; body=to; guard=c; }
