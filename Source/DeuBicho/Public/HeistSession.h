@@ -22,10 +22,12 @@ struct Tuning {
   int captive = -1; // who starts the night in the cage, -1 for nobody
   bool creatures = true; // the six of Rules/Shifts.h and the virus
   bool soloKit = true, events = true; // events: the director may change the night
+  double opener = 20; // seconds after the doors lock in which no monster is about, only the virus. The game uses 120
+  double dawn = 0;    // the hour (24 is midnight) before which the front door will not open to leave, 0 any time. Off in the game for now: NightHarness prints what 28.6 would do
   bool Valid() const {
     for (double t : {bleed, revive, hold, grace, vulnerable})
       if (!std::isfinite(t) || t < .05 || t > 3600) return false;
-    return true;
+    return std::isfinite(opener) && opener >= 0 && opener <= 300 && std::isfinite(dawn) && dawn >= 0 && dawn <= 30;
   }
 };
 struct Member {

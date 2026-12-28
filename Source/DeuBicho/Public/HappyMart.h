@@ -251,6 +251,7 @@ public:
     game.Power.setGenerator(false); // the store sleeps in the dark; tape and exit need it awake
     if (tuning.events) director.Start(seed,int(mode),Length());
     creatures=tuning.creatures;
+    if (tuning.Valid()) { Calm=int(tuning.opener/Step+.5); dawn=tuning.dawn; } else { Calm=400; dawn=0; }
     fate=seed*747796405u+9973u;
     virus.Start(seed);
     events=tuning.events;
@@ -463,8 +464,10 @@ private:
   int charge[4]={}, shiner=-1,wary=0,stings=0;
   static constexpr int Squint=30,Wary=200;
   int locker[4]={-1,-1,-1,-1};
-  // Ticks of 50 ms: 20 s asleep, 1 s of warning, .55 s of wind-up, 3 s to run after a blow.
-  static constexpr int Calm=400,Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14,Order=50;
+  // Ticks of 50 ms: 1 s of warning, .55 s of wind-up, 3 s to run after a blow. Calm: asleep after the doors lock, Tuning::opener.
+  int Calm=400;
+  double dawn=0;
+  static constexpr int Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14,Order=50;
   FHeistSession game;
   Dock::FFloor floor;
   FFiscalAlert alert;
@@ -594,7 +597,7 @@ private:
       if (!begun && in>0 && (!out || (waited>=Patience && out==1))) begun=true; // the last one can still come in: it only locks behind everybody
       if (!out && in>0) { gate=EGate::Shut; floor.Doors=F::Shut; Sound(Drop); }
     }
-    if (gate==EGate::Shut && game.Round.bExitOpen && game.Evidence) { gate=EGate::Leave; floor.Doors=F::Middle; Stir(Drop,8); }
+    if (gate==EGate::Shut && game.Round.bExitOpen && game.Evidence && ticks>=At(dawn)) { gate=EGate::Leave; floor.Doors=F::Middle; Stir(Drop,8); }
   }
   bool Ladder(int m) {
     const auto& a=game.Crew[m];
@@ -1223,7 +1226,7 @@ private:
     unsigned pressed=0;
     for (int i=0;i<game.Humans;++i) pressed|=unsigned(Pressed(game.Crew[i].cell))<<i;
     game.Step(Step,Danger(),pressed);
-    if (creatures && ticks>Calm) Infect();
+    if (creatures) Infect(); // the virus also plays in the opener, before any monster: it never fires before its own First
   }
 };
 }

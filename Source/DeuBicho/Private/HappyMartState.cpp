@@ -84,6 +84,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     const int32 Total=Players.Num()+FMath::Clamp(Buddies,0,4-Players.Num());
     deubicho::Tuning How4;
     How4.lobby=true; // the night waits for them in the car park
+    How4.opener=120; // the first two minutes only the virus frightens them, no monster about
     Mission.Start(static_cast<unsigned>(Seed),Total,How4,View.Night,deubicho::EMode(Hardness));
     View.Hardness=int32(Mission.Mode());
     View.Scars=Save->Scars;

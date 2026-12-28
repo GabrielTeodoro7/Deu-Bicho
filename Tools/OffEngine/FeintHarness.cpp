@@ -13,7 +13,7 @@ static void Lose(M& m, unsigned seed, int from) {
   Tuning t;
   t.creatures = t.events = false;
   m.Start(seed, 1, t);
-  while (m.ticks <= M::Calm) m.Tick(Walker::Step);
+  while (m.ticks <= m.Calm) m.Tick(Walker::Step);
   m.guard = from;
   m.body = Walker::Centre(from);
   m.act = EFiscalAct::Roam;
