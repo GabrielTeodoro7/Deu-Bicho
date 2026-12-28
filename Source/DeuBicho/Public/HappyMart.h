@@ -129,6 +129,21 @@ public:
   int CardHolder() const { return game.Card; }                   // -1: still in the cold room
   bool HatchOpen() const { return !floor.bHatchShut; }           // the panel's shortcut into his office
   double Heat(int sector) const { return heat[sector]; }         // how much he wants to look there
+  // Lost somebody: the lamps of the aisle where they vanished go out while he hunts, slowly and once, never over a player.
+  static constexpr int GloomFall=60,GloomReach=6; // ticks to go fully dark (3 s, back as slowly once the hunt ends); cells round the spot
+  int GloomAt() const { return gloomAt; }                        // -1: every lamp as the power has it
+  double GloomLevel() const { return double(gloomed)/GloomFall; } // 0 to 1, only rises while he hunts
+  // How dark the lamp over `tube` goes, 0 to 1. The engine asks the same with the members it shows.
+  static double Gloom(int tube,int at,double level,const int* crew,int n) {
+    if (at<0 || level<=0 || tube<0 || Dock::SectorOf(tube)!=Dock::SectorOf(at) || Dock::Manhattan(tube,at)>GloomReach) return 0;
+    for (int i=0;i<n;++i) if (crew[i]>=0 && Dock::Manhattan(tube,crew[i])<=1) return 0; // the one over your head stays on
+    return std::min(1.,level);
+  }
+  double Gloom(int tube) const {
+    int crew[4]={-1,-1,-1,-1};
+    for (int i=0;i<game.Humans && i<4;++i) crew[i]=game.Crew[i].cell;
+    return Gloom(tube,gloomAt,GloomLevel(),crew,4);
+  }
   // Physical objects live in the engine. These are the only ways they reach the rules.
   bool Toss(int m) {
     if (!game.Running() || !game.Valid(m) || !game.Free(m) || distractions[m]<=0) return false;
@@ -396,6 +411,7 @@ public:
   }
 private:
   friend struct HuntProbe; // Tools/OffEngine/HuntHarness.cpp looks at the hunt
+  friend struct GloomProbe; // Tools/OffEngine/GloomHarness.cpp too
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
   static constexpr int Spray=Dock::Named("Hortifrúti"),Tank=Dock::Named("Cisterna"),Pumps=Dock::Named("Bombas"); // where there is water to wash in
@@ -423,6 +439,7 @@ private:
   static constexpr int HuntTime=400,Hideouts=3,HuntReach=8,HuntWalk=14; // ticks; cells as the crow flies; cells on foot
   int hunt[Hideouts]={-1,-1,-1},hunts=0,huntAt=0,lost=-1,look=1;
   double huntFace=0;
+  int gloomAt=-1,gloomed=0; bool gloomy=false; // the dark aisle: where, ticks into it, still hunting there
   Point spot;
   double exposure=0,glow=0;
   int shaky[4]={}; // ticks
@@ -1075,13 +1092,17 @@ private:
     const EFiscalState prior=alert.State;
     alert.Tick(float(Step),noise>=0,seen>=0);
     noise=-1;
-    if (alert.State!=EFiscalState::Search) hunts=0;
+    if (alert.State!=EFiscalState::Search) hunts=0,gloomy=false;
     else if (prior==EFiscalState::Chase) {
       alert.Timer=float(HuntTime*Step);
       Hunt(lost>=0 ? lost : guard);
+      if (gloomAt<0) gloomAt=lost>=0 ? lost : guard,gloomed=0; // a hunt right after another keeps the aisle already going dark
+      gloomy=true;
       if (hunts>0) clue=hunt[huntAt++];
       if (act==EFiscalAct::Roam) Peer(Glance+int(Next()%11)); // first he stops where he lost them
     }
+    if (gloomy) gloomed=std::min(GloomFall,gloomed+1);
+    else if (gloomAt>=0 && --gloomed<=0) gloomAt=-1,gloomed=0; // back as slowly as it went
     if (cargo>=0) Haul();
     else if (calm && Danger() && act!=EFiscalAct::Dazzled) Begin(EFiscalAct::Notice,Warning);
     if (timer>0 && --timer==0) {

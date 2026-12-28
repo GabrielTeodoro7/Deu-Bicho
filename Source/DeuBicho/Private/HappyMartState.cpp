@@ -778,6 +778,8 @@ void AHappyMartState::Publish() {
     View.bDead=Mission.Dead();
     View.bHumming=Mission.Humming();
     View.bFading=Mission.Fading();
+    View.GloomAt=Mission.GloomAt();
+    View.Gloom=float(Mission.GloomLevel());
     View.bCameras=G.Power.powered(deubicho::PowerGrid::Circuit::Cameras);
     View.bFuse=G.Fuse;
     View.bWaiting=!Mission.Begun();

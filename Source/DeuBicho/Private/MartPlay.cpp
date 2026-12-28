@@ -714,6 +714,9 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
     }
     // Lights fail around him: the first sign he is near.
     const float T = GetWorld()->GetTimeSeconds(), Pulse = Soft() ? .1f : 1; // few flashes: they go out and come back slowly
+    int32 Players[4] = {-1, -1, -1, -1};
+    for (int32 i = 0; i < V.Crew.Num() && i < 4; ++i) Players[i] = V.Crew[i].Cell;
+    const float GloomZ = V.GloomAt >= 0 ? float(At(V.GloomAt).Z) : 0;
     for (int32 i = 0; i < Mains.Num(); ++i) {
         if (!Mains[i]) continue;
         const FVector Lamp = Mains[i]->GetActorLocation();
@@ -721,7 +724,10 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         const float Mine = FMath::Frac(FMath::Abs(Mains[i]->GetActorLocation().X * .0137f + Mains[i]->GetActorLocation().Y * .0071f)); // tubes wake one by one, blinking
         const bool bWaking = T < LitAt + .3f + Mine * 1.6f, bDying = V.bFading && FMath::PerlinNoise1D(T * 13 * Pulse + Mine * 90) > -.05f;
         const bool bOff = !V.bPowered || V.bDip || bDying || (bWaking && (T < LitAt + Mine * 1.6f || (!Soft() && FMath::Frac(T * 11) < .5f))) || (T < DimEnd && FVector::DistSquared2D(Mains[i]->GetActorLocation(), DimAt) < FMath::Square(760)) || (bNear && FMath::PerlinNoise1D(T * 9 * Pulse + FMath::RoundToInt(Mains[i]->GetActorLocation().X) * .37f) > .08f);
-        if (Mains[i]->IsHidden() != bOff) Mains[i]->SetActorHiddenInGame(bOff);
+        // Where he lost somebody the aisle goes dark one tube after another, each once: the rules only ever raise Gloom while he hunts.
+        const int32 Over = V.GloomAt >= 0 && Lamp.Z > GloomZ - 50 && Lamp.Z < GloomZ + 840 ? Dock::CellAt(float(Lamp.X), float(Lamp.Y), GloomZ + 20) : -1;
+        const bool bGloom = Over >= 0 && deubicho::HappyMart::Gloom(Over, V.GloomAt, V.Gloom, Players, 4) > .2f + .7f * Mine;
+        if (Mains[i]->IsHidden() != (bOff || bGloom)) Mains[i]->SetActorHiddenInGame(bOff || bGloom);
     }
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (PC && PC->GetPawn()) Fear = FMath::FInterpTo(Fear, FMath::Clamp(1.1f - float(Apart(GuardPos, PC->GetPawn()->GetActorLocation())) / 900, 0.f, 1.f), Dt, 2.5f);
