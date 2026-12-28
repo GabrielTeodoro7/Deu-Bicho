@@ -395,6 +395,7 @@ public:
     }
   }
 private:
+  friend struct HuntProbe; // Tools/OffEngine/HuntHarness.cpp looks at the hunt
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
   static constexpr int Spray=Dock::Named("Hortifrúti"),Tank=Dock::Named("Cisterna"),Pumps=Dock::Named("Bombas"); // where there is water to wash in
@@ -418,6 +419,10 @@ private:
   int away=0,visit=0,idle=0; // his own room: until when he stays out of it, when he next looks in; when he last got anywhere
   static constexpr int Stuck=20; // ticks without 30 cm before he steps aside (was 120: six seconds against a door)
   int detour=-1,jams=0,walked=-9; // the cell he sidesteps to, sidesteps since he last arrived, last tick he walked
+  // Lost somebody: 20 s of hunting, at most three hiding places near where they vanished, a listen at each. Quiet ones get away.
+  static constexpr int HuntTime=400,Hideouts=3,HuntReach=8,HuntWalk=14; // ticks; cells as the crow flies; cells on foot
+  int hunt[Hideouts]={-1,-1,-1},hunts=0,huntAt=0,lost=-1,look=1;
+  double huntFace=0;
   Point spot;
   double exposure=0,glow=0;
   int shaky[4]={}; // ticks
@@ -603,6 +608,45 @@ private:
     return true;
   }
   void Stir(int cell,double much) { if (const int s=Dock::SectorOf(cell); s>=0) heat[s]=float(std::min(12.,heat[s]+much)); }
+  // Lockers and the gap under the counters closest to where he lost them, a little out of order so he cannot be learnt.
+  void Hunt(int from) {
+    hunts=huntAt=0;
+    if (from<0) return;
+    Dock::FFloor open=floor;
+    open.bTables=open.bPiles=false; // the counters are where he looks, not what he walks round
+    const auto& path=open.Route(from);
+    std::pair<int,int> spots[Lockers+(2*HuntReach+1)*(2*HuntReach+1)];
+    int n=0;
+    const auto take=[&](int c) { if (c!=cage && path.Valid(c) && path.Distance[c]<=HuntWalk && Dock::Manhattan(c,from)<=HuntReach) spots[n++]={path.Distance[c]+int(Next()%3),c}; };
+    for (const auto& l:LockerAt) take(l.cell);
+    for (int dy=-HuntReach;dy<=HuntReach;++dy) for (int dx=-HuntReach;dx<=HuntReach;++dx) {
+      const int c=from+dy*Dock::Width+dx;
+      if (c>=0 && c<Dock::Count && Dock::Manhattan(c,from)<=HuntReach && floor.Tile(c)=='H') take(c);
+    }
+    std::sort(spots,spots+n);
+    for (int i=0;i<n && hunts<Hideouts;++i) {
+      bool near=false;
+      for (int k=0;k<hunts;++k) near|=Dock::Manhattan(hunt[k],spots[i].second)<=2; // one look covers a whole counter
+      if (!near) hunt[hunts++]=spots[i].second;
+    }
+    for (int k=0;k+1<hunts;++k) if (Next()%2) std::swap(hunt[k],hunt[k+1]); // nearest first, mostly
+  }
+  // His places checked, he keeps walking the aisles around where he lost them rather than standing in one.
+  int Prowl() {
+    const auto& back=floor.Route(lost);
+    for (int k=0;k<8;++k) {
+      const int c=lost+(int(Next()%(2*HuntReach+1))-HuntReach)*Dock::Width+int(Next()%(2*HuntReach+1))-HuntReach;
+      if (c>=0 && c<Dock::Count && c!=guard && floor.Open(c) && floor.Tile(c)!='H' && back.Valid(c) && Dock::Manhattan(c,lost)<=HuntReach && !ByRoom(c) && LockerNear(Centre(c))<0) return c; // walking past, not checking another one
+    }
+    return lost!=guard ? lost : Round();
+  }
+  // Listening for whoever is tucked away where the sound came from.
+  void Overhear(int cell) {
+    for (int i=0;i<game.Humans;++i)
+      if (game.Crew[i].cell==cell && Dock::Manhattan(guard,cell)<=4) { if (locker[i]>=0) found[i]=true; else hidden[i]=false; }
+  }
+  // A slow look one way, then the other.
+  void Peer(int length) { look=length; huntFace=heading; Begin(EFiscalAct::Look,length); }
   // Lost them: he goes for the way out he would take himself, not for the empty corner where they were.
   int Likely(int from) const {
     int best=from,least=14;
@@ -769,6 +813,11 @@ private:
         cutting=false;
         game.Power.setGenerator(false);
         Announce(ECall::Cut);
+      }
+      if (hunts>0 && alert.State==EFiscalState::Search) {
+        Peer(Glance-10+int(Next()%21)); // 1.5 to 2.5 s, never the same rhythm twice
+        clue=huntAt<hunts ? hunt[huntAt++] : Prowl();
+        return;
       }
       Begin(EFiscalAct::Look,Glance);
       errand=0; // seen to it
@@ -1017,13 +1066,22 @@ private:
     // A glimpse makes him curious. Only a held look starts the chase.
     gaze=seen<0 ? std::max(0,gaze-1) : std::min(Glimpse,gaze+(close?4:1));
     if (seen>=0 && !Danger() && gaze<Glimpse) { noise=seen; seen=-1; }
-    if (seen>=0) clue=seen;
+    if (seen>=0) clue=lost=seen;
     else if (noise>=0 && !Danger()) { clue=noise; errand=ticks+800; }
+    if (noise>=0 && hunts>0 && alert.State==EFiscalState::Search) Overhear(noise); // a sound from his hiding place gives him away
     if (seen>=0 || noise>=0) lonely=0;
     const bool calm=!Danger(),hunting=Danger() && seen<0 && guard==clue;
     if (hunting) clue=Likely(clue);
+    const EFiscalState prior=alert.State;
     alert.Tick(float(Step),noise>=0,seen>=0);
     noise=-1;
+    if (alert.State!=EFiscalState::Search) hunts=0;
+    else if (prior==EFiscalState::Chase) {
+      alert.Timer=float(HuntTime*Step);
+      Hunt(lost>=0 ? lost : guard);
+      if (hunts>0) clue=hunt[huntAt++];
+      if (act==EFiscalAct::Roam) Peer(Glance+int(Next()%11)); // first he stops where he lost them
+    }
     if (cargo>=0) Haul();
     else if (calm && Danger() && act!=EFiscalAct::Dazzled) Begin(EFiscalAct::Notice,Warning);
     if (timer>0 && --timer==0) {
@@ -1037,7 +1095,8 @@ private:
     if (act==EFiscalAct::Notice || act==EFiscalAct::Strike) Turn(quarry);
     if (act==EFiscalAct::Taunt || act==EFiscalAct::Slam) Turn(Centre(cage)); // his back to the room
     if (Inside() && ticks>=visit && ticks>=away && alert.State==EFiscalState::Patrol && act==EFiscalAct::Roam) { clue=Dock::Neighbor(cage,Dock::Down); visit=ticks+1200; }
-    if (act==EFiscalAct::Look && timer%10==0) Face(heading+1.3);
+    if (act==EFiscalAct::Look && hunts>0) Face(heading+std::clamp(std::remainder(huntFace+(timer*2>look ? .55 : -.55)-heading,6.283185307179586),-.08,.08)); // 30 degrees each way, about 90 degrees a second
+    else if (act==EFiscalAct::Look && timer%10==0) Face(heading+1.3);
     if (ticks>Calm && act==EFiscalAct::Roam) Walk(seen>=0);
     if (butcher.Here() && ticks>Calm) {
       int near=-1;
