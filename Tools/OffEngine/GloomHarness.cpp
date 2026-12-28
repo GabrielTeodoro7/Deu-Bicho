@@ -86,6 +86,12 @@ static void Run() {
       if (m.found[0]) continue;
       assert(m.alert.State == EFiscalState::Patrol && dark >= 0 && dark <= M::GloomFall + 1);
       for (int i = 0; i < n; ++i) assert(outs[i] == 1); // each lamp goes out once
+      // He pretends to leave and waits round the corner: still dark, or the lights would give the trick away.
+      for (int k = 0; k < 15 * 20 && m.feint >= 0 && m.alert.State == EFiscalState::Patrol; ++k) {
+        assert(m.GloomAt() == from && m.GloomLevel() >= 1);
+        m.Tick(Walker::Step);
+      }
+      for (int i = 0; i < n; ++i) prev[i] = m.Gloom(ring[i]);
       // Hunt over: back as slowly, never darker again.
       int back = 0;
       for (; back < 10 * 20 && m.GloomAt() >= 0; ++back) {

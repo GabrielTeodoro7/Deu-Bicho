@@ -53,6 +53,7 @@ public:
 
   const FHeistSession& State() const { return game; }
   int Guard() const { return guard; }
+  bool Lurking() const { return feint>=0; }                     // the hunt is over, but he is waiting round the corner
   EFiscalState Alert() const { return alert.State; }
   int Cage() const { return cage; }
   Point Body() const { return body; }
@@ -412,6 +413,7 @@ public:
 private:
   friend struct HuntProbe; // Tools/OffEngine/HuntHarness.cpp looks at the hunt
   friend struct GloomProbe; // Tools/OffEngine/GloomHarness.cpp too
+  friend struct FeintProbe; // Tools/OffEngine/FeintHarness.cpp too
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
   static constexpr int Spray=Dock::Named("Hortifrúti"),Tank=Dock::Named("Cisterna"),Pumps=Dock::Named("Bombas"); // where there is water to wash in
@@ -440,6 +442,9 @@ private:
   int hunt[Hideouts]={-1,-1,-1},hunts=0,huntAt=0,lost=-1,look=1;
   double huntFace=0;
   int gloomAt=-1,gloomed=0; bool gloomy=false; // the dark aisle: where, ticks into it, still hunting there
+  // Hunt over, he pretends to leave: just round the corner he waits, listening, and comes straight back for whoever gets out too soon.
+  static constexpr int FeintNear=5,FeintFar=10,FeintWalk=140,FeintWait=80; // cells on foot from where he lost them; ticks to get there; 4 to 6 s waiting
+  int feint=-1,feintBy=0,feintEnd=-1; bool tucked[4]={}; // the corner, by when he gives up getting there, when he stops waiting, who was hiding
   Point spot;
   double exposure=0,glow=0;
   int shaky[4]={}; // ticks
@@ -664,6 +669,33 @@ private:
   }
   // A slow look one way, then the other.
   void Peer(int length) { look=length; huntFace=heading; Begin(EFiscalAct::Look,length); }
+  // Off he goes, but only to a cell out of sight of where he lost them, a short walk away.
+  void Feint() {
+    feint=-1,feintEnd=-1;
+    for (int i=0;i<4;++i) tucked[i]=i<game.Humans && game.Crew[i].Standing() && (locker[i]>=0 || hidden[i]) && Dock::Manhattan(game.Crew[i].cell,lost)<=HuntReach;
+    const auto& back=floor.Route(lost);
+    for (int k=0;k<32 && feint<0;++k) {
+      const int c=lost+(int(Next()%(2*FeintFar+1))-FeintFar)*Dock::Width+int(Next()%(2*FeintFar+1))-FeintFar;
+      if (c>=0 && c<Dock::Count && c!=guard && floor.Open(c) && floor.Tile(c)!='H' && back.Valid(c) && back.Distance[c]>=FeintNear && back.Distance[c]<=FeintFar && !floor.Clear(c,lost) && !ByRoom(c) && LockerNear(Centre(c))<0) feint=c;
+    }
+    if (feint<0) return;
+    clue=feint;
+    feintBy=ticks+FeintWalk;
+  }
+  // Waiting round the corner. A locker door or somebody crawling out from under a counter: he is back at once.
+  void Lurk() {
+    if (alert.State!=EFiscalState::Patrol || (feintEnd<0 && ticks>=feintBy)) { feint=-1; return; } // something else called him, or he never got there
+    for (int i=0;i<game.Humans;++i) if (tucked[i] && locker[i]<0 && !hidden[i] && game.Crew[i].Standing()) {
+      feint=-1;
+      clue=game.Crew[i].cell;
+      alert.State=EFiscalState::Investigate;
+      alert.Timer=FFiscalAlert::InvestigateTime;
+      errand=ticks+800;
+      if (act==EFiscalAct::Look) act=EFiscalAct::Roam; // no more waiting
+      return;
+    }
+    if (feintEnd>=0 && ticks>=feintEnd) { feint=-1; clue=Round(); } // nobody fell for it: he really goes
+  }
   // Lost them: he goes for the way out he would take himself, not for the empty corner where they were.
   int Likely(int from) const {
     int best=from,least=14;
@@ -830,6 +862,11 @@ private:
         cutting=false;
         game.Power.setGenerator(false);
         Announce(ECall::Cut);
+      }
+      if (feint>=0 && guard==feint && alert.State==EFiscalState::Patrol) {
+        if (feintEnd<0) feintEnd=ticks+FeintWait+int(Next()%41);
+        Begin(EFiscalAct::Look,std::max(1,feintEnd-ticks)); // still, listening
+        return;
       }
       if (hunts>0 && alert.State==EFiscalState::Search) {
         Peer(Glance-10+int(Next()%21)); // 1.5 to 2.5 s, never the same rhythm twice
@@ -1092,6 +1129,7 @@ private:
     const EFiscalState prior=alert.State;
     alert.Tick(float(Step),noise>=0,seen>=0);
     noise=-1;
+    const bool done=prior==EFiscalState::Search && alert.State==EFiscalState::Patrol && hunts>0;
     if (alert.State!=EFiscalState::Search) hunts=0,gloomy=false;
     else if (prior==EFiscalState::Chase) {
       alert.Timer=float(HuntTime*Step);
@@ -1101,7 +1139,9 @@ private:
       if (hunts>0) clue=hunt[huntAt++];
       if (act==EFiscalAct::Roam) Peer(Glance+int(Next()%11)); // first he stops where he lost them
     }
-    if (gloomy) gloomed=std::min(GloomFall,gloomed+1);
+    if (done) Feint();
+    if (feint>=0) Lurk();
+    if (gloomy || feint>=0) gloomed=std::min(GloomFall,gloomed+1); // the lights coming back would give the trick away
     else if (gloomAt>=0 && --gloomed<=0) gloomAt=-1,gloomed=0; // back as slowly as it went
     if (cargo>=0) Haul();
     else if (calm && Danger() && act!=EFiscalAct::Dazzled) Begin(EFiscalAct::Notice,Warning);
@@ -1117,7 +1157,7 @@ private:
     if (act==EFiscalAct::Taunt || act==EFiscalAct::Slam) Turn(Centre(cage)); // his back to the room
     if (Inside() && ticks>=visit && ticks>=away && alert.State==EFiscalState::Patrol && act==EFiscalAct::Roam) { clue=Dock::Neighbor(cage,Dock::Down); visit=ticks+1200; }
     if (act==EFiscalAct::Look && hunts>0) Face(heading+std::clamp(std::remainder(huntFace+(timer*2>look ? .55 : -.55)-heading,6.283185307179586),-.08,.08)); // 30 degrees each way, about 90 degrees a second
-    else if (act==EFiscalAct::Look && timer%10==0) Face(heading+1.3);
+    else if (act==EFiscalAct::Look && timer%10==0 && feint<0) Face(heading+1.3);
     if (ticks>Calm && act==EFiscalAct::Roam) Walk(seen>=0);
     if (butcher.Here() && ticks>Calm) {
       int near=-1;
