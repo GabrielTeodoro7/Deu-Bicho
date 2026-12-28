@@ -444,7 +444,7 @@ private:
     return std::min({plan.Route(c).Distance[from]+24,plan.Route(HappyMart::Panel).Distance[from]+Loud,plan.Route(HappyMart::Breaker).Distance[from]+Loud});
   }
   bool First(const FHeistSession& g,int c) const {
-    const int mine=Errand(cell,c);
+    const int mine=Errand(cell,c)-(task==EBuddyTask::Unlock ? 2 : 0); // already on the way: two side by side must not keep handing it back and forth
     for (int k=0;k<g.Humans;++k) if (k!=self && k!=leader && g.Crew[k].Standing())
       if (const int his=Errand(g.Crew[k].cell,c); his<mine || (his==mine && k<self)) return false;
     return true;
