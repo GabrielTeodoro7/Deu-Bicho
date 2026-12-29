@@ -87,6 +87,22 @@ int main() {
     FClip two[Recap::Reels]; assert(r.Reel(2,two)==4);               // a crew of 2: room for 5, but only 2 frights and their 2 funny ones
     for (int i=0;i<4;++i) assert(two[i].who<2);
   }
+  { // voice: nothing without a yes; 2 friends loud together is a conversation; saying no later drops it
+    Recap r; r.Start();
+    const auto loud=[&](int who,int from){ for (int t=from;t<from+12;++t) r.Voice(who,t,80); };
+    loud(0,100); loud(1,110);
+    FClip c[Recap::Reels]; assert(r.Reel(4,c)==0);                    // nobody said yes yet
+    r.Consent(0,true); r.Consent(1,true); r.Consent(2,true);
+    loud(0,1000); assert(r.Reel(4,c)==0);                              // one alone is not a conversation
+    loud(1,1030);                                                      // 1.5 s later: together
+    assert(r.Reel(4,c)==1 && c[0].kind==EMoment::Conversa && c[0].who==0 && c[0].voices==3u && c[0].score==80);
+    loud(2,1060); loud(0,1080); assert(r.Reel(4,c)==1);                // still the same 10 s: no second one
+    for (int t=3000;t<3012;++t) { r.Voice(1,t,50); r.Voice(2,t,90); }   // a quiet voice is not a burst
+    assert(r.Reel(4,c)==1);
+    loud(1,5000); loud(2,5005); assert(r.Reel(4,c)==2);
+    r.Consent(1,false); assert(r.Reel(4,c)==0 && !r.VoiceOk(1));       // seat 1 was in both: both gone
+    r.Voice(-1,0,99); r.Voice(7,0,99); r.Moment(EMoment::Conversa,0,9000,99); assert(r.Reel(4,c)==0); // ignored
+  }
   // random nights: one award each, never repeated, every title and badge filled in
   unsigned x=7;
   for (int night=0;night<2000;++night) {
@@ -94,7 +110,7 @@ int main() {
     const int crew=1+night%4;
     for (int e=0;e<200;++e) {
       x^=x<<13; x^=x>>17; x^=x<<5;
-      const int who=int(x%4),kind=int(x/4%10),v=int(x/24%Recap::Lockers);
+      const int who=int(x%4),kind=int(x/4%12),v=int(x/24%Recap::Lockers);
       switch (kind) {
         case 0: r.Fright(who,e*60,int(x/97%101)); break;
         case 1: r.Locker(who,v); break;
@@ -106,6 +122,8 @@ int main() {
         case 7: if (x%3==0) r.Close(who); break;
         case 8: r.Carried(who,int(x%3)); break;
         case 9: r.Moment(EMoment(1+x/40%4),who,e*60,int(x/97%101)); break;
+        case 10: r.Consent(who,x%3!=0); break;
+        case 11: for (int t=0;t<12;++t) r.Voice(who,e*60+t,int(x/7%101)); break;
       }
     }
     EAward a[4]; r.Awards(crew,a);
