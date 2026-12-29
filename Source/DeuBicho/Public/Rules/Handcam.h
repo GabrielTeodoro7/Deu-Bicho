@@ -28,6 +28,7 @@ struct Handcam {
   static constexpr int Prata=60,Ouro=90;
   static constexpr double Close=4,Mid=8,Far=12,Zoomed=16;  // metres; with the zoom the far band reaches 16 m
   static constexpr int FlashBlind=40;                      // 2 s
+  static constexpr double RecGlow=1.25;                    // the red REC light: the Fiscal sees a filming raccoon 25% farther in the dark
   static constexpr int Beasts=8,PerBeast=300,NewBeast=200; // staring at the same one stops paying after 15 points; each new one in the take pays 10 at once
 
   void Start(CamGear g={}) { *this=Handcam{}; gear=g.Sane(); }
@@ -62,6 +63,15 @@ struct Handcam {
   }
   // Gold only: the flash, once a night per raccoon; true means the engine blinds the Fiscal for FlashBlind ticks.
   bool Flash(int who) { if (!Valid(who) || !gear.Has(EGear::Flash) || flashed[who]) return false; flashed[who]=true; return true; }
+  // Caught with the camera on, it falls on the floor still holding his take (Saw ends it). A friend who picks it up
+  // saves that take as his own best if it beats his, so going back for the camera is worth the risk.
+  void Drop(int who,int cell) { if (Valid(who) && !On(who) && cell>=0) { floor=best[who]; floorCell=cell; best[who]=FTake{}; } }
+  bool Pick(int who,int cell) {
+    if (!Valid(who) || floorCell<0 || cell!=floorCell) return false;
+    if (floor.Score()>best[who].Score()) { best[who]=floor; best[who].who=who; }
+    floor=FTake{}; floorCell=-1; return true;
+  }
+  int Dropped() const { return floorCell; } // -1: nobody's camera on the floor
   const FTake& Best(int who) const { static const FTake none; return Valid(who) ? best[who] : none; }
   static ETier Tier(int score) { return score>=Ouro ? ETier::Ouro : score>=Prata ? ETier::Prata : score>=Handcam_Bronze ? ETier::Bronze : ETier::None; }
   // At the end screen: his best take joins the reel and the awards.
@@ -81,6 +91,7 @@ private:
   FTake now[Players]{},best[Players]{};
   int onBeast[Players][Beasts]{};
   bool flashed[Players]{};
+  FTake floor; int floorCell=-1;
   CamGear gear;
 };
 } // namespace deubicho

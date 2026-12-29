@@ -48,6 +48,12 @@ int main() {
     assert(CamGear{-1}.Sane().bits==7 && CamGear{8}.Sane().bits==0);   // the disk is not trusted
     g.Earn(ETier::Bronze); assert(g.bits==7);                          // never taken back
   }
+  { // caught filming, the camera falls; a friend who goes back for it keeps the take
+    Handcam k; k.Start(); k.Begin(2,0); for (int t=0;t<100;++t) k.Frame(2,t,0,2); k.Saw(2,1,EMoment::Susto,100,90); k.Saw(2,2,EMoment::Pego,80,100);
+    const int take=k.Best(2).Score(); assert(take>=Handcam_Bronze);
+    k.Drop(2,345); assert(k.Dropped()==345 && k.Best(2).Score()==0);
+    assert(!k.Pick(1,344) && k.Pick(1,345) && k.Best(1).Score()==take && k.Best(1).who==1 && k.Dropped()<0 && !k.Pick(3,345));
+  }
   Recap r; r.Start(); const CamGear won=h.Report(r);
   assert(won.Has(EGear::Flash));                                       // seat 0 got gold tonight
   FClip c[Recap::Reels]; assert(r.Reel(4,c)==1 && c[0].kind==EMoment::Filmagem && c[0].who==0 && c[0].tick==160 && c[0].score==90);
