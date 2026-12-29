@@ -1,6 +1,6 @@
 #undef NDEBUG
-// The hand camera: closer pays more, friends scared and friends falling pay, his own fright does not, takes end at 20 s,
-// and the best take reaches the reel and the Cinegrafista award.
+// The hand camera: closer pays more, a new monster pays more than staring, friends scared and falling pay, being caught
+// while filming is funny, takes end at 20 s, and the reel shows the best second of the take, not all of it.
 #include "Rules/Handcam.h"
 #include <cassert>
 #include <cstdio>
@@ -9,27 +9,37 @@ int main() {
   std::setvbuf(stdout,nullptr,_IONBF,0);
   Handcam h; h.Start();
   h.Begin(0,100);
-  for (int t=100;t<200;++t) h.Frame(0,t,true,3);   // 5 s with the Fiscal at 3 m: 100 ticks x3 = 15 points
-  h.Saw(0,1,EMoment::Susto,90);                      // friend scared: 45
-  h.Saw(0,0,EMoment::Susto,90);                      // himself: nothing
-  h.Saw(0,2,EMoment::Tombo,40);                      // friend fell: 20
+  for (int t=100;t<200;++t) h.Frame(0,t,0,3);         // 5 s with the Fiscal at 3 m: 200 for the new one + 100x3 = 25 points
+  h.Saw(0,1,EMoment::Susto,90,160);                    // friend scared: 45, and the moment the reel shows
+  h.Saw(0,2,EMoment::Tombo,40,180);                    // friend fell: 20
+  h.Saw(0,0,EMoment::Susto,90,190);                    // his own fright: nothing
   h.End(0,200);
-  assert(h.Best(0).Score()==80 && Handcam::Tier(80)==ETier::Prata && !h.On(0));
-  h.Begin(0,1000); for (int t=1000;t<1100;++t) h.Frame(0,t,true,10); h.End(0,1100); // 5 s far away: 5 points, not better
+  assert(h.Best(0).Score()==90 && h.Best(0).peak==160 && Handcam::Tier(90)==ETier::Ouro && !h.On(0));
+  h.Begin(0,1000); for (int t=1000;t<1100;++t) h.Frame(0,t,0,10); h.End(0,1100); // far away: not better
   assert(h.Best(0).from==100);
-  // a take stops by itself at 20 s; filming nothing for 20 s is worth nothing
-  h.Begin(1,0); for (int t=0;t<600;++t) h.Frame(1,t,false,0); assert(!h.On(1) && h.Best(1).Score()==0);
+  { // staring at one monster stops paying; a second one pays at once
+    Handcam k; k.Start(); k.Begin(0,0); for (int t=0;t<399;++t) k.Frame(0,t,0,1); k.End(0,399);
+    assert(k.Best(0).monster==Handcam::NewBeast+Handcam::PerBeast && k.Best(0).Score()==25);
+    k.Begin(1,0); for (int t=0;t<100;++t) k.Frame(1,t,0,1); for (int t=100;t<200;++t) k.Frame(1,t,3,1); k.End(1,200);
+    assert(k.Best(1).Score()==50);                     // two monsters in 10 s pay double one for 20 s
+  }
+  { // caught while filming: funny, and the take ends there
+    Handcam k; k.Start(); k.Begin(2,0); for (int t=0;t<50;++t) k.Frame(2,t,0,2);
+    k.Saw(2,2,EMoment::Pego,80,50); assert(!k.On(2) && k.Best(2).funny==40 && k.Best(2).peak==50);
+  }
+  // a take stops by itself at 20 s; filming nothing is worth nothing
+  h.Begin(1,0); for (int t=0;t<600;++t) h.Frame(1,t,-1,0); assert(!h.On(1) && h.Best(1).Score()==0);
   // monster points only count inside 12 m, and every distance band is worth less than the one closer
   int before=1<<30;
   for (double d:{2.,5.,9.,13.}) {
-    Handcam k; k.Start(); k.Begin(0,0); for (int t=0;t<20;++t) k.Frame(0,t,true,d); k.End(0,20);
+    Handcam k; k.Start(); k.Begin(0,0); for (int t=0;t<20;++t) k.Frame(0,t,0,d); k.End(0,20);
     std::printf("%4.0f m: %d\n",d,k.Best(0).monster); assert(k.Best(0).monster<before); before=k.Best(0).monster;
   }
   assert(before==0);
-  assert(Handcam::Tier(29)==ETier::None && Handcam::Tier(30)==ETier::Bronze && Handcam::Tier(90)==ETier::Ouro);
-  h.Saw(3,1,EMoment::Susto,99); h.Frame(9,0,true,1); h.Begin(-1,0); h.End(5,0); // not filming / bad seats: ignored
+  assert(Handcam::Tier(29)==ETier::None && Handcam::Tier(30)==ETier::Bronze && Handcam::Tier(60)==ETier::Prata && Handcam::Tier(90)==ETier::Ouro);
+  h.Saw(3,1,EMoment::Susto,99,0); h.Frame(9,0,0,1); h.Frame(0,0,99,1); h.Begin(-1,0); h.End(5,0); // not filming / bad seats / bad monster: ignored
   Recap r; r.Start(); h.Report(r);
-  FClip c[Recap::Reels]; assert(r.Reel(4,c)==1 && c[0].kind==EMoment::Filmagem && c[0].who==0 && c[0].tick==150 && c[0].score==80);
+  FClip c[Recap::Reels]; assert(r.Reel(4,c)==1 && c[0].kind==EMoment::Filmagem && c[0].who==0 && c[0].tick==160 && c[0].score==90);
   EAward a[4]; r.Awards(4,a); assert(a[0]==EAward::Cinegrafista);
-  std::puts("HandcamHarness: closer pays more, friends pay, best take goes to the reel and the award");
+  std::puts("HandcamHarness: closer and newer pay more, friends pay, caught filming is funny, the reel shows the best second");
 }
