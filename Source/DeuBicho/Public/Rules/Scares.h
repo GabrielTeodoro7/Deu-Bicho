@@ -6,7 +6,7 @@
 // One of these runs on each player's own machine: two friends side by side do not see the same thing, and argue about it.
 namespace deubicho {
 enum class EScare : uint8_t {
-  None, Peek, Crossing, TorchDies, Shelf, Locker, ChainPass, Steps, Sniff, Name, Register, Silence, CanDrop, Friend, Glass, Count
+  None, Peek, Crossing, TorchDies, Shelf, Locker, ChainPass, Steps, Sniff, Name, Register, Silence, CanDrop, Friend, Glass, Tv, Speaker, Psst, Neck, Count
 };
 struct FScareInfo { const char* name; int weight; bool dark, alone, seen; double nearest; }; // nearest: metres he must be away for the lie to work
 inline constexpr FScareInfo ScareTable[]={
@@ -25,6 +25,10 @@ inline constexpr FScareInfo ScareTable[]={
   {"uma lata cai no corredor do lado",4,false,false,false,0},
   {"a voz de um amigo que não está ali",2,false,true,false,0},
   {"uma cara no vidro da geladeira",2,true,false,true,10},
+  {"a TV da vitrine liga sozinha no chiado",3,false,false,false,0},
+  {"o alto-falante avisa que tem um guaxinim na loja",2,false,false,false,0},
+  {"alguém faz psiu de dentro de um armário",2,false,true,false,6},
+  {"um estalo de pescoço bem atrás de você",2,true,true,false,8},
 };
 static_assert(sizeof(ScareTable)/sizeof(ScareTable[0])==int(EScare::Count));
 

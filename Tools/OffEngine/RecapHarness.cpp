@@ -40,6 +40,24 @@ int main() {
     for (int i=0;i<n;++i) for (int k=0;k<i;++k) assert(std::abs(c[i].tick-c[k].tick)>=Recap::Apart);
     r.Fright(-1,10,100); r.Fright(4,10,100); r.Locker(0,Recap::Lockers); r.Caged(9); // ignored
   }
+  { // the new awards fill seats that would only get the generic ones: bait, near misses, most food
+    Recap r; r.Start();
+    for (int t:{100,900}) r.Fright(0,t,90);
+    for (int k=0;k<3;++k) r.Chased(1);
+    r.Close(2); r.Close(2); r.Close(3);
+    r.Carried(3,5); r.Carried(1,2); r.Carried(2,-4);
+    EAward a[4]; r.Awards(4,a);
+    assert(a[0]==EAward::Gritou && a[1]==EAward::Isca && a[2]==EAward::PorUmFio && a[3]==EAward::Fominha);
+    Recap q; q.Start(); q.Chased(0); q.Close(0); EAward b[4]; q.Awards(1,b); assert(b[0]==EAward::Tentou); // once is not enough
+  }
+  { // three raccoons screaming in the same second beat one louder scream alone
+    Recap r; r.Start();
+    r.Fright(0,1000,80); r.Fright(1,1010,75); r.Fright(2,1015,72); r.Fright(0,1012,40);
+    r.Fright(3,5000,95);
+    FClip c[3]; const int n=r.Worst(c);
+    assert(n==2 && c[0].tick==1000 && c[0].crowd==3 && c[0].score==80 && c[1].tick==5000 && c[1].crowd==1);
+    Recap q; q.Start(); q.Fright(0,10,80); q.Fright(0,15,90); FClip d[3]; q.Worst(d); assert(d[0].crowd==1 && d[0].tick==15); // the same raccoon twice is not a crowd
+  }
   // random nights: one award each, never repeated, every title and badge filled in
   unsigned x=7;
   for (int night=0;night<2000;++night) {
@@ -47,7 +65,7 @@ int main() {
     const int crew=1+night%4;
     for (int e=0;e<200;++e) {
       x^=x<<13; x^=x>>17; x^=x<<5;
-      const int who=int(x%4),kind=int(x/4%6),v=int(x/24%Recap::Lockers);
+      const int who=int(x%4),kind=int(x/4%9),v=int(x/24%Recap::Lockers);
       switch (kind) {
         case 0: r.Fright(who,e*60,int(x/97%101)); break;
         case 1: r.Locker(who,v); break;
@@ -55,6 +73,9 @@ int main() {
         case 3: if (x%7==0) r.Caged(who); break;
         case 4: if (x%9==0) r.Rescued(who); break;
         case 5: if (x%5==0) r.Out(who,e*60); break;
+        case 6: r.Chased(who); break;
+        case 7: if (x%3==0) r.Close(who); break;
+        case 8: r.Carried(who,int(x%3)); break;
       }
     }
     EAward a[4]; r.Awards(crew,a);
@@ -64,7 +85,7 @@ int main() {
       for (int k=0;k<i;++k) assert(a[i]!=a[k] || a[i]==EAward::Sobrevivente || a[i]==EAward::Tentou);
     }
     FClip c[3]; const int n=r.Worst(c);
-    for (int i=0;i<n;++i) { assert(c[i].from>=0 && c[i].to>c[i].from && c[i].who>=0 && c[i].who<4); if (i) assert(c[i].score<=c[i-1].score); }
+    for (int i=0;i<n;++i) { assert(c[i].from>=0 && c[i].to>c[i].from && c[i].who>=0 && c[i].who<4); assert(c[i].crowd>=1 && c[i].crowd<=4); if (i) assert(Recap::Rank(c[i])<=Recap::Rank(c[i-1])); }
   }
-  std::puts("RecapHarness: awards one each, worst 3 frights 10 s apart");
+  std::puts("RecapHarness: awards one each, worst 3 frights 10 s apart, a shared scream ranks first");
 }

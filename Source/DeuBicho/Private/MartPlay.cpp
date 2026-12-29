@@ -1321,6 +1321,10 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
         Enter(1, Pane, -90, TEXT("F_Grade"), 3.2f);
         break;
     }
+    case EScare::Tv: Hear(TEXT("TvLiga"), 0, Here + Way * 600 + FVector(0, 0, 220), .7f); break;
+    case EScare::Speaker: Hear2D(TEXT("ChamadaErrada"), 0, .6f); Whisper(TEXT("Atenção, clientes: tem um guaxinim na loja. Repito: um guaxinim.")); break;
+    case EScare::Psst: Hear(TEXT("Psiu"), 0, Here + Side * (FMath::RandBool() ? 320 : -320), .8f); break;
+    case EScare::Neck: Hear(TEXT("ManequimEstala"), 4, Eye - Way * 90, .7f); Shock = .3f; break;
     default: return false;
     }
     if (Shock > 0) {
