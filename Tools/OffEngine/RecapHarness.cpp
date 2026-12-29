@@ -58,6 +58,20 @@ int main() {
     assert(n==2 && c[0].tick==1000 && c[0].crowd==3 && c[0].score==80 && c[1].tick==5000 && c[1].crowd==1);
     Recap q; q.Start(); q.Fright(0,10,80); q.Fright(0,15,90); FClip d[3]; q.Worst(d); assert(d[0].crowd==1 && d[0].tick==15); // the same raccoon twice is not a crowd
   }
+  { // the camera reel: frights and funny moments, 2 of a kind at most, 10 s apart, in the order they happened
+    Recap r; r.Start();
+    r.Fright(0,4000,99); r.Fright(1,6000,98); r.Fright(2,9000,97); // 3 big frights: only 2 make the reel
+    r.Moment(EMoment::Tombo,3,1000,60); r.Moment(EMoment::Quase,0,2000,80); r.Moment(EMoment::Pego,1,8000,70);
+    r.Moment(EMoment::Resgate,2,8100,95);                          // 5 s after the catch: the bigger one wins the spot
+    r.Moment(EMoment::Susto,0,500,100);                              // a fright must come through Fright()
+    FClip c[Recap::Reels]; const int n=r.Reel(c);
+    assert(n==5);
+    const int ticks[]={1000,2000,4000,6000,8100};
+    for (int i=0;i<n;++i) assert(c[i].tick==ticks[i]);
+    assert(c[0].kind==EMoment::Tombo && c[4].kind==EMoment::Resgate && c[2].kind==EMoment::Susto);
+    FClip w[3]; assert(r.Worst(w)==3 && w[2].tick==9000);             // the worst frights ignore the funny moments
+    assert(r.Screams(0)==1);                                          // a near miss is not a scream
+  }
   // random nights: one award each, never repeated, every title and badge filled in
   unsigned x=7;
   for (int night=0;night<2000;++night) {
@@ -65,7 +79,7 @@ int main() {
     const int crew=1+night%4;
     for (int e=0;e<200;++e) {
       x^=x<<13; x^=x>>17; x^=x<<5;
-      const int who=int(x%4),kind=int(x/4%9),v=int(x/24%Recap::Lockers);
+      const int who=int(x%4),kind=int(x/4%10),v=int(x/24%Recap::Lockers);
       switch (kind) {
         case 0: r.Fright(who,e*60,int(x/97%101)); break;
         case 1: r.Locker(who,v); break;
@@ -76,6 +90,7 @@ int main() {
         case 6: r.Chased(who); break;
         case 7: if (x%3==0) r.Close(who); break;
         case 8: r.Carried(who,int(x%3)); break;
+        case 9: r.Moment(EMoment(1+x/40%4),who,e*60,int(x/97%101)); break;
       }
     }
     EAward a[4]; r.Awards(crew,a);
@@ -84,8 +99,10 @@ int main() {
       assert(a[i]!=EAward::None && std::strlen(AwardTable[int(a[i])].title) && std::strlen(AwardTable[int(a[i])].badge)<=40);
       for (int k=0;k<i;++k) assert(a[i]!=a[k] || a[i]==EAward::Sobrevivente || a[i]==EAward::Tentou);
     }
+    FClip reel[Recap::Reels]; const int m=r.Reel(reel); int kinds[int(EMoment::Count)]{};
+    for (int i=0;i<m;++i) { assert(++kinds[int(reel[i].kind)]<=Recap::PerKind); if (i) assert(reel[i].tick-reel[i-1].tick>=Recap::Apart); }
     FClip c[3]; const int n=r.Worst(c);
-    for (int i=0;i<n;++i) { assert(c[i].from>=0 && c[i].to>c[i].from && c[i].who>=0 && c[i].who<4); assert(c[i].crowd>=1 && c[i].crowd<=4); if (i) assert(Recap::Rank(c[i])<=Recap::Rank(c[i-1])); }
+    for (int i=0;i<n;++i) { assert(c[i].kind==EMoment::Susto && c[i].from>=0 && c[i].to>c[i].from && c[i].who>=0 && c[i].who<4); assert(c[i].crowd>=1 && c[i].crowd<=4); if (i) assert(Recap::Rank(c[i])<=Recap::Rank(c[i-1])); }
   }
   std::puts("RecapHarness: awards one each, worst 3 frights 10 s apart, a shared scream ranks first");
 }
