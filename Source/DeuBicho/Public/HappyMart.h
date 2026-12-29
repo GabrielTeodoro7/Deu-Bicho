@@ -1,4 +1,6 @@
 #pragma once
+#include <cmath>
+#include <cstdio>
 #include "DockFloor.h"
 #include "HeistSession.h"
 #include "HeistRules.h"
@@ -115,8 +117,13 @@ public:
   const int (&Puddles() const)[12] { return puddles; }           // mopped cells, -1 for none
   static constexpr int Trail=24; // crumbs on the floor at once
   const Print (&Crumbs() const)[Trail] { return crumbs; }       // crumbs on the floor, cell -1 for none: the Fiscal follows them
-  int ClockedIn() const { return entered; }                      // bits: who has come in at an hour so far. Bit Beasts is the guest of five o'clock
-  const char* Entry() const { return ticks<entryEnds ? entry : ""; } // what the loudspeaker prints while somebody clocks in
+  int ClockedIn() const { return entered; }                      // bits: who has come in at an hour so far. Bit Beasts is the guest of five o'clock, the next four the old four with Tuning::lineup
+  const char* Entry() const { // what the loudspeaker prints while somebody clocks in
+    if (ticks>=entryEnds) return "";
+    const int clock=int(std::lround(entryHour*60))%(24*60);
+    std::snprintf(said,sizeof(said),"%02d:%02d  %s",clock/60,clock%60,entryText);
+    return said;
+  }
   int Pursuing(int m) const { return Chasers(m,false); }
   // The store in the screen. Read Glitched() for whom and what; every real number stays where it was.
   const Glitch& Glitched() const { return virus.now; }
@@ -309,8 +316,10 @@ public:
       std::swap(stock[i],stock[i+Next()%(stock.size()-i)]);
       game.Loot.Add(stock[i],2+int(Next()%2),false,stock[i]);
     }
+    lineup=tuning.lineup;
     bool in[4]={half || night>=3,half || night>=4,half || night>=5,half || night==2 || night>=6};
-    if (mode==EMode::Audit) for (bool& i:in) if (!i) { i=true; break; } // the inventory needs one more pair of hands
+    if (lineup) for (int k=0;k<4;++k) in[k]=Lineup[int(mode)].guest[k]<=0; // the rest clock in at their hour, see Creatures
+    else if (mode==EMode::Audit) for (bool& i:in) if (!i) { i=true; break; } // the inventory needs one more pair of hands
     if (in[0]) butcher.Arrive();
     if (in[1]) promo.Arrive(seed);
     if (in[2]) dangler.Arrive(seed);
@@ -465,7 +474,13 @@ private:
   int snack=-1,snackEnds=0,munchEnds=0;
   int crumbAt=0,crumbStep[4]={},crumbRead=-1; // ring position, steps since each one's last crumb, tick of the newest he has swept
   int printAt=0,puddles[12]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1},puddleAt=0,kicks=0,entered=0,entryEnds=0,listed[4]={},relief[4]={},slid[4]={};
-  const char* entry="";
+  const char* entryText="";
+  double entryHour=0;
+  mutable char said[96]={};
+  bool lineup=false;
+  int left=0; // bits as ClockedIn: who clocked out again, Lineup::shift
+  void Say(double hour,const char* text) { entryHour=hour; entryText=text; entryEnds=ticks+120; }
+  int Pursuing() const { return lineup ? Lineup[int(mode)].pursuers : Pursuers; }
   unsigned fate=1; // the creatures' own dice: what they roll does not move the Fiscal's
   EGate gate=EGate::Shut;
   bool begun=true,creatures=true;
@@ -554,14 +569,19 @@ private:
   }
   template<class B> void Turn1(B& b,int kind,BeastWorld& w,const bool* fair) {
     const auto& info=Roster[kind];
+    const double hour=info.hour-(lineup ? Lineup[int(mode)].early : 0),stay=lineup && info.hour ? Lineup[int(mode)].shift : 0;
+    if (stay>0 && b.Here() && ticks>=At(hour+stay) && b.act!=EBeastAct::Hunt && b.act!=EBeastAct::Hold && b.act!=EBeastAct::Warn) { // its shift is over: it goes when nobody is in its teeth
+      b.act=EBeastAct::Away; left|=1<<kind; Say(Hour(),ClockOut); return;
+    }
     if (!b.Here()) {
-      if ((info.hour ? ticks<At(info.hour) : ticks<=Calm) || (ticks+kind*7)%20) return;
+      if (left>>kind&1) return;
+      if ((info.hour ? ticks<At(hour) : ticks<=Calm) || (ticks+kind*7)%20) return;
       if (!b.Arrive(w,B::Where,int(sizeof(B::Where)/sizeof(int)))) return;
-      if (info.hour) { entered|=1<<kind; entry=info.entry; entryEnds=ticks+120; }
+      if (info.hour) { entered|=1<<kind; Say(hour,info.entry+7); } // the entry starts with its own "HH:MM  "
       return;
     }
     bool prey[4]={};
-    for (int i=0;i<game.Humans;++i) prey[i]=fair[i] && (b.mark==i && b.Hunting() ? true : relief[i]<=0 && Chasers(i,false,kind)<Pursuers && Chasers(i,true,kind)<Company);
+    for (int i=0;i<game.Humans;++i) prey[i]=fair[i] && (b.mark==i && b.Hunting() ? true : relief[i]<=0 && Chasers(i,false,kind)<Pursuing() && Chasers(i,true,kind)<Company);
     const int had=b.Hunting() ? b.mark : -1;
     w.prey=prey; w.lit=beamed[kind];
     w.hurt=w.shake=w.steal=w.scan=w.call=w.puddle=w.tidy=-1;
@@ -605,10 +625,24 @@ private:
       at[m]=cart.body;
       game.Crew[m].cell=cart.guard;
     }
-    if (ticks==At(GuestHour)) { // the fifth of the hour, one of the old four that is not in tonight
+    if (!lineup && ticks==At(GuestHour)) { // the fifth of the hour, one of the old four that is not in tonight
       const int gone=Absent();
       if (gone&1) butcher.Arrive(); else if (gone&8) { doll.Arrive(rng); doll.Begin(EMannequinAct::Gone,0); } else if (gone&2) promo.Arrive(rng); else if (gone&4) dangler.Arrive(rng);
-      if (gone) { entered|=1<<Beasts; entry=GuestEntry; entryEnds=ticks+120; }
+      if (gone) { entered|=1<<Beasts; Say(GuestHour,GuestEntry+7); }
+    }
+    if (lineup) for (int k=0;k<4;++k) if (const double hour=Lineup[int(mode)].guest[k],stay=Lineup[int(mode)].shift; hour>0 && stay>0 && ticks>=At(hour+stay) && !(left>>(Beasts+1+k)&1)) {
+      using BA=EButcherAct; using PA=EPromoterAct; using DA=EDanglerAct; using MA=EMannequinAct;
+      const bool quiet=k==0 ? butcher.act==BA::Work || butcher.act==BA::Back : k==1 ? promo.act==PA::Stand || promo.act==PA::Stroll || promo.act==PA::Sated
+                      : k==2 ? dangler.act==DA::Perch || dangler.act==DA::Crawl || dangler.act==DA::Flee : doll.act==MA::Pose || doll.act==MA::Gone;
+      if (!quiet) continue; // not in the middle of somebody
+      if (k==0) butcher.act=BA::Away; else if (k==1) promo.act=PA::Away; else if (k==2) dangler.act=DA::Away; else doll.act=MA::Away;
+      left|=1<<(Beasts+1+k); Say(Hour(),ClockOut);
+    }
+    if (lineup) for (int k=0;k<4;++k) if (const double hour=Lineup[int(mode)].guest[k]; hour>0 && ticks==At(hour)) {
+      entered|=1<<(Beasts+1+k); // bits Beasts+1 to Beasts+4: the old four
+      Say(hour,GuestLine[k]);
+      if (!(Absent()>>k&1)) continue; // something already brought it in
+      if (k==0) butcher.Arrive(); else if (k==1) promo.Arrive(rng); else if (k==2) dangler.Arrive(rng); else { doll.Arrive(rng); doll.Begin(EMannequinAct::Gone,0); }
     }
   }
   // After everything else has happened, so it never lands on somebody who has just been hit.

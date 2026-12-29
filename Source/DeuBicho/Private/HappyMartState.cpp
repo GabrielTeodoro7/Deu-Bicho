@@ -85,6 +85,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     deubicho::Tuning How4;
     How4.lobby=true; // the night waits for them in the car park
     How4.opener=120; // the first two minutes only the virus frightens them, no monster about
+    How4.lineup=true; // every monster every night, coming the way the mode says (Gabriel, 29/12)
     How4.dawn=28.6; // the front door stays shut until 04:36, so every escape takes 12 to 15 minutes (Gabriel's choice, 29/12)
     Mission.Start(static_cast<unsigned>(Seed),Total,How4,View.Night,deubicho::EMode(Hardness));
     View.Hardness=int32(Mission.Mode());

@@ -2952,6 +2952,7 @@ void AMartHUD::DrawHUD() {
             Text(UTF8_TO_TCHAR(Level.rule1), Mid, H * .722f, White, 16, true, true);
             Text(UTF8_TO_TCHAR(Level.rule2), Mid, H * .754f, White, 16, true, true);
             Text(UTF8_TO_TCHAR(Level.rule3), Mid, H * .786f, White, 16, true, true);
+            Text(UTF8_TO_TCHAR(deubicho::Lineup[FMath::Clamp(PC->Hardness, 0, deubicho::Modes - 1)].how), Mid, H * .818f, Mint, 16, true, true);
         }
         if (bLooks) {
             for (int32 i = 0; i < 4; ++i) if (const auto* Star = PC->Stage->Stars[i].Get()) {

@@ -24,6 +24,13 @@ inline constexpr BeastInfo Roster[Beasts]={
 };
 inline constexpr int GuestHour=29; // five o'clock: whichever of the old four is not in yet, see HappyMart
 inline constexpr const char* GuestEntry="05:00  Hora extra liberada para mais um colaborador.";
+inline constexpr const char* GuestLine[4]={ // what the loudspeaker prints when one of the old four clocks in, with Tuning::lineup
+  "AÇOUGUE reaberto. O cutelo já está afiado.",
+  "DEGUSTAÇÃO grátis no corredor central. Não recuse.",
+  "MANUTENÇÃO no forro. Ninguém olhe para cima.",
+  "VITRINE nova montada. Os manequins chegaram.",
+};
+inline constexpr const char* ClockOut="Fim de turno. Um colaborador foi embora."; // with Tuning::lineup, see LineupInfo::shift
 inline constexpr int Pursuers=2,Company=3; // at most, after the same raccoon; near the same raccoon
 inline constexpr int Relief=240;           // 12 s in which nobody new goes for whoever has just been through something
 }

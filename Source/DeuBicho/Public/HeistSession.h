@@ -24,6 +24,7 @@ struct Tuning {
   bool soloKit = true, events = true; // events: the director may change the night
   double opener = 20; // seconds after the doors lock in which no monster is about, only the virus. The game uses 120
   double dawn = 0;    // the hour (24 is midnight) before which the front door will not open to leave, 0 any time. The game uses 28.6 (04:36); NightHarness checks both
+  bool lineup = false; // every monster every night, at the hours the mode's Lineup (Rules/Mode.h) gives. The game uses it
   bool Valid() const {
     for (double t : {bleed, revive, hold, grace, vulnerable})
       if (!std::isfinite(t) || t < .05 || t > 3600) return false;
