@@ -1,0 +1,70 @@
+#undef NDEBUG
+// End of the night: one award each and never twice, the right raccoon for each, and the 3 worst frights 10 s apart.
+#include "Rules/Recap.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+using namespace deubicho;
+int main() {
+  std::setvbuf(stdout,nullptr,_IONBF,0);
+  { // the night of the example: seat 0 screams, seat 1 hides in locker 5 three times, seat 2 opens the cage twice, seat 3 is caught twice
+    Recap r; r.Start();
+    for (int t:{100,900,2000,5000}) r.Fright(0,t,90);
+    r.Fright(1,3000,95);
+    for (int k=0;k<3;++k) r.Locker(1,5);
+    r.Locker(1,6);
+    r.Rescued(2); r.Rescued(2);
+    r.Caged(3); r.Caged(3); r.Seen(3);
+    r.Seen(0); r.Seen(1); r.Seen(2);
+    r.Out(0,15000); r.Out(1,15100); r.Out(2,14000); r.Out(3,16000);
+    EAward a[4]; r.Awards(4,a);
+    assert(a[0]==EAward::Gritou && a[1]==EAward::MesmoArmario && a[2]==EAward::Heroi && a[3]==EAward::Jaula);
+    FClip c[3]; const int n=r.Worst(c);
+    assert(n==3 && c[0].who==1 && c[0].score==95 && c[0].from==3000-Recap::Before && c[0].to==3000+Recap::After);
+    assert(c[1].tick==100 && c[1].from==20 && c[2].tick==900); // oldest first among equals; the window never starts before 0
+  }
+  { // locker 2 times is not enough; a quiet night still gives everybody something fitting
+    Recap r; r.Start();
+    r.Locker(0,1); r.Locker(0,1); r.Fright(0,50,40);
+    r.Out(0,100); r.Out(1,200);
+    EAward a[4]; r.Awards(3,a);
+    assert(a[0]==EAward::Fantasma && a[1]==EAward::Ultimo && a[2]==EAward::Tentou && a[3]==EAward::None);
+    FClip c[3]; assert(r.Worst(c)==1);
+  }
+  { // frights close together make one clip; a full log still keeps a late, bad one
+    Recap r; r.Start();
+    for (int t=0;t<Recap::Keep*10;t+=10) r.Fright(t/10%4,t,30);
+    r.Fright(2,99999,99);
+    FClip c[3]; const int n=r.Worst(c);
+    assert(n==3 && c[0].tick==99999 && c[0].who==2);
+    for (int i=0;i<n;++i) for (int k=0;k<i;++k) assert(std::abs(c[i].tick-c[k].tick)>=Recap::Apart);
+    r.Fright(-1,10,100); r.Fright(4,10,100); r.Locker(0,Recap::Lockers); r.Caged(9); // ignored
+  }
+  // random nights: one award each, never repeated, every title and badge filled in
+  unsigned x=7;
+  for (int night=0;night<2000;++night) {
+    Recap r; r.Start();
+    const int crew=1+night%4;
+    for (int e=0;e<200;++e) {
+      x^=x<<13; x^=x>>17; x^=x<<5;
+      const int who=int(x%4),kind=int(x/4%6),v=int(x/24%Recap::Lockers);
+      switch (kind) {
+        case 0: r.Fright(who,e*60,int(x/97%101)); break;
+        case 1: r.Locker(who,v); break;
+        case 2: r.Seen(who); break;
+        case 3: if (x%7==0) r.Caged(who); break;
+        case 4: if (x%9==0) r.Rescued(who); break;
+        case 5: if (x%5==0) r.Out(who,e*60); break;
+      }
+    }
+    EAward a[4]; r.Awards(crew,a);
+    for (int i=0;i<4;++i) {
+      if (i>=crew) { assert(a[i]==EAward::None); continue; }
+      assert(a[i]!=EAward::None && std::strlen(AwardTable[int(a[i])].title) && std::strlen(AwardTable[int(a[i])].badge)<=40);
+      for (int k=0;k<i;++k) assert(a[i]!=a[k] || a[i]==EAward::Sobrevivente || a[i]==EAward::Tentou);
+    }
+    FClip c[3]; const int n=r.Worst(c);
+    for (int i=0;i<n;++i) { assert(c[i].from>=0 && c[i].to>c[i].from && c[i].who>=0 && c[i].who<4); if (i) assert(c[i].score<=c[i-1].score); }
+  }
+  std::puts("RecapHarness: awards one each, worst 3 frights 10 s apart");
+}
