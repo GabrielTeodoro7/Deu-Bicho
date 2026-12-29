@@ -113,6 +113,8 @@ public:
   double Listed(int m) const { return listed[m]*Step; }          // seconds left with the Till's mark on him
   bool Wet(int cell) const { for (int c:puddles) if (c==cell) return cell>=0; return Dock::In(Spray,cell) || Dock::In(Tank,cell) || Dock::In(Pumps,cell); }
   const int (&Puddles() const)[12] { return puddles; }           // mopped cells, -1 for none
+  static constexpr int Trail=24; // crumbs on the floor at once
+  const Print (&Crumbs() const)[Trail] { return crumbs; }       // crumbs on the floor, cell -1 for none: the Fiscal follows them
   int ClockedIn() const { return entered; }                      // bits: who has come in at an hour so far. Bit Beasts is the guest of five o'clock
   const char* Entry() const { return ticks<entryEnds ? entry : ""; } // what the loudspeaker prints while somebody clocks in
   int Pursuing(int m) const { return Chasers(m,false); }
@@ -415,6 +417,7 @@ private:
   friend struct HuntProbe; // Tools/OffEngine/HuntHarness.cpp looks at the hunt
   friend struct GloomProbe; // Tools/OffEngine/GloomHarness.cpp too
   friend struct FeintProbe; // Tools/OffEngine/FeintHarness.cpp too
+  friend struct TrailProbe; // Tools/OffEngine/TrailHarness.cpp too
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
   static constexpr int Spray=Dock::Named("Hortifrúti"),Tank=Dock::Named("Cisterna"),Pumps=Dock::Named("Bombas"); // where there is water to wash in
@@ -422,6 +425,10 @@ private:
   Virus virus;
   bool beamed[Beasts]={};
   Print prints[48];
+  // Crumbs: food in the bag drops one every few steps unless you crouch. He follows them, oldest first, and sweeps each one up.
+  static constexpr int CrumbEvery=4,CrumbLife=900,CrumbNose=6,CrumbSight=12; // steps; 45 s; cells on foot to the next; cells he spots one from
+  Print crumbs[Trail];
+  int crumbAt=0,crumbStep[4]={},crumbRead=-1; // ring position, steps since each one's last crumb, tick of the newest he has swept
   int printAt=0,puddles[12]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1},puddleAt=0,kicks=0,entered=0,entryEnds=0,listed[4]={},relief[4]={},slid[4]={};
   const char* entry="";
   unsigned fate=1; // the creatures' own dice: what they roll does not move the Fiscal's
@@ -738,6 +745,7 @@ private:
     const bool rattles=loaded || game.Bags[m].Carried>=8 || director.Water()>.5; // or splashes
     Hide(m,!loaded && stance==EStealthMove::Crouch && floor.Tile(next)=='H');
     if (stance!=EStealthMove::Crouch) { prints[printAt]={next,ticks}; printAt=(printAt+1)%48; }
+    if (stance!=EStealthMove::Crouch && game.Bags[m].Carried>0 && ++crumbStep[m]>=CrumbEvery) { crumbStep[m]=0; crumbs[crumbAt]={next,ticks}; crumbAt=(crumbAt+1)%Trail; }
     if (Wet(next)) listed[m]=0; // washed off
     if (stance==EStealthMove::Run && passenger<0) for (int c:puddles) if (c==next) { slid[m]=16; Sound(next); } // legs everywhere
     const bool heard=Sound(next,stance,rattles,cast[m]==2 ? .9 : 1);
@@ -876,6 +884,10 @@ private:
         clue=huntAt<hunts ? hunt[huntAt++] : Prowl();
         return;
       }
+      if (alert.State==EFiscalState::Patrol && feint<0) {
+        Sweep();
+        if (const int c=Crumb(); c>=0) { clue=c; return; } // on along the trail
+      }
       Begin(EFiscalAct::Look,Glance);
       errand=0; // seen to it
       if (guard==clue) habit[clue]=0;
@@ -908,6 +920,7 @@ private:
     const Dock::FRoute& far=floor.Route(guard);
     // Food on the floor offends him: if he can see some from here, that comes first.
     for (int i=0;i<game.Loot.Count;++i) if (const auto& item=game.Loot.Items[i]; item.State==ELootState::World && item.Cell!=item.Id && item.Cell!=Exit && item.Cell!=Drop && item.Cell!=game.Vault && item.Cell!=guard && far.Valid(item.Cell) && !ByRoom(item.Cell) && floor.Tile(item.Cell)!='H' && floor.Clear(guard,item.Cell)) return item.Cell;
+    if (const int c=Crumb(true); c>=0) return c; // then a crumb he can see: the start of a trail
     double sum=0,want[Dock::Sectors];
     int spots[Dock::Sectors];
     for (int s=0;s<Dock::Sectors;++s) {
@@ -922,6 +935,22 @@ private:
     double pick=(Next()%10000)/10000.*sum;
     for (int s=0;s<Dock::Sectors;++s) if (want[s]>0 && (pick-=want[s])<0) { heat[s]*=.6f; return spots[s]; }
     return Dock::Neighbor(cage,Dock::Down);
+  }
+  // He sweeps up the crumbs where he stands and remembers how far along the trail he got.
+  void Sweep() {
+    for (auto& p:crumbs) if (p.cell>=0 && p.cell==guard) { crumbRead=std::max(crumbRead,p.tick); p.cell=-1; }
+  }
+  // The oldest fresh crumb newer than the last he swept: a few steps from him on foot, or, from afar, one he can see.
+  int Crumb(bool far=false) {
+    const Dock::FRoute& r=floor.Route(guard);
+    int best=-1;
+    for (int k=0;k<Trail;++k) {
+      const Print& p=crumbs[k];
+      if (p.cell<0 || p.tick<=crumbRead || ticks-p.tick>CrumbLife || p.cell==guard || !r.Valid(p.cell) || ByRoom(p.cell) || floor.Tile(p.cell)=='H') continue;
+      if (far ? Dock::Manhattan(p.cell,guard)>CrumbSight || !floor.Clear(guard,p.cell) : r.Distance[p.cell]>CrumbNose) continue;
+      if (best<0 || p.tick<crumbs[best].tick) best=k;
+    }
+    return best<0 ? -1 : crumbs[best].cell;
   }
   // Off to the other end of the store, and for a while nothing near the room interests him. That is the window for a rescue.
   void Depart(int length) {
