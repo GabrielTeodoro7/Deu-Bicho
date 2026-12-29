@@ -35,7 +35,7 @@ struct FClip { int who=-1,tick=0,from=0,to=0,score=0,crowd=1; EMoment kind=EMome
 struct Recap {
   static constexpr int Players=4,Lockers=32,Keep=64;
   static constexpr int ScreamLoud=70,Before=80,After=60,Apart=200; // fright score that counts as a scream; 4 s before, 3 s after; 10 s between clips
-  static constexpr int Reels=5,PerKind=2; // the camera reel: 5 moments, no more than 2 of one kind
+  static constexpr int Reels=7,PerKind=2; // the camera reel: 3 moments plus one per raccoon, no more than 2 of a funny kind
   static constexpr int SameLocker=3,Together=20,CrowdBonus=15; // a scream shared within 1 s ranks higher: the whole crew yelling is the clip
 
   void Start() { *this=Recap{}; }
@@ -77,9 +77,24 @@ struct Recap {
   }
   // The 3 worst frights, worst first, at least 10 s apart so no two clips show the same moment.
   int Worst(FClip (&clips)[3]) const { return Pick(clips,3,true,3); }
-  // The security-camera reel: the best moments of any kind, played in the order they happened.
-  int Reel(FClip (&clips)[Reels]) const {
-    const int n=Pick(clips,Reels,false,PerKind);
+  // The security-camera reel (asked 29/12): every raccoon in the crew shows up, local or online, with his own worst
+  // fright if he had one (his best moment if not); then the best of the rest, funny ones included. Frights may take
+  // one slot per raccoon, each funny kind 2. Played in the order they happened.
+  int Reel(int crew,FClip (&clips)[Reels]) const {
+    crew=std::clamp(crew,1,Players);
+    FClip all[Keep]; const int m=Sorted(all,false);
+    int n=0,used[int(EMoment::Count)]{};
+    const auto cap=[&](EMoment k){ return k==EMoment::Susto ? std::max(PerKind,crew) : PerKind; };
+    const auto take=[&](const FClip& c){
+      if (n>=3+crew || used[int(c.kind)]>=cap(c.kind)) return false;
+      for (int k=0;k<n;++k) if (std::abs(clips[k].tick-c.tick)<Apart) return false;
+      clips[n++]=c; ++used[int(c.kind)]; return true;
+    };
+    for (int who=0;who<crew;++who) { // his worst fright first, then anything of his
+      bool done=false;
+      for (int pass=0;pass<2 && !done;++pass) for (int i=0;i<m && !done;++i) if (all[i].who==who && (pass || all[i].kind==EMoment::Susto)) done=take(all[i]);
+    }
+    for (int i=0;i<m;++i) if (all[i].who<crew) take(all[i]);
     std::sort(clips,clips+n,[](const FClip& a,const FClip& b){ return a.tick<b.tick; });
     return n;
   }
@@ -93,14 +108,18 @@ private:
     int low=0; for (int i=1;i<Keep;++i) if (frights[i].score<frights[low].score) low=i; // full: drop the mildest so a late, bad one still makes the cut
     if (f.score>frights[low].score) frights[low]=f;
   }
-  int Pick(FClip* clips,int most,bool scaresOnly,int perKind) const {
-    FClip sorted[Keep]; int m=0;
+  int Sorted(FClip (&sorted)[Keep],bool scaresOnly) const {
+    int m=0;
     for (int i=0;i<count;++i) {
       const FFright& f=frights[i];
       if (scaresOnly && f.kind!=EMoment::Susto) continue;
       sorted[m++]={f.who,f.tick,std::max(0,f.tick-Before),f.tick+After,f.score,f.kind==EMoment::Susto ? Crowd(f) : 1,f.kind};
     }
     std::stable_sort(sorted,sorted+m,[](const FClip& a,const FClip& b){ return Rank(a)>Rank(b) || (Rank(a)==Rank(b) && a.tick<b.tick); });
+    return m;
+  }
+  int Pick(FClip* clips,int most,bool scaresOnly,int perKind) const {
+    FClip sorted[Keep]; const int m=Sorted(sorted,scaresOnly);
     int n=0,used[int(EMoment::Count)]{};
     for (int i=0;i<m && n<most;++i) {
       if (used[int(sorted[i].kind)]>=perKind) continue;
