@@ -153,6 +153,34 @@ public:
     --distractions[m];
     return true;
   }
+  // The cute thing in each pocket (approved 26/12): each one helps in its own way, never a requirement. Needs Cast().
+  // Chonky's biscuit: thrown up to 4 cells, it calls him from up to 20 cells on his floor and he stops 4 s to eat it. Once a night, not mid-chase.
+  bool Biscuit(int m,int target) {
+    if (!game.Running() || !game.Valid(m) || !game.Free(m) || cast[m]!=1 || pocket[m] || Danger() || target<0 || target>=Dock::Count) return false;
+    const int p=game.Crew[m].cell;
+    if (Dock::Manhattan(p,target)>4 || !floor.Open(target) || !floor.Clear(p,target)) return false;
+    pocket[m]=true;
+    snack=target;
+    snackEnds=ticks+SnackLife;
+    if (Dock::Floor(target)==Dock::Floor(guard) && Dock::Manhattan(target,guard)<=SnackSmell) noise=target;
+    return true;
+  }
+  bool Eating() const { return ticks<munchEnds; } // the engine plays him crouched over the biscuit
+  int Snack() const { return snack; }              // where the biscuit lies, -1 for none
+  // Sparky's headphones: his steps are heard from 16 cells on the same floor, everybody else's ears reach 8. The engine plays them and lights the icon.
+  bool Footsteps(int m) const {
+    if (!game.Valid(m) || guard<0 || Dock::Floor(guard)!=Dock::Floor(game.Crew[m].cell)) return false;
+    return Dock::Manhattan(guard,game.Crew[m].cell)<=(cast[m]==3 ? PhonesReach : EarsReach);
+  }
+  // Bandit's spare battery: once a night the torch is full again, even when it ran flat.
+  bool Spare(int m) {
+    if (!game.Running() || !game.Valid(m) || cast[m]!=0 || pocket[m] || Dead() || !rules().battery) return false;
+    pocket[m]=true;
+    charge[m]=rules().battery;
+    spent[m]=false;
+    return true;
+  }
+  bool Used(int m) const { return game.Valid(m) && pocket[m]; } // the biscuit or the battery is gone for tonight. Sneaky's hairpin and Sparky's headphones never run out
   int Cargo() const { return cargo; }
   // A torch squeezed to a needle: seen from farther away, runs hot for four seconds, and stings his eyes.
   void Lamp(int m,bool on,bool narrow=false) { if (game.Valid(m)) { lamp[m]=on; focus[m]=on && narrow; } }
@@ -257,7 +285,8 @@ public:
     fate=seed*747796405u+9973u;
     virus.Start(seed);
     events=tuning.events;
-    for (int i=0;i<4;++i) { charge[i]=rules().battery; distractions[i]=rules().tosses; }
+    for (int i=0;i<4;++i) { charge[i]=rules().battery; distractions[i]=rules().tosses; pocket[i]=false; }
+    snack=-1; snackEnds=munchEnds=0;
     rng=seed;
     Next(); // there used to be two cages
     cage=game.Cage=Dock::Planta::Cage;
@@ -418,6 +447,7 @@ private:
   friend struct GloomProbe; // Tools/OffEngine/GloomHarness.cpp too
   friend struct FeintProbe; // Tools/OffEngine/FeintHarness.cpp too
   friend struct TrailProbe; // Tools/OffEngine/TrailHarness.cpp too
+  friend struct PocketProbe; // Tools/OffEngine/PocketHarness.cpp too
   EMode mode=EMode::Overtime;
   const ModeInfo& rules() const { return ModeTable[int(mode)]; }
   static constexpr int Spray=Dock::Named("Hortifrúti"),Tank=Dock::Named("Cisterna"),Pumps=Dock::Named("Bombas"); // where there is water to wash in
@@ -428,6 +458,11 @@ private:
   // Crumbs: food in the bag drops one every few steps unless you crouch. He follows them, oldest first, and sweeps each one up.
   static constexpr int CrumbEvery=4,CrumbLife=900,CrumbNose=6,CrumbSight=12; // steps; 45 s; cells on foot to the next; cells he spots one from
   Print crumbs[Trail];
+  // The pockets. Ticks are 0.05 s.
+  static constexpr int SnackLife=400,SnackSmell=20,Munch=80,PhonesReach=16,EarsReach=8; // 20 s on the floor; cells; 4 s eating; cells
+  static constexpr double Hairpin=.7;
+  bool pocket[4]={};
+  int snack=-1,snackEnds=0,munchEnds=0;
   int crumbAt=0,crumbStep[4]={},crumbRead=-1; // ring position, steps since each one's last crumb, tick of the newest he has swept
   int printAt=0,puddles[12]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1},puddleAt=0,kicks=0,entered=0,entryEnds=0,listed[4]={},relief[4]={},slid[4]={};
   const char* entry="";
@@ -874,6 +909,12 @@ private:
         game.Power.setGenerator(false);
         Announce(ECall::Cut);
       }
+      if (snack>=0 && guard==snack && !Danger()) {
+        snack=-1;
+        munchEnds=ticks+Munch;
+        Begin(EFiscalAct::Look,Munch); // eating, not looking about
+        return;
+      }
       if (feint>=0 && guard==feint && alert.State==EFiscalState::Patrol) {
         if (feintEnd<0) feintEnd=ticks+FeintWait+int(Next()%41);
         Begin(EFiscalAct::Look,std::max(1,feintEnd-ticks)); // still, listening
@@ -910,7 +951,7 @@ private:
     immunity[victim]=Stagger;
     Begin(EFiscalAct::Recover,Stagger);
   }
-  double Lock(int m) const { return rules().pick*game.Crew[m].Lock(); }
+  double Lock(int m) const { return rules().pick*game.Crew[m].Lock()*(cast[m]==2 ? Hairpin : 1); } // Sneaky's hairpin
   bool Inside(bool online=false) const { for (int i=0;i<game.Humans;++i) if (game.Caged(i) && (!online || game.Crew[i].online)) return true; return false; }
   bool ByRoom(int cell) const { return Dock::FFloor::Den(cell) || Dock::Manhattan(cell,cage)<=8; }
   // Where he goes when nothing calls him. With somebody locked up his room has visits of its own.
@@ -1138,6 +1179,7 @@ private:
         close|=Gap(at[i],body)<350;
       }
     }
+    if (snack>=0 && ticks>=snackEnds) snack=-1; // trodden in
     if (ticks<=Calm) seen=noise=-1;
     // Under a second of the best light blinds him for a second and a half, and he lets go of whoever he was dragging. Then he covers his eyes for a while.
     if (ticks>Calm && Resist()<=0) exposure=glow>0 ? exposure+glow*Step/.9 : std::max(0.,exposure-Step/1.5);
