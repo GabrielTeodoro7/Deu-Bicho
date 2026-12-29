@@ -38,7 +38,18 @@ int main() {
   assert(before==0);
   assert(Handcam::Tier(29)==ETier::None && Handcam::Tier(30)==ETier::Bronze && Handcam::Tier(60)==ETier::Prata && Handcam::Tier(90)==ETier::Ouro);
   h.Saw(3,1,EMoment::Susto,99,0); h.Frame(9,0,0,1); h.Frame(0,0,99,1); h.Begin(-1,0); h.End(5,0); // not filming / bad seats / bad monster: ignored
-  Recap r; r.Start(); h.Report(r);
+  { // the camera keeps getting better across the campaign: zoom reaches 16 m, the flash works once a night
+    Handcam k; k.Start(); assert(!k.Flash(0));
+    k.Begin(0,0); for (int t=0;t<20;++t) k.Frame(0,t,0,14); k.End(0,20); assert(k.Best(0).monster==0); // 14 m: too far without zoom
+    CamGear g; g.Earn(ETier::Bronze); assert(g.Has(EGear::Zoom) && !g.Has(EGear::Night));
+    k.Start(g); k.Begin(0,0); for (int t=0;t<20;++t) k.Frame(0,t,0,14); k.End(0,20); assert(k.Best(0).monster>0);
+    g.Earn(ETier::Ouro); assert(g.bits==7); k.Start(g);
+    assert(k.Flash(1) && !k.Flash(1) && k.Flash(2) && !k.Flash(9)); k.Start(g); assert(k.Flash(1)); // next night: again
+    assert(CamGear{-1}.Sane().bits==7 && CamGear{8}.Sane().bits==0);   // the disk is not trusted
+    g.Earn(ETier::Bronze); assert(g.bits==7);                          // never taken back
+  }
+  Recap r; r.Start(); const CamGear won=h.Report(r);
+  assert(won.Has(EGear::Flash));                                       // seat 0 got gold tonight
   FClip c[Recap::Reels]; assert(r.Reel(4,c)==1 && c[0].kind==EMoment::Filmagem && c[0].who==0 && c[0].tick==160 && c[0].score==90);
   EAward a[4]; r.Awards(4,a); assert(a[0]==EAward::Cinegrafista);
   std::puts("HandcamHarness: closer and newer pay more, friends pay, caught filming is funny, the reel shows the best second");
