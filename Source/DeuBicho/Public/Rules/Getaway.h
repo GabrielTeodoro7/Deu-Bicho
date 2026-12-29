@@ -14,12 +14,13 @@ struct Getaway {
     if (!pushers) return 0;
     return std::max(.5,(pushers==1 ? Solo : Pair)-Rider*riders);
   }
+  static int Rolling(double speed) { return speed>1 ? 20 : speed>0 ? 8 : 0; } // the wheels rattle all the time: faster is louder (29/12)
   struct FTurn { int noise=0; bool tipped=false; };
   // The squeal grows with speed and how sharp the turn is; above Tip degrees per second at more than a run, it tips.
   static FTurn Turn(double speed,double degreesPerSecond) {
     const double a=std::abs(degreesPerSecond);
     if (speed<=0 || a<Squeal) return {};
-    return {int(std::min(100.,(a-Squeal)*speed*.8+20)),a>=Tip && speed>1};
+    return {int(std::min(100.,(a-Squeal)*speed*.8+20)),a>=Tip && speed>.95}; // a loaded trolley tips just above walking pace
   }
 };
 } // namespace deubicho

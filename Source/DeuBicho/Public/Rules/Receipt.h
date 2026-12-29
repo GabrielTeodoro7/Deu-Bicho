@@ -6,7 +6,7 @@
 namespace deubicho {
 struct FFood { int cell=-1,aisle=-1,value=0; };
 struct Receipt {
-  static constexpr int Lines=3,Tills=8,Noise=75; // noise 0..100, as the Fiscal hears it
+  static constexpr int Lines=3,Tills=8,Noise=75,PrintTime=60; // noise 0..100, as the Fiscal hears it; he must stand at the till 3 s while it prints
   bool printed[Tills]{};
   void Start() { *this=Receipt{}; }
   // The best food of the night, at most one line per aisle, best first. Returns the number of lines, 0 if this till already printed.

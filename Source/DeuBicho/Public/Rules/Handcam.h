@@ -6,7 +6,8 @@
 // monster in frame (closer pays more, and closer is where he grabs you), a friend getting scared, and a friend's
 // funny moment. His best take goes into the camera reel and the end-of-night awards, and its tier gives a bonus.
 // The first time a raccoon's take reaches a tier, the camera gets better for the rest of the campaign (author, 29/12:
-// "something for the next chapters"): bronze zoom, silver night vision, gold a flash that blinds the Fiscal. Ticks are 0.05 s.
+// "something for the next chapters"): bronze zoom, silver night vision, gold a flash that blinds the Fiscal for 1.5 s
+// and then sends him straight at whoever flashed. Ticks are 0.05 s.
 namespace deubicho {
 enum class ETier : uint8_t { None, Bronze, Prata, Ouro };
 enum class EGear : int { Zoom=1<<0, Night=1<<1, Flash=1<<2 }; // each value is its bit in CamGear::bits
@@ -16,7 +17,7 @@ struct CamGear {
   bool Has(EGear g) const { return (bits&int(g))!=0; }
   void Earn(ETier t) { if (t>=ETier::Bronze) bits|=int(EGear::Zoom); if (t>=ETier::Prata) bits|=int(EGear::Night); if (t>=ETier::Ouro) bits|=int(EGear::Flash); }
   CamGear Sane() const { return {bits&7}; }
-  static constexpr const char* Name[]={"zoom: filma de mais longe","visão noturna: o visor enxerga no escuro","flash: cega o Fiscal por 2 s, uma vez por noite"};
+  static constexpr const char* Name[]={"zoom: filma de mais longe","visão noturna: o visor enxerga no escuro","flash: cega o Fiscal por 1,5 s, uma vez por noite, e ele vem direto em você"};
 };
 struct FTake {
   int who=-1,from=-1,to=-1,monster=0,friends=0,funny=0,peak=-1,peakValue=-1; // peak: the tick the reel shows, not the whole take
@@ -27,7 +28,7 @@ struct Handcam {
   static constexpr int Players=Recap::Players,Longest=400; // one take is 20 s at most: the tape is a raccoon's
   static constexpr int Prata=60,Ouro=90;
   static constexpr double Close=4,Mid=8,Far=12,Zoomed=16;  // metres; with the zoom the far band reaches 16 m
-  static constexpr int FlashBlind=40;                      // 2 s
+  static constexpr int FlashBlind=30;                      // 1.5 s, and the flash shows him exactly where you are ("não deixa fácil", 29/12)
   static constexpr double RecGlow=1.25;                    // the red REC light: the Fiscal sees a filming raccoon 25% farther in the dark
   static constexpr int Beasts=8,PerBeast=300,NewBeast=200; // staring at the same one stops paying after 15 points; each new one in the take pays 10 at once
 
