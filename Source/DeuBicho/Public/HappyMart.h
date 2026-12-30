@@ -12,6 +12,7 @@
 #include "Rules/Frost.h"
 #include "Rules/Memory.h"
 #include "Rules/Mode.h"
+#include "Rules/Grab.h"
 #include "Rules/Director.h"
 #include "Rules/Shifts.h"
 #include "Rules/Virus.h"
@@ -117,6 +118,8 @@ public:
   const int (&Puddles() const)[12] { return puddles; }           // mopped cells, -1 for none
   static constexpr int Trail=24; // crumbs on the floor at once
   const Print (&Crumbs() const)[Trail] { return crumbs; }       // crumbs on the floor, cell -1 for none: the Fiscal follows them
+  ECatch Coming() const { return act==EFiscalAct::Strike && game.Valid(victim) ? From(victim) : ECatch::None; } // during the wind-up: play its tell, CatchTable
+  const FCatchNow& Caught() const { return lastCatch; } // the last catch: who, how, whom and when; Rules/Grab.h says what to play
   int ClockedIn() const { return entered; }                      // bits: who has come in at an hour so far. Bit Beasts is the guest of five o'clock, the next four the old four with Tuning::lineup
   const char* Entry() const { // what the loudspeaker prints while somebody clocks in
     if (ticks>=entryEnds) return "";
@@ -478,6 +481,8 @@ private:
   double entryHour=0;
   mutable char said[96]={};
   bool lineup=false;
+  FCatchNow lastCatch;
+  void Catch(ECatch how,int m) { lastCatch={how,m,ticks}; }
   int left=0; // bits as ClockedIn: who clocked out again, Lineup::shift
   void Say(double hour,const char* text) { entryHour=hour; entryText=text; entryEnds=ticks+120; }
   int Pursuing() const { return lineup ? Lineup[int(mode)].pursuers : Pursuers; }
@@ -588,8 +593,8 @@ private:
     b.Tick(w);
     const auto touched=[&](int m) { immunity[m]=Stagger; relief[m]=Relief; };
     if (w.call>=0) { if (!Danger() && ticks>=away) noise=w.call; if (butcher.Here()) butcher.Hear(w.call); Stir(w.call,3); }
-    if (w.hurt>=0) { game.Damage(w.hurt); touched(w.hurt); }
-    if (w.shake>=0) { game.Drop(w.shake); touched(w.shake); Sound(game.Crew[w.shake].cell); }
+    if (w.hurt>=0) { game.Damage(w.hurt); touched(w.hurt); Catch(OfRoster(kind),w.hurt); }
+    if (w.shake>=0) { game.Drop(w.shake); touched(w.shake); Catch(OfRoster(kind),w.shake); Sound(game.Crew[w.shake].cell); }
     if (w.steal>=0) game.Pinch(w.steal);
     if (w.scan>=0) listed[w.scan]=Till::Listed;
     if (w.puddle>=0) { puddles[puddleAt]=w.puddle; puddleAt=(puddleAt+1)%12; }
@@ -973,9 +978,17 @@ private:
     }
     Advance(floor,to,Wade()*(Annoyed() ? .7 : 1)*rules().pace*(Danger() ? (Late() ? 415 : 400) : alert.State==EFiscalState::Patrol ? (ByRoom(guard) && ticks<away ? 320 : drawn>=0 && Dock::Manhattan(guard,game.Crew[drawn].cell)>14 ? 380 : Late() ? 345 : 300) : 380)); // he does not linger on the way out
   }
+  // From where he gets m: out of a locker, through the shelf on his side, from behind a raccoon walking off since the wind-up began, or face to face.
+  ECatch From(int m) const {
+    const int c=game.Crew[m].cell;
+    int side=-1;
+    for (int d=0;d<4;++d) if (const int n=Dock::Neighbor(c,d); n>=0 && (side<0 || Gap(Centre(n),body)<Gap(Centre(side),body))) side=n;
+    return FiscalCatch(locker[m]>=0,side>=0 && floor.Tile(side)=='L',Gap(at[m],body)>Gap(quarry,body)+10);
+  }
   // The wind-up is readable, so stepping away makes him miss.
   void Land() {
     if (!Prey(victim,180)) { Begin(EFiscalAct::Recover,Miss); return; }
+    Catch(From(victim),victim);
     Leave(victim); // dragged out by the leg
     const auto& a=game.Crew[victim];
     if (a.Fallen() || a.state==S::Recovered) {
@@ -1276,6 +1289,7 @@ private:
       if (butcher.Tick(floor,reach ? Gap(at[near],butcher.body) : 9999,near>=0 ? at[near] : Point{},near>=0 && ticks<loud[near])) {
         game.Damage(near);
         immunity[near]=Stagger;
+        Catch(ECatch::Butcher,near);
       }
     }
     for (int i=0;i<game.Humans;++i) {
@@ -1297,6 +1311,7 @@ private:
       int refused=-1;
       if (promo.Tick(floor,at,prey,noisy,game.Humans,refused)) { // the whole store hears this one
         noise=game.Crew[refused].cell;
+        Catch(ECatch::Promoter,refused); // she never touches anyone: the scream in your face is hers
         if (butcher.Here()) butcher.Hear(noise);
       }
       if (const int full=promo.Burp(); full>=0) { gas=full; gasEnds=ticks+20; Sound(game.Crew[full].cell); }
@@ -1304,6 +1319,7 @@ private:
       if (doll.Tick(floor,watched,at,prey,game.Humans,grabbed) && grabbed>=0) {
         game.Damage(grabbed);
         immunity[grabbed]=Stagger;
+        Catch(ECatch::Mannequin,grabbed);
       }
       for (int i=0;i<game.Humans;++i) prey[i]=prey[i] && immunity[i]<=0 && !Frost::Cold(game.Crew[i].cell) && !Dock::FFloor::Den(game.Crew[i].cell); // rooms with a ceiling of their own
       int above=-1;
@@ -1311,6 +1327,7 @@ private:
         game.Drop(above);
         game.Damage(above);
         immunity[above]=Stagger;
+        Catch(ECatch::Dangler,above);
         Sound(game.Crew[above].cell);
       }
     }
