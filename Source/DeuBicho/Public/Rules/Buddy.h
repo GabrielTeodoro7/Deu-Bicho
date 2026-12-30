@@ -498,7 +498,13 @@ private:
   // A place of its own, 1.4 to 3.2 m from the player and in sight of them.
   void Escort(const HappyMart& m,const Dock::FFloor& floor) {
     const auto& g=m.State();
-    if (!Led(g)) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : Reach(HappyMart::Drop) ? HappyMart::Drop : cell); return; }
+    if (!Led(g)) {
+      if (Reach(HappyMart::Exit) || Reach(HappyMart::Drop)) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : HappyMart::Drop); return; }
+      // No way out and nothing to fetch: wait out of sight by the cage, ready to open it, rather than standing still.
+      if (const int locked=Locked(g); locked>=0) if (const int c=Lurk(floor,locked); c>=0) { Set(EBuddyTask::Follow,c); return; }
+      if (Burrow(m)) return;
+      Set(EBuddyTask::Follow,cell); return;
+    }
     const int friendly=g.Crew[leader].cell;
     const Point them=m.Stands(leader);
     int best=-1,least=0;
