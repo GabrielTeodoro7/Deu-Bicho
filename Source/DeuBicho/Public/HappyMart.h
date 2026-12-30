@@ -80,7 +80,7 @@ public:
   // A full pack is slower than he is. Greed has to be a choice.
   static constexpr double Burden(int carried) { return carried<=2 ? 1 : carried>=12 ? .7 : 1-.03*(carried-2); }
   static constexpr double CrawlPace=70,CarryPace=140;
-  static constexpr int Rewire=3600; // ticks: with ten monsters in, the cage fills more than twice a night
+  static constexpr int Rewire=1200; // ticks: 1 min. With ten monsters in, the cage fills more than twice a night
   static constexpr int Alone=900; // 45 s for a friend to open the cage before he may work the lock himself
   static constexpr int Up=40,Laden=70; // ticks on a ladder, and with arms or pack full
   // Real movement. The server owns the pawn and reports where it stands.
@@ -139,7 +139,7 @@ public:
   double GuardClimb() const { return double(climb)/Walker::Climbing; } // the same for the Fiscal
   // The cage.
   int LockWays() const { return ways; }                          // EWay bits
-  bool Spent(int way) const { return (burnt&way) && ticks-rewired[way]<Rewire; } // panel and breaker open it once, then he pulls the wires out and puts them back 3 min later
+  bool Spent(int way) const { return (burnt&way) && ticks-rewired[way]<Rewire; } // panel and breaker open it once, then he pulls the wires out and puts them back 1 min later
   int CardHolder() const { return game.Card; }                   // -1: still in the cold room
   bool HatchOpen() const { return !floor.bHatchShut; }           // the panel's shortcut into his office
   double Heat(int sector) const { return heat[sector]; }         // how much he wants to look there

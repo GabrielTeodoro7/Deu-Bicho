@@ -569,7 +569,7 @@ private:
     if (Aware(blind,200) && Walker::Gap(here,blind.at)<700) return EStealthMove::Crouch;
     if (him && gap<(Trait().sneaks ? 900 : 500)) return EStealthMove::Crouch;
     if (task==EBuddyTask::Evade) return cell==goal ? EStealthMove::Crouch : EStealthMove::Walk;
-    if (task==EBuddyTask::Rescue && !Aware(fiscal,120) && !winded && g.Crew[self].stamina.energy()>15 && Dock::Manhattan(cell,goal)>3) return EStealthMove::Run; // out of his hearing, every second counts
+    if ((task==EBuddyTask::Rescue || task==EBuddyTask::Unlock) && !Aware(fiscal,120) && !winded && g.Crew[self].stamina.energy()>15 && Dock::Manhattan(cell,goal)>3) return EStealthMove::Run; // out of his hearing, every second counts, also on the way to the panel or breaker
     if (Aware(fiscal,300) || winded || g.Crew[self].stamina.energy()<40) return EStealthMove::Walk;
     const bool urgent=task==EBuddyTask::Rescue && g.Valid(patient) && way.Distance[goal]>2 &&
       (kind==EBuddyKind::Brave || (g.Crew[patient].Fallen() && g.Crew[patient].expiry<20));
