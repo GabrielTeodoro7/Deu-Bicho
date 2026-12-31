@@ -68,6 +68,7 @@ public:
     int32 Who = 0; // which of the four ways of walking
     bool bWalk = false, bTorso = true; // bTorso: false leaves the clip from the waist up
     float Walking = 0, Torso = 0; // how much of it there is, eased
+    float Rungs = -1; // cm up a ladder, below 0 on the floor
     float Curl[2] = {.3f, .3f}; // his fingers: 0 straight, 1 a fist
     float Lamp = 0; // the right paw holds the torch
     FVector LampAt = FVector::RightVector; // and points it there, in the space of the model
@@ -212,6 +213,8 @@ private:
     float Glimmer = 1, Winded4 = 0;
     void Carry(float Dt, bool bCalm, float Fear, float Room, bool bAway, bool bFlat); // the fist, for his own eyes
     void Motes(bool bOn);
+    void Trail(float Dt, bool bCalm); // the camera behind him
+    FVector ShotAt = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Held; // the torch everybody else sees in his hand
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Hands; // his own two arms, for his own eyes
     FVector EyeWas = FVector::ZeroVector, EyeSlip = FVector::ZeroVector, PawAt[2] = {FVector(14, -13, -27), FVector(21, 11, -13)}, ReachTo = FVector::ZeroVector;
@@ -245,7 +248,7 @@ private:
 public:
     bool bSlid = false; // server: the puddle has already had him
 private:
-    float ShotYaw = 0, Fell = 0, Weary = 0, Fright = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0, Rested = 0;
+    float ShotYaw = 0, ShotLong = 0, Fell = 0, Weary = 0, Fright = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0, Rested = 0;
     double Relief = 0; // until then he looks like somebody who got away
     void Animate(float Dt);
 };

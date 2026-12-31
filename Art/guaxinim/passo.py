@@ -1,5 +1,5 @@
 """Desenha Rules/Gait.h nos modelos de verdade, sem a engine.  python3 passo.py pasta_dos_glb saida.(png|mp4) cena[,cena] [herois 0123] [frente|lado|tras|quina]
-Cenas: andar correr furtivo parado tudo medo cansado curva lado girar tropeco mancar lanterna"""
+Cenas: andar correr furtivo parado tudo medo cansado curva lado girar tropeco mancar lanterna escada"""
 import json, os, struct, subprocess, sys
 import cv2, numpy as np
 from numba import njit
@@ -32,8 +32,12 @@ def pose(l, B):                                    # a mesma conta de FMartAnimP
     poe('raiz', np.eye(3)); poe('quadril', zyx(l[18:21]), l[15:18]); poe('coluna', zyx(l[21:24])); poe('peito', zyx(l[24:27])); poe('cabeca', zyx(l[27:30]))
     for s, n in enumerate('ED'):
         g = 1-2*s; a = l[30+4*s:34+4*s]; poe('braco'+n, rot('x', a[0])@rot('y', -g*a[1])); P['braco'+n] = P['braco'+n]+np.array([0, 0, l[38]]); poe('antebraco'+n, rot('z', g*a[3])@rot('x', a[2])); poe('mao'+n, np.eye(3))
+        if l[41]:                                   # patas nos degraus
+            o, m = P['braco'+n], np.array(l[42+3*s:45+3*s]); u, v = (np.linalg.norm(B[c+n][1]-B[d+n][1]) for c, d in (('braco', 'antebraco'), ('antebraco', 'mao'))); d = m-o; r_ = np.clip(np.linalg.norm(d), abs(u-v)+.5, (u+v)*.998); e = d/np.linalg.norm(d); m = o+e*r_; al = (u*u-v*v+r_*r_)/(2*r_); pt = np.array([14.*g, 2, -16]); q = pt-e*(pt@e); c = o+e*al+q/np.linalg.norm(q)*np.sqrt(max(0, u*u-al*al))
+            for k, a_, b_, x in (('braco', 'braco', 'antebraco', c-o), ('antebraco', 'antebraco', 'mao', m-c)): f = P[b_+n]-P[a_+n]; G[k+n] = entre(f, x)@G[k+n]
+            P['antebraco'+n] = c; P['mao'+n] = m; f = G['mao'+n]@(B['mao'+n][1]-B['antebraco'+n][1]); G['mao'+n] = entre(f, np.array([0, 1., 1.]))@G['mao'+n]
         an = l[5+5*s:10+5*s]; h = P['quadril']+G['quadril']@(B['coxa'+n][1]-B['quadril'][1]); u, v = (np.linalg.norm(B[c+n][1]-B[d+n][1]) for c, d in (('coxa', 'canela'), ('canela', 'pe'))); alvo = np.array(an[:3]); d = alvo-h; r = np.clip(np.linalg.norm(d), abs(u-v)+.5, (u+v)*.998); e = d/np.linalg.norm(d); alvo = h+e*r
-        al = (u*u-v*v+r*r)/(2*r); pt = rot('z', an[4])@np.array([.18*g, 1, 0]); q = pt-e*(pt@e); jo = h+e*al+q/np.linalg.norm(q)*np.sqrt(max(0, u*u-al*al))
+        al = (u*u-v*v+r*r)/(2*r); pt = rot('z', an[4])@np.array([l[48]*g, 1, 0]); q = pt-e*(pt@e); jo = h+e*al+q/np.linalg.norm(q)*np.sqrt(max(0, u*u-al*al))
         b0, b1, b2 = (B[c+n][1] for c in ('coxa', 'canela', 'pe')); Gq = G['quadril']
         G['coxa'+n] = entre(Gq@(b1-b0), jo-h)@Gq; P['coxa'+n] = h; G['canela'+n] = entre(G['coxa'+n]@(b2-b1), alvo-jo)@G['coxa'+n]; P['canela'+n] = jo; G['pe'+n] = rot('z', an[4])@rot('x', -an[3]); P['pe'+n] = alvo
     for i in range(4): poe('rabo%d' % (i+1), rot('z', l[39]*(.5+.35*i))@rot('x', l[40]*.4))
@@ -76,6 +80,10 @@ def quadro(M, l, vista, lado=360, esc=2.7, segue=True):
     if pose.lanterna:                               # um cilindro no lugar da lanterna
         T, Fr, p, o = punho(B); c, s = np.cos(.5), np.sin(.5); a = T*c+Fr*s; e = np.cross(a, p); t = np.linspace(0, 2*np.pi, 25)[:-1]; r = lambda q, y: o+a*y+q*(np.cos(t)[:, None]*p+np.sin(t)[:, None]*e); L = np.concatenate([r(1.9, -7.5), r(1.9, 7), r(2.8, 9), r(2.8, 12.5)]); L = (L-B['maoD'][1])@G['maoD'].T+P['maoD']
         nl = np.concatenate([(np.cos(t)[:, None]*p+np.sin(t)[:, None]*e)@G['maoD'].T]*4); m = len(X); q = [(m+24*k+i, m+24*k+(i+1) % 24, m+24*k+24+i, m+24*k+24+(i+1) % 24) for k in range(3) for i in range(24)]; F = np.concatenate([F, [(a_, b_, c_) for a_, b_, c_, _ in q], [(b_, d_, c_) for _, b_, c_, d_ in q]]); X = np.concatenate([X, L]); Nn = np.concatenate([Nn, nl]); C = np.concatenate([C, np.tile([.75, .75, .1], (96, 1))])
+    if l[41]:                                       # a escada: degraus a cada 30 cm, a 44 do meio dele
+        k = TALL[quadro.h]; z0 = l[3]; tubos = [((-24/k, 44/k, (z-z0)/k), (24/k, 44/k, (z-z0)/k)) for z in range(-30, 600, 30) if -40 < z-z0 < 160]+[((s_*24/k, 44/k, -40/k), (s_*24/k, 44/k, 160/k)) for s_ in (-1, 1)]
+        for a_, b_ in tubos:
+            a_, b_ = np.array(a_), np.array(b_); e = (b_-a_)/np.linalg.norm(b_-a_); u_ = np.cross(e, [0, 1, 0]); v_ = np.cross(e, u_); t = np.linspace(0, 2*np.pi, 9)[:-1]; n_ = np.cos(t)[:, None]*u_+np.sin(t)[:, None]*v_; m_ = len(X); X = np.concatenate([X, a_+n_*2, b_+n_*2]); Nn = np.concatenate([Nn, n_, n_]); C = np.concatenate([C, np.tile([.7, .55, .1], (16, 1))]); F = np.concatenate([F, [(m_+i, m_+(i+1) % 8, m_+8+i) for i in range(8)], [(m_+(i+1) % 8, m_+8+(i+1) % 8, m_+8+i) for i in range(8)]])
     X2 = X@K.T; N2 = Nn@K.T; S = C*(.35+.75*np.clip(N2@lz, 0, 1))[:, None]; I = np.full((lado, lado, 3), .19); Z = np.full((lado, lado), 1e9)
     f = np.array([l[1], l[2]])/TALL[quadro.h]; yaw = l[4]                                    # chao xadrez preso ao mundo: mostra se o pe desliza
     g = np.mgrid[0:lado, 0:lado].astype(float); sx = (g[1]-lado/2)/esc; sy = (lado*.9-g[0])/esc; Ki = np.linalg.inv(K); d = Ki@np.array([0, 1., 0]); o = np.einsum('ij,jkl->ikl', Ki, np.stack([sx, 0*sx, sy])); t = -o[2]/d[2]; q = o+d[:, None, None]*t
@@ -88,7 +96,7 @@ def cenas(c, h):
 cenas.ok = False
 if __name__ == '__main__':
     pasta, sai, cs = sys.argv[1:4]; hs = [int(x) for x in (sys.argv[4] if len(sys.argv) > 4 else '0123')]; vs = (sys.argv[5] if len(sys.argv) > 5 else 'lado').split(','); M = {h: modelo(os.path.join(pasta, NOMES[h]+'.glb')) for h in hs}
-    def um(h, l, v, **k): quadro.h = h; pose.lanterna = um.c == 'lanterna'; return quadro(M[h], l, v, **k)
+    def um(h, l, v, **k): quadro.h = h; pose.lanterna = um.c == 'lanterna'; pose.aperto = .85 if um.c == 'escada' else .35; return quadro(M[h], l, v, **k)
     if sai.endswith('.png'):                        # uma linha por cena, heroi e vista: oito instantes de um passo
         ini = float(sys.argv[6]) if len(sys.argv) > 6 else 2.; dt = float(sys.argv[7]) if len(sys.argv) > 7 else 1/20; L = []
         for c in cs.split(','):

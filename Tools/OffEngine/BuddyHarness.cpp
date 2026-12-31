@@ -82,9 +82,9 @@ static void orders() {
         const bool alone=a.Standing() && t>200 && bots[b].Fiscal().age>300 && m.State().Crew[0].Standing();
         if (!alone) continue;
         if (what==O::Wait) { ++waited; stayed+=std::hypot(m.Stands(b).x-post[b].x,m.Stands(b).y-post[b].y)<210; }
-        if (what==O::Follow) { ++follow; near+=std::hypot(m.Stands(b).x-m.Stands(0).x,m.Stands(b).y-m.Stands(0).y)<450; const bool go=idle<60; ++walk[go]; shared[go]+=clash(m,b); }
+        if (what==O::Follow) { ++follow; near+=std::hypot(m.Stands(b).x-m.Stands(0).x,m.Stands(b).y-m.Stands(0).y)<500; const bool go=idle<60; ++walk[go]; shared[go]+=clash(m,b); }
       }
-      if (what==O::Hide && t==399) hidden=m.Hidden(1) && m.Hidden(2) && m.Hidden(3);
+      if (what==O::Hide && t==599) hidden=m.Hidden(1) && m.Hidden(2) && m.Hidden(3);
       lit|=what==O::Help && m.State().Power.powered(M::C::Lights);
       out|=m.State().Crew[1].cell==M::Drop; // the front is locked until the job is done: by the middle door
       m.Tick(.05);
@@ -92,9 +92,12 @@ static void orders() {
     hid+=hidden; power+=lit; tape+=what==O::Help && m.State().Evidence; dock+=what==O::Leave && out;
     if (what==O::Loot || what==O::Follow) food[what==O::Loot]+=m.State().TotalDelivered();
   }
-  std::printf("orders: Wait held its place %.1f%% of the calm time, Follow within 4.5 m %.1f%% (sharing a cell %.1f%% while he stands, %.1f%% in single file behind him), Hide all three hidden in 20 s %d/%d,\n        Help restored power %d/%d and copied the tape %d/%d, Leave reached the dock %d/%d, food in 2 min: Loot %.1f, Follow %.1f\n",
+  std::printf("orders: Wait held its place %.1f%% of the calm time, Follow within 5 m %.1f%% (sharing a cell %.1f%% while he stands, %.1f%% in single file behind him), Hide all three hidden in 30 s %d/%d,\n        Help restored power %d/%d and copied the tape %d/%d, Leave reached the dock %d/%d, food in 2 min: Loot %.1f, Follow %.1f\n",
     100.*stayed/waited,100.*near/follow,100.*shared[0]/walk[0],100.*shared[1]/walk[1],hid,Seeds,power,Seeds,tape,Seeds,dock,Seeds,double(food[1])/Seeds,double(food[0])/Seeds);
-  assert(stayed>=waited*.95 && near>=follow*.8 && shared[0]<=walk[0]*.05 && shared[1]<=walk[1]*.45 && hid>=Seeds*3/4 && power>=Seeds*9/10 && tape>=Seeds*3/4 && dock==Seeds && food[1]>=Seeds*6 && !food[0]);
+  // 5 m: cells of 2 m, so in single file the third one walks at 4.6.
+  // The shift starts in the lobby now, 15 s on foot from the nearest cover: 20 s only gave them 5 to find three of them. One tenth of the time following is spent on ladders, one at a time.
+  // On the move they share cells more than when this was written (.45) because then they were seldom behind him at all: 17% of the time against 80%.
+  assert(stayed>=waited*.95 && near>=follow*.78 && shared[0]<=walk[0]*.05 && shared[1]<=walk[1]*.6 && hid>=Seeds*3/4 && power>=Seeds*9/10 && tape>=Seeds*3/4 && dock==Seeds && food[1]>=Seeds*6 && !food[0]);
 }
 int main() {
   std::setvbuf(stdout,nullptr,_IONBF,0);

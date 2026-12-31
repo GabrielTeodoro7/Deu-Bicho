@@ -30,15 +30,29 @@ template<class T> void play(const std::string& k,int h,float dt,T each) {
   }
 }
 int main(int argc,char** argv) {
+  const auto ladder=[](int h,auto each) { FGait g; FIn in; in.scale=Tall[h]; in.dt=1/60.f; float up=0; for (float t=0;t<3;t+=in.dt) { in.speed={0,0,t<2 ? 150.f : 0.f}; up+=in.speed.z*in.dt; in.at.z=up; each(t,in,g.Climb(h,in,up,44)); } };
   if (argc>2) {
-    play(argv[1],std::atoi(argv[2]),1/60.f,[](float t,const FIn& in,const FOut& o,const FGait&) {
+    const auto put=[](float t,const FIn& in,const FOut& o) {
       std::printf("%.5f %.4f %.4f %.4f %.5f ",t,in.at.x,in.at.y,in.at.z,in.yaw);
       for (int s=0;s<2;++s) std::printf("%.4f %.4f %.4f %.3f %.3f ",o.ankle[s].x,o.ankle[s].y,o.ankle[s].z,o.foot[s],o.turn[s]);
       std::printf("%.4f %.4f %.4f ",o.hips.x,o.hips.y,o.hips.z); for (auto* q:{o.hip,o.spine,o.chest,o.head}) std::printf("%.3f %.3f %.3f ",q[0],q[1],q[2]);
       for (int s=0;s<2;++s) std::printf("%.3f %.3f %.3f %.3f ",o.arm[s][0],o.arm[s][1],o.arm[s][2],o.arm[s][3]);
-      std::printf("%.3f %.3f %.3f\n",o.shrug,o.tail,o.lift);
-    });
+      std::printf("%.3f %.3f %.3f %d %.3f %.3f %.3f %.3f %.3f %.3f %.2f\n",o.shrug,o.tail,o.lift,o.grab,o.hand[0].x,o.hand[0].y,o.hand[0].z,o.hand[1].x,o.hand[1].y,o.hand[1].z,o.knee);
+    };
+    if (std::string(argv[1])=="escada") ladder(std::atoi(argv[2]),put); else play(argv[1],std::atoi(argv[2]),1/60.f,[&](float t,const FIn& in,const FOut& o,const FGait&) { put(t,in,o); });
     return 0;
+  }
+  for (int h=0;h<4;++h) { // up a ladder: whoever holds a rung stays on it, and there is always somebody holding
+    float slip=0; FOut last; float lastUp=0; bool any=false; int loose=0;
+    ladder(h,[&](float t,const FIn& in,const FOut& o) {
+      int holds=0;
+      for (int s=0;s<2 && any;++s) for (int hand=0;hand<2;++hand) {
+        const float now=(hand ? o.hand[s].z : o.ankle[s].z)*in.scale+in.at.z,before=(hand ? last.hand[s].z : last.ankle[s].z)*in.scale+lastUp,step=std::abs(now-before);
+        if (step<.1f) { ++holds; slip=std::max(slip,step); }
+      }
+      loose+=any && t<2 && holds<1; last=o; lastUp=in.at.z; any=true;
+    });
+    std::printf("ladder, hero %d: a held rung moves %.2f cm, %d frames with nothing held\n",h,slip,loose); assert(slip<.1f && loose<70);
   }
   for (const char* k:Scenes) for (float dt:{1/30.f,1/60.f,1/144.f}) {
     float slide=0,hop=0,snap=0,short4=0,bent=0,straight=180; int steps[2]={},frames=0,out4=0; float first=9;

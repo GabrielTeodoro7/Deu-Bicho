@@ -9,6 +9,7 @@
 #include "Rules/Mode.h"
 #include "Rules/Director.h"
 #include "Rules/Shifts.h"
+#include "HAL/IConsoleManager.h"
 #include "Camera/CameraActor.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
@@ -2853,6 +2854,7 @@ void AMartController::PlayerTick(float Dt) {
         for (int32 i = 0; i < V.Crew.Num(); ++i) if (i != Slot && Wanted(V.Crew[i])) return i;
         return int32(-1);
     };
+    if (WasInputKeyJustPressed(EKeys::O)) if (auto* From4 = IConsoleManager::Get().FindConsoleVariable(TEXT("deu.Terceira"))) From4->Set(From4->GetInt() ? 0 : 1); // eyes, or over the shoulder
     if (V.bWaiting) { // the car park: nothing to use yet, but he can dance
         static const FKey Dances[] = {EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero};
         for (int32 i = 0; i < 6; ++i) if (WasInputKeyJustPressed(Dances[i])) ServerGesture(uint8(i));

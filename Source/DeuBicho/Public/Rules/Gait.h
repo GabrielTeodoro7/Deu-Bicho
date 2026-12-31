@@ -31,6 +31,7 @@ struct FOut {
   float arm[2][4]={},shrug=0;                      // forward, out, elbow, and the forearm across the chest
   float tail=0,lift=0;
   bool step[2]={};                                 // it landed now
+  bool grab=false; V hand[2]; float knee=.18f;     // on a ladder the wrists have a place to be, and the knees go out
 };
 
 struct FGait {
@@ -48,6 +49,33 @@ struct FGait {
   void Trip() { trip=1; }                          // he slipped, or ran into something
   void Land(float hard) { drop.speed.z-=hard; }    // cm/s the hips are still carrying
 
+  // Up a ladder with its rungs 'away' cm from the middle of him, 'up' cm over its foot. Paw and opposite foot together, each on a rung while the body goes past it.
+  static constexpr float Rung=30;
+  const FOut& Climb(int who,const FIn& in,float up,float away) {
+    style=who&3;
+    const float dt=std::min(in.dt,.05f),beat=2*Rung,held=std::min(.48f,30*in.scale/beat); clock+=dt; ready=false;
+    const float busy=Clamp(std::abs(in.speed.z)/60,0,1); go=Toward(go,busy,10,dt);
+    out.grab=true; out.knee=1.1f; out.step[0]=out.step[1]=false;
+    const float wall=away/in.scale,near4=wall-26-2.5f*std::max(0.f,Styles[style].wide),turn=2*Pi*up/beat;
+    out.hips={1.6f*std::sin(turn)*go,near4,-7.5f+.8f*std::cos(2*turn)*go};
+    out.hip[0]=5*std::sin(turn)*go; out.hip[1]=-5*std::sin(turn)*go; out.hip[2]=-7;
+    out.spine[0]=-out.hip[0]*.6f; out.spine[1]=6*std::sin(turn)*go; out.spine[2]=4; out.chest[0]=-out.hip[0]; out.chest[1]=4*std::sin(turn)*go; out.chest[2]=-3;
+    out.head[0]=0; out.head[1]=-out.chest[1]; out.head[2]=in.speed.z<-20 ? -16 : 15; // he looks where he is going
+    out.shrug=1.5f; out.tail=8*std::sin(turn-.8f)*go+4*std::sin(clock*1.6f)*(1-go); out.lift=-14;
+    for (int s=0;s<2;++s) {
+      const auto place=[&](float base,float half,float& lift) { // a rung near base, in the world, seen from him
+        const float ph=up/beat+half,n=std::floor(ph),u=ph-n; float at4=base+held*beat*.5f/in.scale; // at the start of its hold
+        const float gone=held*beat/in.scale; lift=0;
+        if (u<held) return at4-gone*u/held;
+        const float k=(u-held)/(1-held),e=k*k*(3-2*k); lift=std::sin(Pi*k); return at4-gone*(1-e);
+      };
+      float off=0; const float foot4=place(5,s ? .5f : 0.f,off);
+      out.ankle[s]={Side(s)*(12.5f+Styles[style].wide),wall-9-4*off,foot4+Ankle}; out.foot[s]=-6+14*off; out.turn[s]=-Side(s)*24;
+      const float hand4=place(70,s ? 0.f : .5f,off);
+      out.hand[s]={Side(s)*14.f,wall-3-5*off,hand4}; out.arm[s][0]=70; out.arm[s][1]=8; out.arm[s][2]=50; out.arm[s][3]=0;
+    }
+    return out;
+  }
   // The little one at a run covers 22 cm in a frame at 30 a second: small bites, or his feet land late.
   const FOut& Step(int who,const FIn& in) {
     const int bites=ready ? std::max(1,std::min(6,int(std::ceil(in.dt*120-.01f)))) : 1; FIn part=in; const V from=was; const float face=yawWas; bool landed[2]={};
@@ -64,7 +92,7 @@ struct FGait {
     const FStyle& Y=Styles[style];
     const float dt=std::min(in.dt,.05f);
     if (!ready || Limbs::Long(in.at-was)>150) Reset(in);
-    out.step[0]=out.step[1]=false;
+    out.step[0]=out.step[1]=false; out.grab=false; out.knee=.18f;
     if (dt<=0) return out;
     clock+=dt;
     // What the body feels: speed as it is, acceleration through the muscles.
@@ -206,9 +234,9 @@ struct FGait {
     // Arms against the legs, looser the slower he goes.
     const float wild=stumble*std::sin(clock*17);
     for (int s=0;s<2;++s) {
-      const float g=Side(s),c=-g*std::cos(turn-.35f)*go,wave=Y.swing*Mix(20,40,run)*(1-.65f*low)*(1-.45f*fear)*(1+.15f*tired);
+      const float g=Side(s),c=-g*std::cos(turn-.35f)*go,wave=Y.swing*Mix(30,46,run)*(1-.65f*low)*(1-.45f*fear)*(1+.15f*tired);
       const float guard=fear*(1-.55f*run); // paws to the chest
-      float inward=48*guard; float fore=c*wave+(c<0 ? 6*run : 0)+4*std::sin(clock*1.3f+s)*idle,open=Y.open+4+5*run+3*air*(1-go)*.4f,elbow=Mix(16,Mix(34,78,run),go)+c*Mix(8,16,run);
+      float inward=48*guard; float fore=c*wave+(c<0 ? 6*run : 0)+4*std::sin(clock*1.3f+s)*idle,open=Y.open+4+5*run+3*air*(1-go)*.4f,elbow=Mix(16,Mix(38,84,run),go)+c*Mix(14,18,run);
       fore=Mix(fore,24+.3f*fore,low); elbow=Mix(elbow,58,low);
       fore=Mix(fore,30+.25f*fore,guard); elbow=Mix(elbow,104,guard); open=Mix(open,2,guard);
       if (!s && hurt>0) { fore=Mix(fore,20,hurt*.8f); elbow=Mix(elbow,96,hurt*.8f); open=Mix(open,0,hurt*.8f); inward=Mix(inward,55,hurt*.8f); } // holding his ribs
