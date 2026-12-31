@@ -225,6 +225,7 @@ public:
     UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
     UFUNCTION(Exec) void Presagio(int32 What); // testing: one omen now
     UFUNCTION(Exec) void Bicho(int32 Which); // testing: 1 to 6, one of the new monsters comes in and does everything it knows, three seconds each
+    UFUNCTION(Exec) void Carrinho(int32 Itens, int32 Patas = 1, float Segundos = 6); // testing: a cart with that many products (0 to 18) in front of him goes off by itself: Patas 0 rolls alone, 1 he pushes it, 2 with the nearest friend
     UPROPERTY() TObjectPtr<class AMartStage> Stage;
 private:
     friend class AHappyMartState;
@@ -384,6 +385,7 @@ public:
     void Shadow(float Dt);
     double Lit = 0, Bored = 0;
     void Trip();
+    bool Wet(const FVector& Where) const; // server
     void Apply(AMartController* Sender, EMartAction Action, int32 Target, uint8 Stance);
     void Deed(AMartController* Sender, EMartDeed What, int32 Target);
     static constexpr float Opener = 120; // seconds with no monster about, on the screen either: only the virus

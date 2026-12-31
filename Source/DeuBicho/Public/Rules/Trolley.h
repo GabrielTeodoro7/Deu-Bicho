@@ -18,6 +18,8 @@ inline int Falls(float lost,int aboard) {
   return lost<least ? 0 : std::min(aboard,1+int((lost-least)/70));
 }
 
+inline float Lean(float effort,float off,float heel) { return 6+22*effort+18*off-30*heel; } // degrees his back leans into it
+
 struct FIn {
   float dt=0; int paws=0;                            // raccoons at the bar, 0 to 2
   float push=0,way=0;                                // 0 to 1, and where they want to go
@@ -85,7 +87,7 @@ struct FTrolley {
       const float work=want*Clamp(.25f+.75f*mass/(Bare+Heap)/std::max(1.f,team),0,1)*(1-.6f*Clamp(dir*along/top,0,1))*(1-.5f*out.off);
       out.effort=Gait::Toward(out.effort,work,6,h);
       const float heel=in.paws>0 && in.brake && ground>.5f ? Clamp(along/60,0,1) : 0;
-      out.lean=Gait::Toward(out.lean,in.paws>0 ? 6+22*out.effort+18*out.off-30*heel : 0,7,h);
+      out.lean=Gait::Toward(out.lean,in.paws>0 ? Lean(out.effort,out.off,heel) : 0,7,h);
     }
     out.roll-=2*Gait::Pi*std::floor(out.roll/(2*Gait::Pi)); shake-=2*Gait::Pi*std::floor(shake/(2*Gait::Pi));
     out.wobble=.9f*Shimmy(out.along)*std::sin(shake);
