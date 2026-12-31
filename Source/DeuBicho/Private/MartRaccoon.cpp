@@ -46,7 +46,7 @@ static float Outside = -1, TryFear = -1, TryTired = -1, TryHurt = -1; // testing
 static FAutoConsoleVariableRef CVarOutside(TEXT("deu.Fora"), Outside, TEXT("Teste: ve o proprio guaxinim de fora, deste angulo (0 tras, 90 lado, 180 frente)."));
 static int32 Behind = 0;
 static FAutoConsoleVariableRef CVarBehind(TEXT("deu.Terceira"), Behind, TEXT("1: joga em terceira pessoa, por cima do ombro. Tecla O."));
-static float Bright = .7f, PeltLight = 6000, PawLight = 5000, StepBack = 1;
+static float Bright = .7f, PeltLight = 4500, PawLight = 5000, StepBack = 1;
 static FAutoConsoleVariableRef CVarLens(TEXT("deu.Longe"), StepBack, TEXT("Teste: quantas vezes mais longe fica a camera de deu.Fora."));
 static FAutoConsoleVariableRef CVarFur(TEXT("deu.Pelo"), PeltLight, TEXT("Luz que so os guaxinins recebem, do lado de quem olha."));
 static FAutoConsoleVariableRef CVarPalm(TEXT("deu.Palma"), PawLight, TEXT("Luz das proprias patas em primeira pessoa."));
@@ -1886,7 +1886,7 @@ void AMartRaccoon::Shine(float Dt) {
     const float Own4 = bOwn ? Glimmer : 1;
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
     Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left * Own4);
-    Kin->SetIntensity(bCut || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 700), .03f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
+    Kin->SetIntensity(bCut || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 850), .004f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
 }
 
 void AMartRaccoon::Animate(float Dt) {
@@ -1934,7 +1934,7 @@ void AMartRaccoon::Animate(float Dt) {
     A->Who = FMath::Clamp(Hero, 0, 3);
     A->bWalk = bWalks || bOver; // grabbing something on the way: the legs go on
     A->bTorso = !bOver;
-    FVector Low, High, Out;
+    FVector Low = FVector::ZeroVector, High, Out;
     const bool bRungs = Climbing() && Rung(Low, High, Out);
     if (bRungs != (A->Rungs >= 0) && !bRungs) A->Walking = 0; // off it: his feet look for the floor again
     A->Rungs = bRungs ? FMath::Max(0.f, float(Feet().Z - Low.Z)) : -1.f;
