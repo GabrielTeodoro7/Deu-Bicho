@@ -405,6 +405,8 @@ private:
     void Gather(float Dt);
     UFUNCTION(NetMulticast, Reliable) void Chat(uint8 Which); // deubicho::Talks
     deubicho::FSmallTalk Talk;
+    deubicho::FBanter Quips;
+    void Banter(float Dt); // the machine's ones, inside the store
     float WaitAge = 0, Parading = 0;
     double Restless[4] = {};
     int32 Whither[4] = {-1, -1, -1, -1};

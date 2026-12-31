@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
 
 static deubicho::Point Rule(const FVector& Feet) { const FVector2D P=AMartStage::Rules(Feet); return {P.X,P.Y}; }
 
@@ -117,6 +118,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     WaitAge=0;
     Talk={};
     Talk.seed=unsigned(Seed)|1u;
+    Quips={};
     Publish();
     return Mission.State().Running();
 }
@@ -258,6 +260,7 @@ void AHappyMartState::Tick(float DeltaSeconds) {
     TowAge=Mission.Cargo()==Towed ? TowAge+DeltaSeconds : 0;
     Towed=Mission.Cargo();
     Shadow(DeltaSeconds);
+    Banter(DeltaSeconds);
     int32 Chased=-1;
     if (Mission.Alert()==EFiscalState::Chase) for (int32 i=0;i<Mission.State().Humans;++i) if (Mission.State().Crew[i].Standing()
         && (Chased<0 || deubicho::Walker::Gap(Mission.Stands(i),Mission.Body())<deubicho::Walker::Gap(Mission.Stands(Chased),Mission.Body()))) Chased=i;
@@ -295,6 +298,39 @@ void AHappyMartState::Gather(float Dt) {
     }
     Talk.Age(Dt);
     if (const int32 Said=Talk.Tick(Dt,Cast4,Mission.Counting() ? deubicho::ETopic::Ready : deubicho::ETopic::Any); Said>=0) Chat(uint8(Said));
+}
+// Small troubles between them, said out loud. Only the machine's ones talk: people have their own mouths.
+void AHappyMartState::Banter(float Dt) {
+    using deubicho::ETopic;
+    using W=deubicho::Walker;
+    const auto& G=Mission.State();
+    bool bDanger=Mission.Alert()==EFiscalState::Chase || Mission.Alert()==EFiscalState::Search || Mission.Cargo()>=0 || Mission.Blind().act==EButcherAct::Go;
+    for (int32 k=0;k<deubicho::Beasts;++k) bDanger|=Mission.Of(k).Here() && Mission.Of(k).Hunting();
+    ETopic What=ETopic::Any;
+    int32 Speaker=-1, Partner=-1;
+    if (!bDanger && Quips.wait<=0) for (int32 i=0;i<G.Humans;++i) for (int32 k=0;k<G.Humans;++k) {
+        if (k==i || !Bots[i].IsValid() || !G.Crew[i].Standing() || Mission.Locker(i)>=0 || !G.Crew[k].online) continue;
+        const double Gap=W::Gap(Mission.Stands(i),Mission.Stands(k));
+        const int32 Goal=Minds[i].Task()==EBuddyTask::Loot ? Minds[i].Goal() : -1;
+        ETopic Now=ETopic::Any; // in the order of ETopic: the later the better
+        if (G.Caged(k) && G.Crew[k].helper==i && Dock::Manhattan(Mission.Guard(),G.Crew[k].cell)<=14) Now=ETopic::Bars;
+        else if (Mission.Alert()!=EFiscalState::Patrol) continue;
+        else if (Goal>=0 && G.Crew[k].Standing() && Dock::Manhattan(G.Crew[i].cell,Goal)<=2 && Dock::Manhattan(G.Crew[k].cell,Goal)<=1) Now=ETopic::Both;
+        else if (Mission.Locker(k)>=0 && Gap<260) Now=ETopic::Packed;
+        else if (Bots[k].IsValid() && G.Crew[k].Standing() && Gap<500) Now=ETopic::Hush;
+        if (Now>What) { What=Now; Speaker=i; Partner=k; }
+    }
+    const uint32 First=Speaker>=0 ? 1u<<Roles[Speaker] : 0;
+    const int32 Said=Quips.Step(Dt,bDanger,First,First|(Partner>=0 && Bots[Partner].IsValid() ? 1u<<Roles[Partner] : 0),What,Talk);
+    if (Said<0) return;
+    Chat(uint8(Said));
+    if (What==ETopic::Packed) Bots[Speaker]->ShowOnce(0); // tries the door
+    if (What!=ETopic::Hush) return;
+    FTimerHandle Later; // and there goes the can. It is a real one: whoever has ears hears it
+    const TWeakObjectPtr<AMartRaccoon> Who=Bots[Speaker];
+    GetWorldTimerManager().SetTimer(Later,FTimerDelegate::CreateWeakLambda(this,[this,Who] {
+        if (Who.IsValid()) AMartProp::Spawn(GetWorld(),FMath::RandRange(0,15),FTransform(Who->GetActorLocation()+Who->GetActorForwardVector()*48+FVector(0,0,55)),Who->GetActorForwardVector()*70);
+    }),1.2f,false);
 }
 void AHappyMartState::Chat_Implementation(uint8 Which) {
     if (const auto* PC=Cast<AMartController>(GetWorld()->GetFirstPlayerController()); PC && PC->Movie) return; // he is still at the pictures

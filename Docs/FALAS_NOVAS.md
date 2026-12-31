@@ -7,6 +7,7 @@ Conferência fora da engine: `python3 Tools/OffEngine/falas_confere.py`.
 ## Já escritas, só falta gravar
 
 - **Pré-fase do estacionamento:** as 30 conversas de `Rules/Lobby.h` (53 falas: Bandit 13, Chonky 13, Sneaky 14, Sparky 13). Hoje tocam o som inventado.
+- **Dentro da loja:** as 16 conversas do fim da mesma lista (27 falas: silêncio com lata, armário ocupado, mesmo produto, ajuda na jaula). Também tocam o som inventado.
 - **Alto-falante:** as entradas de cada hora em `Rules/Shifts.h` (01:00 a 05:00), os avisos de `ECall` em `MartPlay.cpp` (luz acabou, hora extra, economia de energia, caminhão, limpeza) e os 24 anúncios de `Script.h`.
 
 ## Novas
