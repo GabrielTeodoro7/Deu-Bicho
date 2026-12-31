@@ -5,6 +5,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "MartFace.h"
+#include "Rules/Gait.h"
 #include "Rules/Grip.h"
 #include "Templates/PimplPtr.h"
 #include "MartRaccoon.generated.h"
@@ -61,13 +62,26 @@ public:
     bool bPaws = false; // only two arms in front of somebody's own eyes, see AMartRaccoon::Peer
     bool bLone = false; // no right arm on this copy: the fist with the torch is there instead
     FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector}; // where the wrists go, in the space of the model: 0 the left one, 1 the right
+    // His own steps, over whatever clip is playing: Rules/Gait.h. Whoever moves him fills Legs every frame.
+    deubicho::Gait::FGait Gait;
+    deubicho::Gait::FIn Legs; // place, facing, speed and size are read here, where the picture is drawn
+    int32 Who = 0; // which of the four ways of walking
+    bool bWalk = false, bTorso = true; // bTorso: false leaves the clip from the waist up
+    float Walking = 0, Torso = 0; // how much of it there is, eased
+    float Curl[2] = {.3f, .3f}; // his fingers: 0 straight, 1 a fist
+    float Lamp = 0; // the right paw holds the torch
+    FVector LampAt = FVector::RightVector; // and points it there, in the space of the model
+    static void Fist(const FVector& Wrist, const FVector& Index, const FVector& Little, FVector& Thumb, FVector& Along, FVector& Palm); // the axes of a closed right hand at rest
+    static FTransform Held(const USkeletalMesh* Body); // where the torch lies, from the bone of the hand
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 private:
+    const deubicho::Gait::FIn& Place(const USkeletalMeshComponent& M, float Dt);
     static float End(const FLayer& L);
     int32 LastFoot = 0;
+    bool bStepped = false;
     void Liven(float Dt);
     void Meet(); // learns what this model's bones can do, once per model
     const void* Known = nullptr;
@@ -122,7 +136,7 @@ public:
     void Throw();
     void Lob(const FVector& Where); // a computer raccoon: up and over, to that spot
     void Drive(const FVector& Stick, bool bRun, bool bCrouch, float FovBase, bool bCalm, float Fear);
-    UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 floor, 1 throw, 2 shelf
+    UFUNCTION(NetMulticast, Reliable) void ShowOnce(uint8 Move); // 0 floor, 1 throw, 2 shelf, 3 his feet go from under him
     void Shake(float Amount) { Trauma = FMath::Min(1.f, Trauma + Amount); }
 
     UPROPERTY(Replicated) int32 Slot = -1;
@@ -227,8 +241,11 @@ private:
     UPROPERTY() TObjectPtr<UVOIPTalker> Talker;
     const struct FMartMemberView* Self() const;
     int32 LastStatus = 0;
-    bool bWasFlat = false;
-    float LastYaw = 0, Lean = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0, Rested = 0;
+    bool bWasFlat = false, bWasAir = false;
+public:
+    bool bSlid = false; // server: the puddle has already had him
+private:
+    float ShotYaw = 0, Fell = 0, Weary = 0, Fright = 0, Trauma = 0, ShelfReady = 0, FearNow = 0, Still = 0, Rested = 0;
     double Relief = 0; // until then he looks like somebody who got away
     void Animate(float Dt);
 };

@@ -29,7 +29,9 @@ int main() {
       for (int b=1;b<3;++b) obey(m,b,bots[b].Think(m));
       wasShut=m.DoorClosed();
       const int fined=m.Fined(),delivered=m.State().TotalDelivered(),target=m.State().Round.LootTarget;
+      const int clock=m.ClockedIn();
       m.Tick(.05);
+      const bool five=(m.ClockedIn()&~clock)>>deubicho::Beasts&1; // the guest of five o'clock: he comes by the clock, not by the director, and stays
       const Director& d=m.Night();
       const auto& g=m.State();
       assert(m.Wade()>=.75 && m.Wade()<=1 && m.Dead()==d.On(E::TorchesOut));
@@ -39,7 +41,8 @@ int main() {
       // A visitor comes and goes. Whoever belonged to the night stays.
       if (d.Began(E::Intruder)) { guests=in; assert(here()==(in|1<<d.target) && !(in>>d.target&1)); ++visits; }
       if (d.Ended(E::Intruder)) assert(here()==guests);
-      if (!d.Began(E::Intruder) && !d.Ended(E::Intruder)) assert(here()==in);
+      if (five) { assert((here()&in)==in && here()!=in); guests|=here()&~in; }
+      else if (!d.Began(E::Intruder) && !d.Ended(E::Intruder)) assert(here()==in);
       const auto value=[&](int id) { return g.Loot.Items[g.Loot.Find(id)].Value; };
       if (d.Began(E::Promo)) { shelfValue=before.Loot.Items[before.Loot.Find(d.target)].Value; assert(value(d.target)==2*shelfValue); ++doubled; }
       if (d.Ended(E::Promo) && g.Loot.Items[g.Loot.Find(d.target)].State==ELootState::World) assert(value(d.target)==shelfValue);

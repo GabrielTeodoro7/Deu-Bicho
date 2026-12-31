@@ -19,7 +19,7 @@ int main() {
   for(unsigned seed=0;seed<256;seed++) {
     m.Start(seed,4);n.Start(seed,4);
     assert(m.State().Running() && m.Guard()==n.Guard());
-    const auto routes=m.Map().Route(M::Exit);
+    const auto routes=m.Map().Route(m.State().Crew[0].cell); // from where they start: the front bars itself the moment the shift opens, so nothing is reached from the car park
     assert(routes.Valid(m.Cage()) && routes.Valid(M::Switch) && routes.Valid(m.Spare()));
     for(int i=0;i<4;++i) {
       auto pos=m.State().Crew[i].cell;
@@ -139,11 +139,10 @@ int main() {
     for (int l=0;l<M::Lockers;++l) { assert(floor.Tile(M::LockerAt[l].cell)=='.'); assert(M::LockerNear(M::Centre(M::LockerAt[l].cell))==l); }
     for (unsigned seed=0;seed<64;++seed) for (int talk=0;talk<2;++talk) {
       m.Start(seed,2);
-      const auto c=M::Centre(M::LockerAt[3].cell);
+      const auto c=M::Centre(M::LockerAt[3].cell),far=m.Stands(1); // he goes back where he started: outside is barred, and beside the locker he would give it away
       m.Place(0,c.x,c.y,EStealthMove::Walk,false);
       m.Place(1,c.x,c.y,EStealthMove::Walk,false);
       assert(m.Do(0,A::Use) && m.Locker(0)==3 && m.Hidden(0) && !m.Do(1,A::Use) && !m.Place(0,c.x,c.y,EStealthMove::Walk,true));
-      const auto far=M::Centre(M::Exit);
       m.Place(1,far.x,far.y,EStealthMove::Walk,false);
       for (int t=0;t<9000 && m.State().Running() && m.State().Crew[0].state==ECrewStatus::Healthy;++t) {
         if (talk && t%20==0) m.Clatter(c.x,c.y);

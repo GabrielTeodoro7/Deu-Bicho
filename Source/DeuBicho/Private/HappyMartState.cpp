@@ -675,6 +675,7 @@ void AHappyMartState::Drive(int32 Index) {
         return;
     }
     Mission.Lamp(Index,R->bLamp,R->bNarrow);
+    if (const bool bNow=Mission.Slipping(Index); bNow!=R->bSlid) { R->bSlid=bNow; if (bNow) R->ShowOnce(3); }
     if (int32(M.state)!=R->Felt) {
         const bool bHurt=M.state==ECrewStatus::Wounded, bDown=M.state==ECrewStatus::Downed || M.state==ECrewStatus::Bleeding;
         if (bHurt || (bDown && R->Felt!=int32(ECrewStatus::Downed) && R->Felt!=int32(ECrewStatus::Bleeding))) Mark(Index,bHurt ? deubicho::EScar::Blood : deubicho::EScar::Fell);

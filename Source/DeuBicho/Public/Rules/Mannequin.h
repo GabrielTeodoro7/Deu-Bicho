@@ -15,7 +15,7 @@ struct Mannequin : Walker {
   // Grocery shelf ends and the toy aisle.
   static constexpr int Spots[]={Dock::At(0,16,15),Dock::At(0,19,19),Dock::At(0,16,24),Dock::At(0,50,24),Dock::At(0,54,25),Dock::At(0,57,28)};
   EMannequinAct act=EMannequinAct::Away;
-  int pose=0,timer=0,mark=-1;
+  int pose=0,timer=0,mark=-1,detour=0;
   bool fed=false;
   unsigned dice=1;
 
@@ -61,7 +61,9 @@ struct Mannequin : Walker {
     if (!Toward(mine,goal,to)) return false;
     // The floor can only shut one cell, and the service door may be using it: go round the dock on a second map.
     mine.ClosedDoor=Dock7;
-    if (!Wide(mine,body,to)) { to=crew[mark]; Toward(mine,goal,to); }
+    // Having set out that way it keeps to it for a second: two ways just as long had it rocking on the spot at 30,31.
+    if (detour>0) --detour;
+    if (detour>0 || !Wide(mine,body,to)) { if (!detour) detour=20; to=crew[mark]; Toward(mine,goal,to); }
     Advance(floor,to,Pace);
     return false;
   }
@@ -79,7 +81,7 @@ private:
     body=Centre(cell);
     body.x-=side*45;
     Face(side>0 ? 0 : 3.14159265358979);
-    pose=0; mark=-1; fed=false;
+    pose=0; mark=-1; detour=0; fed=false;
     Begin(EMannequinAct::Pose,Settle);
   }
   void Return(const Dock::FFloor& floor,const Point* crew,int count) {

@@ -115,6 +115,7 @@ public:
   void ShineOn(int kind,bool lit) { if (kind>=0 && kind<Beasts) beamed[kind]=lit; } // whether a torch is on it, only the engine can tell
   int HeldBy(int m) const { return cart.act==EBeastAct::Hold && cart.mark==m ? int(EBeastKind::Cart) : -1; } // dragged about: he is at Stands, like in the Fiscal's hand
   double Listed(int m) const { return listed[m]*Step; }          // seconds left with the Till's mark on him
+  bool Slipping(int m) const { return slid[m]>0; }
   bool Wet(int cell) const { for (int c:puddles) if (c==cell) return cell>=0; return Dock::In(Spray,cell) || Dock::In(Tank,cell) || Dock::In(Pumps,cell); }
   const int (&Puddles() const)[12] { return puddles; }           // mopped cells, -1 for none
   static constexpr int Trail=24; // crumbs on the floor at once

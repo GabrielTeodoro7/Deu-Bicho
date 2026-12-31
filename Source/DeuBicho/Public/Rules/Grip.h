@@ -60,6 +60,7 @@ public:
     return out;
   }
   bool Lit() const { return lit; }
+  void Fail(int kind) { if (kind>=0 && kind<3) { last=fault=kind; since=0; length=kind==1 ? 2.8f : .8f; } } // testing: 0 stutters, 1 sinks, 2 dies and is slapped
 
 private:
   static constexpr float Slice=1/120.f;
