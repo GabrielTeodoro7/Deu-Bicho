@@ -55,7 +55,7 @@ static FAutoConsoleVariableRef CVarWhom(TEXT("deu.Quem"), Whom, TEXT("Teste: com
 static FAutoConsoleVariableRef CVarTryFear(TEXT("deu.Medo"), TryFear, TEXT("Teste: medo de 0 a 1."));
 static FAutoConsoleVariableRef CVarTryTired(TEXT("deu.Cansaco"), TryTired, TEXT("Teste: cansaco de 0 a 1."));
 static FAutoConsoleVariableRef CVarTryHurt(TEXT("deu.Ferido"), TryHurt, TEXT("Teste: manca de 0 a 1."));
-static float GripX = 18, GripY = 11.5f, GripZ = -10.5f; // where the middle of the fist rests: centimetres from the eyes, forward, right, up
+static float GripX = 22, GripY = 13, GripZ = -12; // where the middle of the fist rests: centimetres from the eyes, forward, right, up
 static FAutoConsoleVariableRef CVarGripX(TEXT("deu.MaoX"), GripX, TEXT("Mao da lanterna, para a frente (cm)."));
 static FAutoConsoleVariableRef CVarGripY(TEXT("deu.MaoY"), GripY, TEXT("Mao da lanterna, para a direita (cm)."));
 static FAutoConsoleVariableRef CVarGripZ(TEXT("deu.MaoZ"), GripZ, TEXT("Mao da lanterna, para cima (cm)."));
@@ -813,7 +813,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Torch->SetAttenuationRadius(2400);
     Torch->SetInnerConeAngle(11);
     Torch->SetOuterConeAngle(17);
-    Torch->SetLightColor(FLinearColor(1, .74f, .43f));
+    Torch->SetLightColor(FLinearColor(1, .88f, .70f));
     Torch->SetSourceRadius(2);
     Torch->SetVolumetricScatteringIntensity(1.5f);
     Torch->SetVisibility(false);
@@ -822,7 +822,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Spill->SetAttenuationRadius(1700);
     Spill->SetInnerConeAngle(14);
     Spill->SetOuterConeAngle(44);
-    Spill->SetLightColor(FLinearColor(1, .7f, .4f));
+    Spill->SetLightColor(FLinearColor(1, .84f, .64f));
     Spill->SetCastShadows(false);
     Spill->SetVisibility(false);
     Paw = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Paw"));
@@ -1174,7 +1174,15 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     const bool bBoth = bUp || bTowed || bHeavy || (Cart && !bRiding) || Sit == 2;
     const bool bBusy = Me && ((Me->Status == int32(EStatus::Captured) && Me->Picking > 0 && !bTowed) || Tonight->View.Crew.ContainsByPredicate([this](const FMartMemberView& M) { return M.Helper == Slot; }));
     FVector Left(14, -13, -27), Right(15, 13, -25);
-    if (bUp) { const float Hand = float(Feet().Z) / 26; Left = FVector(24, -9, -3 + 9 * FMath::Sin(Hand)); Right = FVector(24, 9, -3 - 9 * FMath::Sin(Hand)); }
+    if (const auto* Body4 = Cast<UMartAnim>(GetMesh()->GetAnimInstance()); bUp && Body4 && Body4->Gait.out.grab) { // the same two paws everybody else sees, on the same rungs
+        const float Tall4 = FMath::Max(.1f, float(Hands->GetRelativeScale3D().Z));
+        for (int32 s = 0; s < 2; ++s) {
+            const auto& H = Body4->Gait.out.hand[s];
+            FVector To = Camera->GetComponentTransform().InverseTransformPositionNoScale(GetMesh()->GetComponentTransform().TransformPosition(FVector(H.x, H.y, H.z))) / Tall4;
+            To = FVector(FMath::Clamp(To.X, 13., 30.), FMath::Clamp(To.Y, -20., 20.), FMath::Clamp(To.Z, -24., 16.));
+            (s ? Right : Left) = To;
+        }
+    } else if (bUp) { const float Hand = float(Feet().Z) / 26; Left = FVector(24, -9, -3 + 9 * FMath::Sin(Hand)); Right = FVector(24, 9, -3 - 9 * FMath::Sin(Hand)); }
     else if (bTowed) { Left = FVector(20, -12, -6 + 7 * FMath::Sin(T * 9)); Right = FVector(20, 12, -6 + 7 * FMath::Cos(T * 8)); }
     else if (bBoth) { Left = FVector(24, -11, -14); Right = FVector(24, 11, -14); }
     else if (bBusy) Left = FVector(26 + 1.5f * FMath::Sin(T * 17), -4 + 2 * FMath::Sin(T * 11), -9);
@@ -1189,7 +1197,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     for (int32 s = 0; s < 2; ++s) {
         FVector Goal4 = (s ? Right : Left) + Swing;
         Goal4.X *= FMath::Lerp(.55f, 1.f, Room);
-        PawAt[s] = FMath::VInterpTo(PawAt[s], Goal4, Dt, bUp || bTowed ? 20 : 12);
+        PawAt[s] = FMath::VInterpTo(PawAt[s], Goal4, Dt, bUp ? 30 : bTowed ? 20 : 12);
         if (A) { A->bPaws = true; A->Paws[s] = Neck + FVector(-PawAt[s].Y, PawAt[s].X, PawAt[s].Z); }
     }
     const FQuat Now = Camera->GetComponentQuat(); // the hands follow the eyes a moment late
@@ -1602,10 +1610,10 @@ void AMartRaccoon::Shine(float Dt) {
     const bool bDying = Tonight && Tonight->View.Event == uint8(deubicho::EEvent::TorchesOut) && Tonight->View.EventPhase == uint8(deubicho::EPhase::Omen);
     FHitResult Wall; // the iris closes on what is under his nose
     const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
-    float Gap = bNear ? Wall.Distance : 520;
+    float Gap = bNear ? Wall.Distance : 520, Least = .22f;
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
-    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) Gap = FMath::Min(Gap, FMath::Max(270.f, float(To.Size2D()))); // and so does a friend's back
-    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(.26f, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) { Gap = FMath::Min(Gap, FMath::Max(120.f, float(To.Size2D()) * .75f)); Least = .06f; } // pale fur a step away is what burnt out: a friend is seen, not lit up like a lamp
+    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(Least, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
     const float Own4 = bOwn ? Glimmer : 1;
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
     Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left * Own4);

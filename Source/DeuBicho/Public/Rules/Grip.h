@@ -82,7 +82,7 @@ private:
     for (int i=0;i<3;++i) { Pull(p[i],pv[i],to[i],in.away ? 15 : 12,.86f,dt); Pull(r[i],rv[i],turn[i],11,.8f,dt); }
 
     // What moves it.
-    const float side=std::sin(in.stride), lift=std::fabs(std::cos(in.stride)), gait=walk*swing*(in.run ? 1.7f : in.crouch ? .6f : 1);
+    const float side=std::sin(in.stride), lift=std::fabs(std::cos(in.stride)), gait=walk*swing*(in.calm ? 1 : 2.1f)*(in.run ? 1.7f : in.crouch ? .6f : 1);
     breath+=dt*(1.6f+4.2f*fear+3.4f*tired);
     const float air=std::sin(breath)*(.22f+.35f*fear+.75f*tired)*(in.calm ? .4f : 1);
     float push[3]={-.35f*lift*gait,.62f*side*gait,(.75f*lift-.4f)*gait+air};

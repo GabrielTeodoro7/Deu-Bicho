@@ -3510,7 +3510,6 @@ void AMartHUD::DrawHUD() {
         else if (PC->Stage->Radio) Say(2, FString(TEXT("Dom Guaxin: ")) + UTF8_TO_TCHAR(PC->Stage->Radio->text), Red);
     }
     const bool bFree = !Fallen(Me.Status) && Me.Status != int32(ECrewStatus::Captured);
-    if (bFree && V.Alert == 2 && PC->Stage->AlertAge < 1.1f) Text(TEXT("CORRE!"), W / 2, H * .2f, FLinearColor(Red.R, Red.G, Red.B, FMath::Clamp((1.1f - PC->Stage->AlertAge) * 3, 0.f, 1.f)), 40 + int32(22 * FMath::Exp(-PC->Stage->AlertAge * 9)), true); // the rest is his footsteps
     if ((V.ButcherAct == uint8(EButcherAct::Listen) || V.ButcherAct == uint8(EButcherAct::Go)) && PC->GetPawn() && AMartStage::Apart(AMartStage::World(V.ButcherAt.X, V.ButcherAt.Y), PC->GetPawn()->GetActorLocation()) < 1300) Say(6, TEXT("O assobio parou."), White);
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It)
         if (It->Kind >= 0 && Now < It->WordsEnd && PC->GetPawn() && FVector::Dist(It->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < 1600)

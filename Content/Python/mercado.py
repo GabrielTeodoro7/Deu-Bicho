@@ -14,13 +14,13 @@ def ler(raiz):
 # nome, andar, celulas, bordas com cortina (celula, 'N' 'S' 'L' 'O'), onde fica o ninho e o giro dele, o que esta escrito na parede
 # ================================================================ TOM: tudo o que clareia ou escurece a loja esta aqui. Mudou um numero, rode py mapa.py: os materiais trocam de nome sozinhos
 # A exposicao, a vinheta e a lanterna sao do jogo (C++). Escureca de um lado so.
-TOM = dict(gasto=1, 
+TOM = dict(gasto=3, subsolo=2.2, 
     luar=.95,                                          # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
     luar_predio=1.25,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
     luar_patio=1.5, placas=3.4,                        # asfalto; brilho das placas
     poca=(5200, 1150, 40), quente=(1., .70, .40),      # lampada comum: forca, alcance em cm, meio angulo do cone; cor
     falha=(4200, 1050, 46),                            # a que falha, uma por setor: continua acesa sem energia
-    cinza=.42,                                         # 0 = luz do setor na cor pura, 1 = branca. Era 0: o piso ficava verde-neon
+    cinza=.62,                                         # 0 = luz do setor na cor pura, 1 = branca. Era 0: o piso ficava verde-neon
     nevoa=(.70, (.030, .042, .055)),                   # densidade de cada bolha de 22 m e a cor que ela mesma emite: o fundo fica mais claro que o vulto
     poste=(11000, 1900, 58), lua=32000, marquise=4200, fachada=3000, recorte=2400)
 # marco = o que se reconhece de longe e nao apaga com a energia: forca, alcance em cm, altura
@@ -217,7 +217,7 @@ class Plano:
                             if k % 3 == 0: s.peca('Aviso%02d' % avisos[k//3 % len(avisos)], px, py, z+(3.05 if nome == 'Estante' else 1.62 if nome else .75), g)
                             if f == 0 and k % 5 == 2: s.peca('Aviso%02d' % avisos[k//5 % len(avisos)], px, py, z+4.2, g, k=2.4)      # painel enorme la no alto
                     if livre:                              # no chao so o que tem menos de 9 cm: da para pisar
-                        h = (x*73+y*151+i*31) % 97; q = next((q for q, l in (('Farinha' if n == 'Padaria' else 'Seta' if n in ('Caixa 07', 'Mercearia', 'Bebidas') else '', 6), ('Folhetos', 15), ('Lixo', 25)) if q and h < l), None)
+                        h = (x*73+y*151+i*31) % 97; q = next((q for q, l in (('Farinha' if n == 'Padaria' else 'Seta' if n in ('Caixa 07', 'Mercearia', 'Bebidas') else '', 6), ('Folhetos', 3), ('Lixo', 11)) if q and h < l), None)
                         if q: s.peca(q, X, Y, z+.001*(h % 3), 0 if q == 'Seta' else 90*(h % 4))
                     if (x+2*y+i) % dict(Cabos=13, Pendura=5, Guirlanda=5).get(teto, 4) == 0 and x1 < x < x2-1 and y1 < y < y2-1:
                         if teto == 'Pendura': (y-y1) % 3 == 1 and s.peca('Pendura%02d' % avisos[(x+y) % len(avisos)], X, Y, z+3.7)
@@ -238,7 +238,7 @@ class Plano:
             if n in MARCOS: m = MARCOS[n]; x, y = no(.5); s.luzes.append((nome+'0', x, y+(3.6 if n == 'Planeta Ervilha' else 0), z+m[2], cor, m[0], m[1], n in ('Planeta Ervilha', 'Padaria', 'Sala do Fiscal', 'Câmara fria'), False)); pontos = {'Caixa 07': (.14, .86), 'Planeta Ervilha': (), 'Mirante': ()}.get(n, (.86,) if w*d > 430 else ())
             else: pontos = {'Corredor de serviço': (.12, .5, .88)}.get(n, (.2, .8) if w*d > 480 else (.5,))
             for k, q in enumerate(pontos):
-                ruim = k == len(pontos)-1 and n != 'Planeta Ervilha'; m = T['falha' if ruim else 'poca']; x, y = no(q); h = 5.2 if f == 0 else 3.5; s.cones[nome+str(k+1)] = (m[2], ruim); s.luzes.append((nome+str(k+1), x, y, z+h, T['quente'] if ruim or f == 0 else (.80, .92, .86), m[0]*(1 if f == 0 else .6), m[1], False, not ruim)); s.peca('Luminaria', x, y, z+h+.1)
+                ruim = k == len(pontos)-1 and n != 'Planeta Ervilha'; m = T['falha' if ruim else 'poca']; x, y = no(q); h = 5.2 if f == 0 else 3.5; s.cones[nome+str(k+1)] = (m[2]+(0 if f == 0 else 14), ruim); s.luzes.append((nome+str(k+1), x, y, z+h, T['quente'] if ruim or f == 0 else (.80, .92, .86), m[0]*(1 if f == 0 else 1.35), m[1], False, not ruim)); s.peca('Luminaria', x, y, z+h+.1)
         for k, x in enumerate((20, 37, 83, 100)): s.cones['Poste%d' % k] = (T['poste'][2], k == 3); F('Poste%d' % k, x, 86.4, 5.15, (1., .56, .22), T['poste'][0], T['poste'][1])
         F('Fachada', 60, 79., 6.6, (1., .10, .07), T['fachada'], 2200); [F('Marquise%d' % k, x, 76.4, 3.5, (1., .74, .50), T['marquise'], 1100) for k, x in enumerate((40, 80))]
         [F('Lua%d' % k, x, 99, 27, (.50, .68, 1.), T['lua'], 5200) for k, x in enumerate((36, 84))]             # canal proprio: so o patio e os predios a recebem, nunca o lado de dentro
@@ -292,6 +292,7 @@ def montar_mercado(importar, material):
 '''
     SUJA = '''float cartao = saturate((c.r - c.b*1.9)*9.)*step(c.g, c.r*.86); c *= lerp(1.18, .58, smoothstep(.38, .86, g.r)); c *= lerp(.84, 1.12, f.b); c = lerp(c, c*float3(.60, .50, .40), smoothstep(.62, .92, f.r)*.55);
 c = lerp(c, c*1.7 + .022, saturate(f.g*1.2)*(1 - cartao*.4)*.75); c *= 1 - cartao*.10*(.5 + .5*sin(u.x*4.2)); c *= 1 - .42*pe*(1 - saturate(N.z)*.6); c = lerp(c, dot(c, float3(.35, .5, .15)).xxx*1.15 + .008, saturate(N.z)*.38*smoothstep(.3, .7, g.b));
+float mx = max(c.r, max(c.g, c.b)), viva = (mx - min(c.r, min(c.g, c.b)))/(mx + 1e-4); c = lerp(c, lerp(dot(c, float3(.35, .5, .15)).xxx, c, .52), smoothstep(.45, .92, viva)); c = c/(1 + .55*mx);       // tinta velha: nada na loja e mais vivo que as placas
 '''
     RELEVO = '''float e = 1.1; float2 v = u/97. + .37; float h0 = Texture2DSample(T, TSampler, v).b - Texture2DSample(T, TSampler, v).g*.8, hx = Texture2DSample(T, TSampler, v + float2(e/97., 0)).b - Texture2DSample(T, TSampler, v + float2(e/97., 0)).g*.8, hy = Texture2DSample(T, TSampler, v + float2(0, e/97.)).b - Texture2DSample(T, TSampler, v + float2(0, e/97.)).g*.8;
 float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 0, 0), VV = a.z > .6 ? float3(0, 1, 0) : float3(0, 0, 1); return normalize(N - (U*(hx - h0) + VV*(hy - h0))*%s);'''
@@ -311,7 +312,7 @@ float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 
         if tex: b.set_editor_property('texture', tex)
         m.set_editor_property('tangent_space_normal', False); l = dict(W=(no(unreal.MaterialExpressionWorldPosition, 700), ''), N=(no(unreal.MaterialExpressionVertexNormalWS, 350), ''), T=(textura(no, 900), ''))
         custom(m, no, GASTO + 'float3 c = B.rgb; ' + SUJA + 'return c;', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, B=(b, s), **l); custom(m, no, GASTO + 'return saturate(%.2f + .30*(g.r - .5) + .22*(f.b - .5) - .18*f.g - .16*pe);' % (rugo+.08), 'CMOT_FLOAT1', P.MP_ROUGHNESS, 500, **l); custom(m, no, GASTO + RELEVO % '.55', 'CMOT_FLOAT3', P.MP_NORMAL, 800, **l)
-        custom(m, no, 'return B*(%s*%.2f + %.2f);' % (AMB, TOM['luar'], acesa), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 250, B=(b, s), N=l['N']); return fecha_(m)
+        custom(m, no, 'float vm = max(B.r, max(B.g, B.b)); return lerp(B, vm*.55, .45*smoothstep(.45, .92, (vm - min(B.r, min(B.g, B.b)))/(vm + 1e-4)))*(%s*%.2f*(W.z < -60 ? %.2f : 1.) + %.2f);' % (AMB, TOM['luar'], TOM['subsolo'], acesa), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 250, B=(b, s), N=l['N'], W=l['W']); return fecha_(m)
     mats = {'cor': ambiente('M_ME_Cor', None, .5), 'rotulo': ambiente('M_ME_Rotulo2', rot, .4, .25), 'placa': ambiente('M_ME_Placa_' + png[-8:], placa, .5, TOM['placas']), 'luz': M_('M_HM_Luz')}; [(m.set_editor_property('used_with_instanced_static_meshes', True), ML.recompile_material(m), E.save_loaded_asset(m)) for m in mats.values() if not m.get_editor_property('used_with_instanced_static_meshes')]; S = {a.get_name().replace('SM_', ''): a for a in loja if isinstance(a, unreal.StaticMesh)}; troca = {'M_HM_Cor': mats['cor'], 'M_HM_Rotulo': mats['rotulo'], 'M_HM_Placa': ambiente('M_ME_PlacaLoja', next(a for a in loja if isinstance(a, unreal.Texture2D) and 'laca' in a.get_name()), .5, TOM['placas']*.7)}
     for a in me:
         if not isinstance(a, unreal.StaticMesh): continue
@@ -354,8 +355,8 @@ return c*v;'''
             x.set_editor_property('inputs', l); x.set_editor_property('output_type', getattr(unreal.CustomMaterialOutputType, tipo)); x.set_editor_property('code', cod); [ML.connect_material_expressions(a, '', x, q) for q, a in e.items()]
             if not ML.connect_material_property(x, '', prop): unreal.log_warning('MERCADO material %s' % prop)
         m.set_editor_property('tangent_space_normal', False); t4 = textura(no, 1000); meio = 'float4 g = Texture2DSample(T, TSampler, (a.z > .5 ? W.xy : a.x > .5 ? W.yz : W.xz)/520.), f = Texture2DSample(T, TSampler, (a.z > .5 ? W.xy : a.x > .5 ? W.yz : W.xz)/143. + .61); v *= lerp(1.16, .52, smoothstep(.40, .88, g.r))*lerp(.88, 1.10, f.b); v *= 1 - .45*smoothstep(.70, .95, f.r); v = lerp(v, v*1.8 + .1, f.g*.55); if (a.z < .5) v *= lerp(.50, 1., smoothstep(0., 42., z)); '
-        conta(LADRILHO.replace('return c*v;', meio + 'return c*v;'), 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=w, N=n, C=c, R=r, T=t4); conta(GASTO + 'return saturate(N.z > .5 ? lerp(.64, .16, smoothstep(.50, .90, R)) + .22*(f.b - .5) + .24*(g.r - .5) : .80 + .25*(g.r - .5) - .2*pe);', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 400, N=n, R=r, W=w, T=t4); conta(GASTO + RELEVO % '.38', 'CMOT_FLOAT3', P.MP_NORMAL, 1200, N=n, W=w, T=t4)
-        custom(m, no, LADRILHO.replace('return c*v', 'return c*v*%s*%.2f' % (AMB, TOM['luar_predio'])), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 800, W=(w, ''), N=(n, ''), C=(c, ''), R=(r, '')); return fecha_(m)
+        conta(LADRILHO.replace('return c*v;', meio + 'return c*v;'), 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=w, N=n, C=c, R=r, T=t4); conta(GASTO + 'return saturate(N.z > .5 ? lerp(.74, .34, smoothstep(.58, .92, R)) + .22*(f.b - .5) + .24*(g.r - .5) : .80 + .25*(g.r - .5) - .2*pe);', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 400, N=n, R=r, W=w, T=t4); conta(GASTO + RELEVO % '.38', 'CMOT_FLOAT3', P.MP_NORMAL, 1200, N=n, W=w, T=t4)
+        custom(m, no, LADRILHO.replace('return c*v', 'return c*v*%s*%.2f*(W.z < -60 ? %.2f : 1.)' % (AMB, TOM['luar_predio'], TOM['subsolo'])), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 800, W=(w, ''), N=(n, ''), C=(c, ''), R=(r, '')); return fecha_(m)
     base = predio()
     def tinta(n, cor):
         p = '/Game/Materiais/MI_ME_' + n; mi = E.load_asset(p) if E.does_asset_exist(p) else T.create_asset('MI_ME_' + n, '/Game/Materiais', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()); ML.set_material_instance_parent(mi, base); ML.set_material_instance_vector_parameter_value(mi, 'Tinta', unreal.LinearColor(*cor, 1)); E.save_loaded_asset(mi); return mi
