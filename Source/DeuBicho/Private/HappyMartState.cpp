@@ -728,6 +728,7 @@ void AHappyMartState::Spill(const FVector& Where) {
     const auto P=Rule(Where);
     if (HasAuthority()) Mission.Spill(P.x,P.y);
 }
+bool AHappyMartState::Wet(const FVector& Where) const { return Mission.Wet(AMartStage::CellOf(Where)); }
 void AHappyMartState::Trip() { if (HasAuthority() && Mission.Trip()) Ledger.cart=true; }
 
 void AHappyMartState::Publish() {

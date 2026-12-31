@@ -2030,7 +2030,7 @@ FString AMartController::Offer(bool& bLadder) const {
     }
     if (V.PromoMark == Slot) return On(TEXT("E"), TEXT("provar a amostra. sorria."));
     if (Me.Locker >= 0) return Me.bFound ? TEXT("ELE SABE.      ") + On(TEXT("E"), TEXT("sair")) : On(TEXT("E"), TEXT("sair"));
-    if (P->Cart) return P->bRiding ? On(TEXT("W"), TEXT("impulso      ")) + On(TEXT("T"), TEXT("sair")) : On(TEXT("R"), TEXT("soltar o carrinho"));
+    if (P->Cart) return P->bRiding ? On(TEXT("W"), TEXT("impulso      ")) + On(TEXT("T"), TEXT("sair")) : On(TEXT("C"), TEXT("frear com os pés      ")) + On(TEXT("R"), TEXT("soltar o carrinho"));
     const FVector Here = P->Feet();
     const FVector2D At2 = AMartStage::Rules(Here);
     if (const int32 L = FMart::LockerNear({At2.X, At2.Y}); L >= 0 && FMart::LockerAt[L].cell == Me.Cell) return On(TEXT("E"), TEXT("entrar no armário"));
@@ -2484,6 +2484,23 @@ void AMartController::Isca() {
 void AMartController::Ir(int32 X, int32 Y) {
 #if !UE_BUILD_SHIPPING
     if (HasAuthority() && GetPawn()) GetPawn()->TeleportTo(AMartStage::At(Dock::Index(X, Y)) + FVector(0, 0, 50), GetPawn()->GetActorRotation(), false, true);
+#endif
+}
+void AMartController::Carrinho(int32 Itens, int32 Patas, float Segundos) {
+#if !UE_BUILD_SHIPPING
+    auto* R = GetPawn<AMartRaccoon>();
+    if (!HasAuthority() || !R) return;
+    R->LeaveCart();
+    const FRotator Ahead(0, GetControlRotation().Yaw, 0);
+    auto* C = AMartProp::Spawn(GetWorld(), AMartProp::Cart, FTransform(Ahead + FRotator(0, -90, 0), R->GetActorLocation() + Ahead.Vector() * 95 + FVector(0, 0, 8)));
+    C->Fill(Itens);
+    if (Patas < 1) { C->Hull()->SetPhysicsLinearVelocity(Ahead.Vector() * 380); return; }
+    R->Haul(C, Segundos);
+    AMartRaccoon* Mate = nullptr;
+    if (Patas > 1) for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (*It != R && It->Able() && !It->Cart && (!Mate || FVector::DistSquared(It->GetActorLocation(), R->GetActorLocation()) < FVector::DistSquared(Mate->GetActorLocation(), R->GetActorLocation()))) Mate = *It;
+    if (!Mate) return;
+    Mate->TeleportTo(R->GetActorLocation(), Ahead, false, true);
+    Mate->Haul(C, Segundos);
 #endif
 }
 void AMartController::Noite(int32 Night) {

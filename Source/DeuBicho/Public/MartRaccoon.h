@@ -7,6 +7,7 @@
 #include "MartFace.h"
 #include "Rules/Gait.h"
 #include "Rules/Grip.h"
+#include "Rules/Trolley.h"
 #include "Templates/PimplPtr.h"
 #include "MartRaccoon.generated.h"
 
@@ -74,6 +75,7 @@ public:
     FVector LampAt = FVector::RightVector; // and points it there, in the space of the model
     static void Fist(const FVector& Wrist, const FVector& Index, const FVector& Little, FVector& Thumb, FVector& Along, FVector& Palm); // the axes of a closed right hand at rest
     static FTransform Held(const USkeletalMesh* Body); // where the torch lies, from the bone of the hand
+    struct FPush { bool bOn = false, bHangs = false; FVector At[2] = {FVector::ZeroVector, FVector::ZeroVector}; float Lean = 0, Off = 0, Heel = 0; } Push; // both wrists on the bar of a cart, in the space of the model: Rules/Trolley.h
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;
@@ -117,6 +119,9 @@ public:
     virtual bool CanAttemptJump() const override;
     virtual void UpdateFromCompressedFlags(uint8 Flags) override;
     virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
+private:
+    float Pinned = 0; // seconds he has wanted to go and has not
+    void Unstick();
 };
 
 UCLASS()
@@ -174,6 +179,13 @@ public:
     UFUNCTION(Server, Reliable) void ServerKick();
     AMartProp* CartNear() const;
     void LeaveCart();
+    // Two can have the bar. The cart does the walking: his stick goes to the server, which moves the cart, and he goes where the bar goes.
+    UFUNCTION(Server, Unreliable) void ServerPush(FVector_NetQuantizeNormal Way, uint8 How); // How: 1 running, 2 heels in
+    bool Pushing() const;
+    bool Urging(FVector& Way, uint8& How) const; // server: what he wants of it now
+    float Kilos() const; // what he hangs on the bar besides himself
+    void Haul(class AMartProp* C, float Seconds); // testing: takes the bar and pushes by himself for so long
+    float Adrift = 0; // cm between him and his place at the bar: something is holding him
     // Computer raccoons.
     UPROPERTY(Replicated) int32 Hero = 0; // looks: 0 Bandit, 1 Chonky, 2 Sneaky, 3 Sparky
     UPROPERTY(Replicated) int32 Kind = -1;
@@ -228,6 +240,11 @@ private:
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Worn;
     double NextKick = 0;
     void Wheel(float Dt);
+    void Hitch(class AMartProp* C, bool bRide);
+    FVector Urge = FVector::ZeroVector;
+    uint8 UrgeHow = 0;
+    double UrgeAt = -9, HaulEnd = -9, NextPush = 0, Guilt = -9; // Guilt: until then he looks about to see who heard that
+    float Lane = 0, Loose = 0; // cm from the middle of the bar; how long he has been held
     bool Weigh(FVector& At, FVector& Speed, const FVector& Anchor, float Length, float Dt);
 public:
     static constexpr float Leash = 112; // of chain between his fist and the ankle
@@ -271,12 +288,29 @@ public:
     virtual void Tick(float Dt) override;
     UBoxComponent* Hull() const { return Box; }
     FVector Nose() const { return GetActorRightVector(); } // the model faces +Y
+    // The cart: Rules/Trolley.h. shortcut: what is aboard only weighs and falls, it is worth nothing at the dock; give it a value in HeistSession when groceries go by cart.
+    UPROPERTY(ReplicatedUsing=OnRep_Goods) TArray<uint8> Goods; // products, the last one on top
+    UPROPERTY(Replicated) uint8 Strain = 0; // how hard they push, 0 to 255
+    UPROPERTY(Replicated) bool bHeel = false; // somebody has his heels in the floor
+    void Fill(int32 Many);
+    FVector Bar(float X) const; // that far to the left of the middle of the bar
+    FVector Stand(float X) const; // and where the feet behind it go
 private:
     UPROPERTY() TObjectPtr<UBoxComponent> Box;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Look;
-    double Quiet = 0;
+    double Quiet = 0, Hush = 0, ShelfReady = 0, NextShove = 0;
+    deubicho::Trolley::FTrolley Weight;
+    deubicho::Trolley::FSway Sway;
+    float Turned = 0, Loaded = -1; // radians they have turned, for the squeak: the model is one piece and they do not turn on the screen
+    bool bSpilt = false; // fell out of a cart: it does not hop back in
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Aboard;
+    UFUNCTION() void OnRep_Goods();
+    void Rock(float Dt);
+    void Roll(float Dt);
+    void Crash(float Lost);
     UPROPERTY() TObjectPtr<class UAudioComponent> Rattle;
     UFUNCTION() void OnRep_Kind();
+    UFUNCTION() void OnKick(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, int32 Body, bool bSweep, const FHitResult& Hit);
     UFUNCTION() void OnBump(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, FVector Push, const FHitResult& Hit);
     UFUNCTION(NetMulticast, Unreliable) void Bang(FVector_NetQuantize Where, float Loud);
 };
