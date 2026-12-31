@@ -46,7 +46,7 @@ static float Outside = -1, TryFear = -1, TryTired = -1, TryHurt = -1; // testing
 static FAutoConsoleVariableRef CVarOutside(TEXT("deu.Fora"), Outside, TEXT("Teste: ve o proprio guaxinim de fora, deste angulo (0 tras, 90 lado, 180 frente)."));
 static int32 Behind = 0;
 static FAutoConsoleVariableRef CVarBehind(TEXT("deu.Terceira"), Behind, TEXT("1: joga em terceira pessoa, por cima do ombro. Tecla O."));
-static float Bright = .7f, PeltLight = 5200, PawLight = 1500, StepBack = 1;
+static float Bright = .7f, PeltLight = 9000, PawLight = 5000, StepBack = 1;
 static FAutoConsoleVariableRef CVarLens(TEXT("deu.Longe"), StepBack, TEXT("Teste: quantas vezes mais longe fica a camera de deu.Fora."));
 static FAutoConsoleVariableRef CVarFur(TEXT("deu.Pelo"), PeltLight, TEXT("Luz que so os guaxinins recebem, do lado de quem olha."));
 static FAutoConsoleVariableRef CVarPalm(TEXT("deu.Palma"), PawLight, TEXT("Luz das proprias patas em primeira pessoa."));
