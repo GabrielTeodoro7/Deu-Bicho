@@ -32,6 +32,7 @@ struct FOut {
   float tail=0,lift=0;
   bool step[2]={};                                 // it landed now
   bool grab=false; V hand[2]; float knee=.18f;     // on a ladder the wrists have a place to be, and the knees go out
+  bool hang=false;                                 // the bar of a cart: the body goes up to it if the arms are too short, see Rules/Trolley.h
 };
 
 struct FGait {
@@ -55,7 +56,7 @@ struct FGait {
     style=who&3;
     const float dt=std::min(in.dt,.05f),beat=2*Rung,held=std::min(.48f,30*in.scale/beat); clock+=dt; ready=false;
     const float busy=Clamp(std::abs(in.speed.z)/60,0,1); go=Toward(go,busy,10,dt);
-    out.grab=true; out.knee=1.1f; out.step[0]=out.step[1]=false;
+    out.grab=true; out.hang=false; out.knee=1.1f; out.step[0]=out.step[1]=false;
     const float wall=away/in.scale,near4=wall-26-2.5f*std::max(0.f,Styles[style].wide),turn=2*Pi*up/beat;
     out.hips={1.6f*std::sin(turn)*go,near4,-7.5f+.8f*std::cos(2*turn)*go};
     out.hip[0]=5*std::sin(turn)*go; out.hip[1]=-5*std::sin(turn)*go; out.hip[2]=-7;
@@ -92,7 +93,7 @@ struct FGait {
     const FStyle& Y=Styles[style];
     const float dt=std::min(in.dt,.05f);
     if (!ready || Limbs::Long(in.at-was)>150) Reset(in);
-    out.step[0]=out.step[1]=false; out.grab=false; out.knee=.18f;
+    out.step[0]=out.step[1]=false; out.grab=out.hang=false; out.knee=.18f;
     if (dt<=0) return out;
     clock+=dt;
     // What the body feels: speed as it is, acceleration through the muscles.
