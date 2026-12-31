@@ -199,6 +199,9 @@ private:
     FQuat Sway = FQuat::Identity;
     UPROPERTY() TObjectPtr<USpotLightComponent> Torch; // the hot middle
     UPROPERTY() TObjectPtr<USpotLightComponent> Spill; // and the weak edge around it
+    UPROPERTY() TObjectPtr<USpotLightComponent> Kin; // the same beam as friends get it: pale fur a step away burns out long before the shop does
+    void Channels();
+    double ChannelsAt = 0;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw; // the torch in his own hand. Everything of the fist hangs from it
     UPROPERTY() TObjectPtr<UStaticMeshComponent> FistMesh;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Thumb;

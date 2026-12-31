@@ -34,6 +34,7 @@
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "UObject/UObjectIterator.h"
 
 using FMart = deubicho::HappyMart;
 using EStatus = ECrewStatus;
@@ -790,15 +791,15 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     auto& Look4 = Camera->PostProcessSettings;
     Look4.bOverride_AutoExposureBias = Look4.bOverride_VignetteIntensity = Look4.bOverride_FilmGrainIntensity = Look4.bOverride_SceneFringeIntensity = true;
     Look4.bOverride_ColorSaturation = Look4.bOverride_ColorSaturationShadows = Look4.bOverride_ColorSaturationHighlights = Look4.bOverride_ColorContrastShadows = Look4.bOverride_FilmToe = true;
-    Look4.AutoExposureBias = 5.75f;
+    Look4.AutoExposureBias = 6.35f;
     Look4.VignetteIntensity = .5f;
     Look4.FilmGrainIntensity = .2f;
     Look4.SceneFringeIntensity = Fringe;
     Look4.ColorSaturation = FVector4(.92, .92, .92, 1);
     Look4.ColorSaturationShadows = FVector4(.6, .64, .66, 1);
     Look4.ColorSaturationHighlights = FVector4(1.08, 1.06, 1.04, 1);
-    Look4.ColorContrastShadows = FVector4(1.12, 1.12, 1.12, 1);
-    Look4.FilmToe = .62f;
+    Look4.ColorContrastShadows = FVector4(1, 1, 1, 1);
+    Look4.FilmToe = .5f;
     Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow")); // keeps the hero readable in the dark
     Glow->SetupAttachment(Arm, USpringArmComponent::SocketName);
     Glow->SetIntensity(260);
@@ -815,8 +816,20 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Torch->SetOuterConeAngle(17);
     Torch->SetLightColor(FLinearColor(1, .88f, .70f));
     Torch->SetSourceRadius(2);
+    Torch->SetSpecularScale(.35f); // or the lens shows as a white disc in every pane and wet tile
     Torch->SetVolumetricScatteringIntensity(1.5f);
     Torch->SetVisibility(false);
+    Kin = CreateDefaultSubobject<USpotLightComponent>(TEXT("Kin"));
+    Kin->SetupAttachment(Torch);
+    Kin->SetAttenuationRadius(2400);
+    Kin->SetInnerConeAngle(6);
+    Kin->SetOuterConeAngle(24);
+    Kin->SetLightColor(FLinearColor(1, .88f, .70f));
+    Kin->SetCastShadows(false);
+    Kin->SetIntensity(0);
+    Kin->SetVolumetricScatteringIntensity(0);
+    Kin->SetSpecularScale(.3f);
+    Kin->SetVisibility(false);
     Spill = CreateDefaultSubobject<USpotLightComponent>(TEXT("Spill"));
     Spill->SetupAttachment(Torch);
     Spill->SetAttenuationRadius(1700);
@@ -824,6 +837,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Spill->SetOuterConeAngle(44);
     Spill->SetLightColor(FLinearColor(1, .84f, .64f));
     Spill->SetCastShadows(false);
+    Spill->SetSpecularScale(0);
     Spill->SetVisibility(false);
     Paw = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Paw"));
     Hands = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Hands"));
@@ -1210,7 +1224,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
         const float Shut = bBoth ? .8f : T < ReachEnd ? .12f + .7f * FMath::Square(FMath::Clamp(1 - float(ReachEnd - T) / ReachLong, 0.f, 1.f)) : FMath::Max(.3f + .06f * FMath::Sin(T * 1.7f), .65f * Fear); // open on the way there, closed on the way back
         for (float& C : A->Curl) C = FMath::FInterpTo(C, Shut, Dt, 12);
     }
-    if (Shown() == bool(GetMesh()->bOwnerNoSee)) { GetMesh()->SetOwnerNoSee(!Shown()); Held->SetOwnerNoSee(!Shown()); HeldLens->SetOwnerNoSee(!Shown()); GetMesh()->SetHiddenInGame(false); Glow->SetRelativeLocation(FVector::ZeroVector); Camera->PostProcessSettings.AutoExposureBias = 5.75f; Camera->SetRelativeLocation(FVector::ZeroVector); ShotLong = 0; }
+    if (Shown() == bool(GetMesh()->bOwnerNoSee)) { GetMesh()->SetOwnerNoSee(!Shown()); Held->SetOwnerNoSee(!Shown()); HeldLens->SetOwnerNoSee(!Shown()); GetMesh()->SetHiddenInGame(false); Glow->SetRelativeLocation(FVector::ZeroVector); Camera->PostProcessSettings.AutoExposureBias = 6.35f; Camera->SetRelativeLocation(FVector::ZeroVector); ShotLong = 0; }
     if (Shown()) Trail(Dt, bCalm);
 }
 
@@ -1238,7 +1252,7 @@ void AMartRaccoon::Trail(float Dt, bool bCalm) {
     Camera->SetWorldLocationAndRotation(From - View.Vector() * ShotLong, View + FRotator(FMath::PerlinNoise1D(T * .7f), FMath::PerlinNoise1D(T * .6f + 40), 0) * Live);
     Glow->SetWorldLocation(ShotAt + FRotator(0, View.Yaw, 0).RotateVector(FVector(-46, -58, 62))); // high behind one shoulder: an edge on his fur, never on the walls
     Glow->SetIntensity(Outline);
-    Camera->PostProcessSettings.AutoExposureBias = 5.75f + Bright;
+    Camera->PostProcessSettings.AutoExposureBias = 6.35f + Bright;
     if (On == this) { const bool bNear4 = ShotLong < 46; if (bool(GetMesh()->bHiddenInGame) != bNear4) { GetMesh()->SetHiddenInGame(bNear4); Held->SetHiddenInGame(bNear4, true); } } // against a wall he would fill the picture
     for (USceneComponent* C : {(USceneComponent*)Hands.Get(), (USceneComponent*)Paw.Get()}) C->SetVisibility(false, true);
     Dust->SetVisibility(false);
@@ -1580,6 +1594,20 @@ void AMartRaccoon::Startle(float Shock) {
     else Stage->Hear(TEXT("GuaSusto"), 3, GetActorLocation(), .35f + .5f * Shock, Voices[h]);
 }
 
+// Channel 0 is the shop, channel 1 the moon, channel 2 the raccoons. Every light but this torch reaches both 0 and 2.
+void AMartRaccoon::Channels() {
+    if (GetWorld()->GetTimeSeconds() < ChannelsAt) return;
+    ChannelsAt = GetWorld()->GetTimeSeconds() + 1; // bots, clothes and lamps arrive while the night is running
+    Torch->SetLightingChannels(true, false, false);
+    Spill->SetLightingChannels(true, false, false);
+    Kin->SetLightingChannels(false, false, true);
+    for (TObjectIterator<ULightComponent> L; L; ++L)
+        if (L->GetWorld() == GetWorld() && *L != Torch && *L != Spill && *L != Kin && L->LightingChannels.bChannel0 && !L->LightingChannels.bChannel2) L->SetLightingChannels(true, L->LightingChannels.bChannel1, true);
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) It->ForEachComponent<UPrimitiveComponent>(true, [](UPrimitiveComponent* C) {
+        if (!C->bOnlyOwnerSee && C->LightingChannels.bChannel0) C->SetLightingChannels(false, C->LightingChannels.bChannel1, true);
+    });
+}
+
 void AMartRaccoon::Shine(float Dt) {
     const auto* Me = Self();
     const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
@@ -1610,13 +1638,20 @@ void AMartRaccoon::Shine(float Dt) {
     const bool bDying = Tonight && Tonight->View.Event == uint8(deubicho::EEvent::TorchesOut) && Tonight->View.EventPhase == uint8(deubicho::EPhase::Omen);
     FHitResult Wall; // the iris closes on what is under his nose
     const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
-    float Gap = bNear ? Wall.Distance : 520, Least = .22f;
+    float Gap = bNear ? Wall.Distance : 520, Least = .22f, Friend = 2400;
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
-    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) { Gap = FMath::Min(Gap, FMath::Max(120.f, float(To.Size2D()) * .75f)); Least = .06f; } // pale fur a step away is what burnt out: a friend is seen, not lit up like a lamp
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) {
+        FHitResult Between;
+        const bool bHid = GetWorld()->LineTraceSingleByChannel(Between, Torch->GetComponentLocation(), It->GetActorLocation(), ECC_Visibility, FCollisionQueryParams(NAME_None, false, this)) && Between.GetActor() != *It;
+        if (!bHid) Friend = FMath::Min(Friend, float(To.Size2D()));
+    }
+    if (IsLocallyControlled()) Channels(); // for whoever is looking, friends have a light of their own
+    else if (Friend < 2400) { Gap = FMath::Min(Gap, FMath::Max(120.f, Friend * .75f)); Least = .06f; }
     const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(Least, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
     const float Own4 = bOwn ? Glimmer : 1;
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
     Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left * Own4);
+    Kin->SetIntensity(bCut || !IsLocallyControlled() || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 900), .02f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
 }
 
 void AMartRaccoon::Animate(float Dt) {

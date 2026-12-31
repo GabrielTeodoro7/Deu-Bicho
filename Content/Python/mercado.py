@@ -14,9 +14,9 @@ def ler(raiz):
 # nome, andar, celulas, bordas com cortina (celula, 'N' 'S' 'L' 'O'), onde fica o ninho e o giro dele, o que esta escrito na parede
 # ================================================================ TOM: tudo o que clareia ou escurece a loja esta aqui. Mudou um numero, rode py mapa.py: os materiais trocam de nome sozinhos
 # A exposicao, a vinheta e a lanterna sao do jogo (C++). Escureca de um lado so.
-TOM = dict(gasto=3, subsolo=2.2, 
-    luar=.95,                                          # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
-    luar_predio=1.25,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
+TOM = dict(gasto=4, subsolo=3.2, 
+    luar=2.6,                                           # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
+    luar_predio=4.0,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
     luar_patio=1.5, placas=3.4,                        # asfalto; brilho das placas
     poca=(5200, 1150, 40), quente=(1., .70, .40),      # lampada comum: forca, alcance em cm, meio angulo do cone; cor
     falha=(4200, 1050, 46),                            # a que falha, uma por setor: continua acesa sem energia
@@ -330,10 +330,10 @@ float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 
         custom(m, no, '''float2 g = 0; for (int i = 0; i < 2; i++) { float2 p = W.xy/(22. + i*15.) + i*float2(3.7, 9.1); float h = frac(sin(dot(floor(p), float2(127.1, 311.7)) + i*17.)*43758.5453); float a = frac(T*(1.05 - i*.17) + h); float2 d = frac(p) - .5; float l = length(d) + 1e-4, r = a*.33; g += d/l*sin((l - r)*85.)*exp(-abs(l - r)*24.)*(1 - a)*(1 - a)*smoothstep(.5, .36, l); }
 return normalize(float3(g*.22*smoothstep(.45, .60, R), 1));''', 'CMOT_FLOAT3', P.MP_NORMAL, 900, W=(w, ''), T=(t, ''), R=(r, '')); return fecha_(m)
     def vidro():
-        p = '/Game/Materiais/M_ME_Vidro'
+        p = '/Game/Materiais/M_ME_Vidro2'
         if E.does_asset_exist(p): return E.load_asset(p)
-        m = T.create_asset('M_ME_Vidro', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); c = no(unreal.MaterialExpressionConstant3Vector, 0); c.set_editor_property('constant', unreal.LinearColor(.02, .035, .04)); ML.connect_material_property(c, '', P.MP_BASE_COLOR)
-        for v, pr, y in ((.06, P.MP_ROUGHNESS, 200), (.30, P.MP_OPACITY, 300)): k = no(unreal.MaterialExpressionConstant, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', pr)
+        m = T.create_asset('M_ME_Vidro2', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); c = no(unreal.MaterialExpressionConstant3Vector, 0); c.set_editor_property('constant', unreal.LinearColor(.02, .035, .04)); ML.connect_material_property(c, '', P.MP_BASE_COLOR)
+        for v, pr, y in ((.12, P.MP_ROUGHNESS, 200), (.15, P.MP_SPECULAR, 400), (.30, P.MP_OPACITY, 300)): k = no(unreal.MaterialExpressionConstant, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', pr)
         m.set_editor_property('used_with_instanced_static_meshes', True); ML.recompile_material(m); E.save_loaded_asset(m); return m
     LADRILHO = '''float3 a = abs(N); float3 c = C.rgb; float z = W.z < -60 ? W.z + 700 : W.z > 790 ? W.z - 850 : W.z; float v;
 if (a.z > .5) {

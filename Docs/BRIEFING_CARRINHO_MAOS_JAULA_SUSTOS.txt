@@ -1,0 +1,307 @@
+DEU BICHO! – Carrinho, mãos, física, jaula e
+sustos
+ 31 de dez. de 2026 · Teodoro
+Carrinho engraçado
+O guaxinim é mais baixo que o carrinho: ele empurra com os braços esticados acima da
+cabeça e quase não vê o que vem pela frente. A graça nasce daí. Hoje o carrinho existe com
+física ( AMartProp , roda torta que puxa para o lado, entrar e chutar), mas ele é empurrado
+por velocidade fixa, então fica duro e sem piada.
+Ideias para empurrar e conduzir:
+ • Pendurado na barra: ele empurra pendurado, com as patas na barra e os pés mal
+    tocando o chão. Quando o carrinho embala, os pés saem do chão e ele vai de barriga na
+    barra, rabo balançando. Custo: não freia, só soltando.
+ • Patinete: com o carrinho rápido, ele sobe no trilho de baixo e vai deslizando. Muito
+    rápido e muito barulhento (a roda torta range alto).
+ • Freio de pé: para frear, ele finca os pés no chão e é arrastado uns metros com som de
+    tênis rangendo. Ótimo em chão molhado, onde não freia nada.
+ • Pontaria cega: com o carrinho cheio, a pilha tapa a visão. Ele inclina o corpo para o lado
+    para espiar (inclinar com Q e E). Bater em prateleira faz chover produtos: alguns caem
+    dentro (bônus), todos fazem barulho.
+ • Roda torta com vontade própria: acima de certa velocidade a roda da frente começa a
+    tremer (“shimmy”), o carrinho puxa e faz zigue-zague. Ele tem que corrigir. Em rampa, o
+    carrinho foge e ele vai junto agarrado, as pernas voando na horizontal.
+ • Fila de carrinhos encaixados: no estacionamento os carrinhos vêm encaixados. Puxar
+    um traz a fila toda, que faz um barulho enorme. Soltar a fila numa rampa vira uma “bola
+    de boliche” que derruba o Fiscal (já existe o tropeço HappyMart::Trip ), mas acorda o
+    mercado inteiro.
+ • Trava de moeda: o carrinho do bicicletário pede moeda. Sem moeda, ele força a trava
+    com a unha por 4 s, fazendo barulho.
+ • Carona e catapulta: um empurra, outro vai dentro. Na freada brusca, quem está dentro
+    voa para frente com física e cai de cara numa pilha de papel higiênico.
+Ideias para encher o carrinho:
+ • Arremesso de cesta: segurar o botão mira uma parábola e o item voa para dentro.
+    Errou, o item quica no chão com barulho. Acertar três seguidas dá um “plim” baixinho e
+    risadinha do guaxinim.
+                                                                                             1/9
+ • Torre que balança: os itens empilham com física de verdade. Curva rápida faz a torre
+    tombar. Ele pode segurar a pilha com uma pata, mas aí empurra com uma só e anda
+    torto.
+ • Mania de guaxinim: antes de pôr comida no carrinho, ele às vezes “lava” o item nas
+    patas (gesto real de guaxinim). Chonky às vezes dá uma mordida: perde um pouco do
+    valor, mas acalma o medo dele.
+ • Esconder dentro do carrinho: deitado sob o saque, o carrinho vira um esconderijo que
+    anda. Risco: se o Fiscal achar o carrinho largado, ele leva o carrinho inteiro (com quem
+    estiver dentro) para a sala da jaula.
+Mãos vivas e engraçadas
+As mãos ficam paradas porque hoje só mexem com a lanterna ( Rules/Grip.h ) e com o
+medo ( Rules/Fear.h treme a luz). Falta o guaxinim ser guaxinim com as patas.
+Vida o tempo todo:
+ • Inércia: as patas ficam um pouco para trás quando a câmera vira e passam do ponto
+    quando para, com balanço da respiração e do passo.
+ • Tocar o mundo: passando rente à prateleira, os dedos encostam nos produtos. Às vezes
+    derrubam uma lata (barulho, custo). Espiando numa quina, a pata agarra a beirada da
+    parede. Correndo e virando, a pata livre apoia na parede.
+ • Pegada de verdade: dedos fecham na barra do carrinho, nos degraus da escada, na
+    maçaneta. Nada atravessa nada (o Rules/Limbs.h já impede o braço de entrar no
+    corpo).
+Manias de guaxinim quando ele fica parado uns 4 s:
+ • Esfrega as patinhas uma na outra, como se lavasse.
+ • Conta o saque nos dedos, erra a conta e recomeça.
+ • Tamborila na lanterna, coça o moletom, arruma o boné.
+ • Cada personagem tem a sua: Bandit gira a lanterna como pistoleiro, Chonky lambe
+    migalhas dos dedos, Sneaky gira o grampo de cabelo, Sparky mexe nos curativos e nas
+    fitas isolantes.
+Medo nas mãos (já combina com o medo acumulado):
+ • No susto, as patas sobem e tapam o rosto, e ele espia por entre os dedos por meio
+    segundo.
+ • Com muito medo, ele rói a unha parado e as patas tremem ao pegar itens. Itens pesados
+    escorregam dedo por dedo.
+Gestos para jogar junto (roda de gestos, sem tela cheia):
+                                                                                               2/9
+ • Joinha, apontar, acenar, “psiu” com o dedo na boca, contar 3-2-1 nos dedos.
+ • Pedra, papel e tesoura para decidir quem vai na frente.
+ • Toca aqui que erra: se o outro não responde em 2 s, a pata fica no ar e ele disfarça
+    coçando a orelha.
+Com custo: a pata boba do Chonky às vezes pega um salgadinho sozinha. Você tem 1 s para
+devolver; se não devolver, ele come (perde o item, ganha calma).
+Física dos objetos: nunca travar
+O guaxinim trava porque o degrau máximo dele é 16 cm ( MaxStepHeight em
+ MartRaccoon.cpp ) e porque produto e caixa bloqueiam o corpo como parede. A regra
+nova: o que é leve ele atravessa derrubando, o que é médio ele empurra ou sobe, o que é
+alto ele escala.
+ Objeto                          Peso            O que acontece
+ Produto solto (lata,            até 2 kg        Não bloqueia o corpo: ele passa e chuta para
+ salgadinho)                                     longe com física e barulho
+ Caixa de papelão                2 a 15 kg       Empurra andando (mais devagar) ou sobe por
+                                                 cima se tiver até 40 cm
+ Pilha de caixas, carrinho       acima de 15     Escala se tiver até 1 m (pula e se agarra, as
+ tombado                         kg              patas aparecem na beirada); acima disso,
+                                                 contorna
+ Prateleira, balcão, parede      fixo            Colisão simples bem justa, sem caixa invisível
+                                                 maior que o móvel
+Para nunca prender:
+ • Se ele aperta para andar e fica parado 0,4 s, o jogo dá um empurrãozinho para fora do
+    que está prendendo.
+ • Objeto que cai em cima dele não o prende: escorrega para o lado.
+ • Objetos parados dormem na física (desempenho) e não mudam o caminho dos
+    monstros.
+Custo, para não ficar fácil: atravessar e derrubar coisas faz barulho que o Fiscal escuta (já
+existe Clatter ). Escalar cansa o fôlego. E o Fiscal não fica preso em caixa solta: ele chuta
+para longe, o que também assusta.
+                                                                                                 3/9
+Fuga sozinho da jaula
+Hoje, depois de 45 s sozinho (ou sem amigo de pé), ele “mexe na fechadura” até abrir,
+quantas vezes quiser. Isso não faz sentido para um guaxinim e vira rotina. A proposta: três
+truques de guaxinim de verdade, cada um funciona uma vez por noite, porque o Fiscal
+conserta o ponto fraco depois que alguém usa.
+ Truque             Como funciona               Custo ou risco                O Fiscal
+                                                                              conserta
+ Pescar a chave     Ele tira o cordão do        3 erros e as chaves caem      Leva as chaves
+                    capuz, faz um laço e joga   longe: truque perdido. As     no bolso
+                    pelas grades até o          chaves tilintam alto. Sem
+                    gancho das chaves, a 1,5    cordão, o capuz cai no
+                    m. Mira e puxada com        olho quando ele corre
+                    física: as chaves           pelo resto da noite
+                    balançam
+ Se espremer        Guaxinim passa em           O saque fica na jaula. O      Solda a grade
+ pelas grades       buraco pequeno. Ele larga   moletom engancha e fica       torta
+                    a mochila e todo o saque,   pendurado: ele sai só de
+                    encolhe a barriga no        pelo, com mais frio na
+                    ritmo da respiração         câmara fria. Chonky entala
+                    (alternar dois botões)      no meio por 10 s
+ Desmontar a        As garras viram chave de    Cada parafuso cai com         Troca por
+ dobradiça          fenda em 4 parafusos,       “tlim”: dois em 5 s e o       corrente e
+                    uns 40 s                    Fiscal ouve. No fim a porta   cadeado
+                                                cai inteira com estrondo e
+                                                ele tem que correr
+Regras para não virar rotina:
+ • Os três truques são da noite, não de cada jogador: usou, acabou para todos.
+ • Só depois de 45 s preso ou com todos os amigos caídos, como hoje.
+ • Se o Fiscal entra na sala, as patas saem da grade e o progresso cai pela metade.
+ • Quem fugiu sozinho fica marcado: o Fiscal guarda rancor ( Rules/Grudge.h ) e, na
+    próxima captura dele, usa a corrente direto. Aí só um amigo solta.
+ • Depois dos três, só cartão, painel, disjuntor ou amigo abrem a jaula.
+                                                                                               4/9
+Mais sustos
+O jogo já tem 18 sustos pequenos ( Rules/Scares.h ) e o ritmo do vírus. Os novos abaixo
+não repetem nenhum e se ligam ao que é novo: carrinho, patas e jaula. Todos entram na
+mesma tabela, com a mesma regra de espaço entre sustos.
+Sustos pequenos (não machucam):
+ 1. Carrinho que volta: o carrinho que você largou vem rolando sozinho no escuro e para
+    encostando nas suas costas.
+ 2. Roda torta no corredor vazio: o rangido da roda torta passa no corredor do lado,
+    devagar, e para quando você para.
+ 3. Alguém segura do outro lado: você pega um produto na prateleira e uma mão do outro
+    lado puxa de volta. Cabo de guerra de 1 s.
+ 4. Terceira mão: você abaixa a lanterna e, por um quadro, aparecem três patas na sua
+    frente.
+ 5. Espelho de canto: no espelho redondo de segurança do mercado, o Fiscal está atrás de
+    você. Você vira e não tem ninguém.
+ 6. Balança do hortifrúti: ela acende sozinha e marca 180 kg.
+ 7. Esteira do caixa: a esteira liga e traz devagar o boné que você perdeu.
+ 8. Luvas de limpeza: um par de luvas de borracha penduradas fecha os dedos quando
+    você passa.
+Sustos de jaula:
+ 9. Cadeado de volta: você acaba de se soltar, olha para trás e o cadeado está fechado de
+    novo, balançando.
+10. Vizinho de jaula: a luz pisca e, quando volta, tem um guaxinim de pelúcia sentado
+    dentro da jaula com você, virado para você.
+11. Ele já estava esperando: ao fugir pela porta, o Fiscal está sentado numa cadeira do lado
+    de fora, de costas, e não se mexe. Só se mexe se você correr.
+Sustos grandes (aparecer, assustar e ir embora):
+12. Carrinho errado: você pega um carrinho no escuro e ele é o monstro Carrinho: começa
+    a puxar em vez de rolar. Você tem 1,3 s para soltar.
+13. Freezer horizontal: a tampa do freezer de sorvete abre um dedo e os olhos do Fiscal
+    aparecem por baixo. Ela fecha e ele some.
+14. Fila de carrinhos: a fila encaixada se solta sozinha na rampa e desce como trem na sua
+    direção. Dois segundos para pular de lado.
+                                                                                          5/9
+Prompt completo para o Claude Code
+Copie o bloco abaixo inteiro numa sessão do Claude Code aberta no repositório, com o PC e
+a Unreal ligados. Ele já aponta os arquivos certos da branch claude/happymart-
+evacuacao-arte (PR #27, onde o PR #28 entrou).
+ Você vai trabalhar no DEU BICHO! (GATEON Games, Gabriel Teodoro), Unreal
+ Engine 5.9 em C++, repositório gabrielteodoro7/deu-bicho, partindo da branch
+ claude/happymart-evacuacao-arte (PR #27). Antes de tudo, leia CLAUDE.md,
+ DEVELOPMENT_STATE.md, NEXT_TASKS.md, PEDIDOS.md e MONSTROS.md, e siga as
+ regras deles: branch nova com prefixo claude/, sem force push, sem compras,
+ sem inventar progresso, e diga sempre o nível de cada coisa (escrito, testado
+ fora da engine, compilado, visto na engine, testado em rede).
+ Direção que não muda: tudo fofo como Zootopia, só os monstros assustam de
+ verdade. O jogo tem que ser engraçado para streamers e toda ajuda ao jogador
+ precisa ter custo ou risco. Interface discreta, no canto. Primeira pessoa com
+ lanterna.
+ Regra de arquitetura do projeto: regra pura sem engine em
+ Source/DeuBicho/Public/Rules/*.h com teste g++ em Tools/OffEngine/, o
+ servidor (HappyMartState) decide, o cliente só manda comando, e sorteio usa
+ semente. Tudo replicado para o cooperativo de 1 a 4.
+ Faça em cinco partes, nesta ordem, com um commit por parte:
+ 1. CARRINHO ENGRAÇADO (MartRaccoon.cpp: Wheel, ServerCart, LeaveCart;
+ AMartProp::Tick)
+ - Hoje o carrinho é empurrado por velocidade fixa. Troque por força na barra
+ (AddForce no ponto da alça), para ele embalar, derrapar e fugir em rampa.
+ - O guaxinim é mais baixo que o carrinho: ele empurra com os braços acima da
+ cabeça. Acima de 260 cm/s, os pés saem do chão e ele vai pendurado na barra
+ (animação "Pendurado"), sem poder frear.
+ - Freio de pé: segurar agachar finca os pés, com som de tênis e arrasto. Em
+ chão molhado quase não freia.
+ - Patinete: pular com o carrinho rápido sobe no trilho de baixo; mais rápido
+ e com o dobro do barulho da roda.
+ - Roda torta: acima de 300 cm/s, tremedeira (shimmy) que puxa em zigue-zague;
+ o jogador corrige.
+ - Carrinho cheio tapa a visão; Q e E inclinam o corpo para espiar.
+ - Encher o carrinho: segurar o botão de soltar item mostra uma parábola curta
+ e arremessa; errou, quica e faz barulho. Os itens dentro empilham com física;
+ curva rápida derruba a torre. Segurar a pilha com uma pata deixa o carrinho
+ torto.
+ - Carona: freada brusca joga quem está dentro para frente com física (ragdoll
+ curto, sem dano).
+                                                                                      6/9
+- Esconder deitado dentro do carrinho; se o Fiscal achar o carrinho largado,
+ele leva o carrinho (e quem estiver dentro) para a sala da jaula.
+- Fila de carrinhos encaixados no estacionamento: puxar um traz a fila;
+barulho alto; soltar na rampa derruba o Fiscal (use HappyMart::Trip) mas
+chama todos os monstros.
+- Bots (CompanionBot/Buddy) não precisam usar carrinho agora.
+2. MÃOS VIVAS (MartRaccoon: Hands, Paws, Stretch, ArmsWeight; Rules/Grip.h,
+Rules/Limbs.h, Rules/Fear.h)
+- Crie Rules/Paws.h, puro, que diz a cada quadro o que as duas patas fazem, e
+um PawsHarness.cpp.
+- Inércia: as patas atrasam na virada da câmera e passam do ponto ao parar;
+balanço de passo e respiração.
+- Contato: dedos encostam nos produtos ao passar rente (5% de chance de
+derrubar uma lata, com barulho), a pata agarra a quina ao espiar, apoia na
+parede na corrida, fecha os dedos na barra do carrinho e nos degraus. Nada
+atravessa o corpo (Limbs::Clear).
+- Parado 4 s: uma mania sorteada, sem repetir duas seguidas. Todos: esfregar
+as patas como se lavasse, contar o saque nos dedos e errar, tamborilar na
+lanterna, arrumar o boné. Por personagem: Bandit gira a lanterna, Chonky
+lambe migalhas, Sneaky gira o grampo, Sparky mexe nos curativos.
+- Medo: no susto as patas tapam o rosto e ele espia entre os dedos por 0,5 s;
+medo acima de Fear::Clumsy faz roer a unha e itens pesados escorregarem dedo
+por dedo.
+- Roda de gestos pequena no canto, replicada: joinha, apontar, acenar, psiu,
+contar 3-2-1, pedra-papel-tesoura (sorteio no servidor), toca-aqui que erra
+se o outro não responder em 2 s.
+- Pata boba do Chonky: às vezes pega um salgadinho sozinha; o jogador tem 1 s
+para devolver, senão ele come (perde o item, baixa o medo).
+3. FÍSICA SEM TRAVAR (MartRaccoon.cpp, MartPlay.cpp, AMartProp)
+- Produto até 2 kg: não bloqueia o Pawn; ao encostar recebe impulso e sai
+rolando, com Clatter no servidor.
+- Caixa de 2 a 15 kg: empurrável andando a 70% da velocidade; dá para subir
+em cima se tiver até 40 cm (CanCharacterStepUpOn sim). Suba o MaxStepHeight
+para uns 35 cm sem deixar subir prateleira.
+- Até 1 m: escalar (pulo + agarrar a beirada, patas aparecendo), gasta fôlego
+de SprintStamina.
+- Anti-trava: com entrada de movimento e velocidade quase zero por 0,4 s,
+empurrar para fora da penetração. Objeto que cai em cima do guaxinim
+escorrega para o lado.
+- Revise as colisões dos móveis do mapa: nenhuma caixa invisível maior que o
+móvel (o Gabriel reclamou de parede invisível).
+- Objetos parados dormem e não afetam a navegação. O Fiscal chuta caixa solta
+do caminho em vez de travar; as pilhas fixas continuam em Dock::Piles.
+- Não deixe empilhar caixas para sair do mapa.
+                                                                               7/9
+4. FUGA SOZINHO DA JAULA (HappyMart.h: CanPick, Pick, Bars, Lock;
+Rules/Grudge.h)
+- Troque o "mexer na fechadura" por três truques de guaxinim, cada um uma vez
+por NOITE para todo o grupo, porque o Fiscal conserta o ponto fraco. Crie
+Rules/CageTricks.h, puro, e CageTricksHarness.cpp.
+- Pescar a chave: laço com o cordão do capuz até o gancho a 1,5 m, mira e
+puxada com física; 3 erros e as chaves caem longe (truque perdido); chaves
+tilintam alto; depois disso o capuz cai no olho quando ele corre (0,5 s de
+visão tapada). Conserto: o Fiscal leva as chaves no bolso.
+- Se espremer: larga mochila e todo o saque na jaula; alternar dois botões no
+ritmo da respiração por uns 8 s; o moletom fica pendurado na grade e ele
+segue só de pelo (mais frio em Rules/Cold.h e Frost.h); Chonky entala 10 s no
+meio. Conserto: grade soldada.
+- Desmontar a dobradiça: 4 parafusos com a garra, uns 40 s; cada um cai com
+som; dois em 5 s e o Fiscal ouve; no fim a porta cai com estrondo. Conserto:
+corrente e cadeado.
+- Mantém: só depois de 45 s preso (Alone) ou sem amigo de pé; Fiscal entrando
+na sala corta o progresso pela metade.
+- Quem fugiu sozinho fica com rancor (Grudge) e, na próxima captura dele, vai
+direto para a corrente: só amigo, cartão, painel ou disjuntor soltam.
+- Atualize CageHarness, ModeHarness e BuddyHarness se o número mudar e
+explique a diferença; não afrouxe teste para passar.
+5. MAIS SUSTOS (Rules/Scares.h, Rules/Director.h, MartPlay)
+- Acrescente na tabela de sustos pequenos, com as mesmas regras de espaço:
+carrinho largado que volta rolando e encosta nas costas; rangido da roda
+torta no corredor do lado que para quando você para; mão do outro lado da
+prateleira que puxa o produto de volta por 1 s; três patas na tela por um
+quadro ao baixar a lanterna; Fiscal no espelho redondo de segurança e ninguém
+atrás; balança do hortifrúti marcando 180 kg; esteira do caixa trazendo o
+boné perdido; luvas de borracha que fecham os dedos.
+- Sustos de jaula: cadeado fechado de novo logo depois de fugir; guaxinim de
+pelúcia que aparece dentro da jaula quando a luz volta; Fiscal sentado de
+costas do lado de fora da sala, que só se mexe se você correr.
+- Sustos grandes, que aparecem, assustam e vão embora: o carrinho que você
+pega é o monstro Carrinho (Rules/Cart.h) e começa a puxar, 1,3 s para soltar;
+tampa do freezer abre um dedo e mostra os olhos do Fiscal; fila de carrinhos
+desce a rampa sozinha na sua direção, 2 s para pular de lado.
+- Rode o VirusHarness e o ScaresHarness: nenhum susto colado no outro e
+nenhum guaxinim com mais que antes no mesmo minuto.
+Como terminar cada parte:
+- Rode bash Tools/OffEngine/run.sh e diga quantas suítes passam, comparando
+com a base.
+- Compile na Unreal seguindo o "Ciclo no PC" do CLAUDE.md, leia o log até
+                                                                              8/9
+ Result: Succeeded.
+ - Jogue em Noite 1, filme com o comando Filmar cada coisa nova (carrinho
+ pendurado, freio, torre caindo, manias das patas, os três truques da jaula,
+ cada susto novo) e olhe o filme antes de dizer que ficou bom.
+ - Meça o FPS com testar_exe.py no hardware de referência (i7-10700F, RTX 3060
+ 8 GB, 16 GB); se mexeu em rede, testar_rede.py.
+ - Commit e push na branch claude/, atualize DEVELOPMENT_STATE.md,
+ NEXT_TASKS.md e PEDIDOS.md, e me mande os filmes com uma crítica honesta:
+ está engraçado? alguém compraria?
