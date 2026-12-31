@@ -1961,7 +1961,17 @@ void AMartProp::OnRep_Kind() {
         Box->SetLinearDamping(.05f);
     }
     if (Kind == Cart) Box->SetCenterOfMass(FVector(0, 0, -B.BoxExtent.Z * .55f)); // rolls before it tips
-    if (Kind == Cart) OnRep_Goods();
+    if (Kind != Cart) return;
+    OnRep_Goods();
+    if (Stage->CartWheel && Tyres.IsEmpty()) for (int32 i = 0; i < 4; ++i) {
+        auto* W = NewObject<UStaticMeshComponent>(this);
+        W->SetStaticMesh(Stage->CartWheel);
+        W->SetupAttachment(Look);
+        W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        W->SetRelativeLocation(FVector(i % 2 ? 21 : -21, i < 2 ? 38 : -36, 6.6)); // loja.py carrinho, whose y is the other way round
+        W->RegisterComponent();
+        Tyres.Add(W);
+    }
 }
 
 // Wheels: it runs free along its nose and grips sideways. One of them is bent, so it drifts.
@@ -1990,10 +2000,13 @@ void AMartProp::Rock(float Dt) {
     Turned = FMath::Fmod(Turned + float(V | N) / 6 * Dt, 2 * PI);
     const float Shake = deubicho::Trolley::Shimmy(V.Size2D()) * FMath::Sin(GetWorld()->GetTimeSeconds() * 44);
     const auto Tip = [](float Right, float Ahead) { return FQuat(FVector::RightVector, -FMath::DegreesToRadians(Right)) * FQuat(FVector::ForwardVector, -FMath::DegreesToRadians(Ahead)); }; // +Y is ahead and +X is left
-    if (const auto* Mesh = Look->GetStaticMesh()) {
+    if (const UStaticMesh* Mesh = Look->GetStaticMesh()) {
         const FQuat Q = Tip(.12f * Sway.x + Shake, .12f * Sway.y);
         Look->SetRelativeLocationAndRotation(Q.RotateVector(-Mesh->GetBounds().Origin * Look->GetRelativeScale3D().X), Q);
     }
+    const float Astray = V.Size2D() > 15 ? FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(N.Rotation().Yaw, V.Rotation().Yaw)) : 0; // the front pair are casters: they follow where it goes, not where it points
+    Caster = FMath::FInterpTo(Caster, FMath::Abs(Astray) > HALF_PI ? 0.f : Astray, Dt, 9);
+    for (int32 i = 0; i < Tyres.Num(); ++i) Tyres[i]->SetRelativeRotation(FQuat(FVector::UpVector, i > 1 ? 0.f : Caster + (i ? 9 * Shake * PI / 180 : 0.f)) * FQuat(-FVector::ForwardVector, Turned));
     for (int32 i = 0; i < Aboard.Num(); ++i) if (Aboard[i]) {
         const float High = 1 + .35f * (i / 6);
         Aboard[i]->SetRelativeRotation(Tip(Sway.x * High + 3 * Shake, Sway.y * High) * FRotator(0, i * 37, 0).Quaternion());

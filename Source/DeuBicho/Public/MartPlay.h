@@ -114,6 +114,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Locker;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> LockerDoor;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cart;
+    UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> CartWheel; // pecas.py roda_carro: one of the four, axle along X
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Carton;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Skin;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UMaterialInterface>> Hides; // cloth, shine and leather of the four. Empty: looked for by name when the level starts

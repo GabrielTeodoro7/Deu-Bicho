@@ -323,6 +323,7 @@ float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 
         if not isinstance(a, unreal.StaticMesh): continue
         for i, sm in enumerate(a.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); a.set_material(i, next((m for k, m in mats.items() if k in s), mats['cor']))
         E.save_loaded_asset(a); S[a.get_name().replace('SM_', '')] = a
+    next(a for a in A.get_all_level_actors() if a.get_actor_label() == 'MartStage').set_editor_property('cart_wheel', S['RodaCarro'])
     S.update({a.get_name().replace('SM_', ''): a for a in importar('Patio') if isinstance(a, unreal.StaticMesh)})      # cerca, postes, portao, rua, predios e ceu do quintal, ja com material
     z = S['ChuvaBloco'].get_editor_property('nanite_settings'); z.set_editor_property('enabled', False); S['ChuvaBloco'].set_editor_property('nanite_settings', z); E.save_loaded_asset(S['ChuvaBloco'])      # transparente nao vive em Nanite
     def asfalto():                                     # brita que recebe a luz do poste, poca que devolve o letreiro, aneis de gota

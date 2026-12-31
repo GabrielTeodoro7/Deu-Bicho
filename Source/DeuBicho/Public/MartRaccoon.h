@@ -301,9 +301,10 @@ private:
     double Quiet = 0, Hush = 0, ShelfReady = 0, NextShove = 0;
     deubicho::Trolley::FTrolley Weight;
     deubicho::Trolley::FSway Sway;
-    float Turned = 0, Loaded = -1; // radians they have turned, for the squeak: the model is one piece and they do not turn on the screen
+    float Turned = 0, Loaded = -1, Caster = 0; // radians the wheels have turned
     bool bSpilt = false; // fell out of a cart: it does not hop back in
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Aboard;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Tyres; // they hide the four that are part of the model
     UFUNCTION() void OnRep_Goods();
     void Rock(float Dt);
     void Roll(float Dt);
