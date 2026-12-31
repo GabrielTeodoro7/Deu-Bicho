@@ -31,6 +31,8 @@ Pedidos em `Docs/BRIEFING_GAMEPLAY_31-12.md` e `Docs/BRIEFING_CARRINHO_MAOS_JAUL
 - Loja: desgaste e sujeira nos materiais, piso sem espelho, 80% menos papel, oito peças de parede novas, cada setor com a sua cara, menos placas repetidas.
 - Sustos 1, 4, 19 a 22 e 26 a 29 rodaram. Captura, arrasto, jaula e resgate por um parceiro.
 
+- Executável empacotado em 31/12: uma cópia sozinha, média de 70 FPS e mínimo de 56 em 1280x720 (conta pelos quadros do log, intervalos de 3 s). Duas cópias em rede no mesmo PC (`40c0e69`): sala, noite, viagem para a noite seguinte e saída sem erro. Desconexão no meio da noite só foi testada fora da engine.
+
 **Só escrito ou testado fora da engine:**
 - `Rules/CageTricks.h`: os três truques da jaula (tela e teclas nunca vistas). Capuz e moletom não mudam no modelo.
 - Sustos 23 a 25 e 30, conversas entre guaxinins (só duas vistas), física de lata chutada e anti-trava, faro do Fiscal.
