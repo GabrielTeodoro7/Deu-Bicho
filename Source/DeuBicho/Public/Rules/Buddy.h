@@ -331,6 +331,10 @@ private:
     const int locked=Locked(g);
     if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && order!=EBuddyOrder::Wait && order!=EBuddyOrder::Hide && (order==EBuddyOrder::Help || First(g,locked)))
       if (const int c=Key(m,g,locked); c!=locked) { patient=-1; Set(EBuddyTask::Unlock,c); Say(EBuddySay::Helping); return; }
+    // Still on the Fiscal's chain: the drag takes longer than the walk, so somebody is by the panel or the breaker when the door shuts.
+    // Only the two who think ahead: with all six doing it the cage was open again in 8 s, half of the time.
+    if (locked<0 && patient<0 && (kind==EBuddyKind::Smart || kind==EBuddyKind::Careful) && order!=EBuddyOrder::Wait && order!=EBuddyOrder::Hide && Towed(g) && First(g,Dock::Planta::Cage))
+      if (const int c=Key(m,g,Dock::Planta::Cage); c==HappyMart::Panel || c==HappyMart::Breaker) { Set(EBuddyTask::Unlock,c); Say(EBuddySay::Helping); return; }
     lure=locked>=0 && patient<0 && Aware(fiscal,60) && !fiscal.angry && m.Tosses(self)>0 && Dock::Manhattan(fiscal.cell,locked)<=4 ? Decoy(floor,locked) : -1;
     // The cage does not kill. What he has on his back gets home first, unless the way there is the long one.
     if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && g.Bags[self].Carried>0 && Reach(HappyMart::Drop) &&
@@ -423,6 +427,7 @@ private:
     }
     return best;
   }
+  bool Towed(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Crew[i].online && g.Crew[i].state==S::Captured && !g.Caged(i)) return true; return false; }
   int Locked(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Caged(i) && g.Crew[i].online) return g.Crew[i].cell; return -1; }
   // As close to the room as it can be without him seeing it: the moment he leaves, it is there.
   int Lurk(const Dock::FFloor& floor,int room) const {
@@ -556,7 +561,7 @@ private:
       case EBuddyTask::Loot: if (seen[cell]>1) Ask(out,Cmd::Use); else plan=0; break;
       case EBuddyTask::Deliver: case EBuddyTask::Leave: if (bag.Carried>0 && cell==HappyMart::Drop) Ask(out,Cmd::Use); break;
       case EBuddyTask::Power: if (!g.Power.powered(C::Lights)) Ask(out,Cmd::Use); else plan=0; break;
-      case EBuddyTask::Unlock: Ask(out,Cmd::Use); break;
+      case EBuddyTask::Unlock: if (Locked(g)>=0 || cell==HappyMart::Card) Ask(out,Cmd::Use); break; // not before the door shuts: each way works once
       case EBuddyTask::Tape: if (g.Evidence) plan=0; else if (g.Power.powered(C::Cameras)) Ask(out,Cmd::Use); break;
       case EBuddyTask::Fuse: if (m.Spare()==cell) Ask(out,Cmd::Use); else { banned[cell]=now+12000; plan=0; } break;
       case EBuddyTask::Return: Ask(out,Cmd::Return,leader); break;
