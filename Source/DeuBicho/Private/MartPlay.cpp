@@ -1633,9 +1633,12 @@ void AMartStage::Grope(const AMartRaccoon& Me, const FVector& From, const FQuat&
     if (auto* A = Cast<UMartAnim>(PrankArms->GetAnimInstance())) {
         A->bPaws = true;
         A->bLone = bOne;
-        A->Paws[0] = Neck + FVector(-Left.Y, Left.X, Left.Z);
-        A->Paws[1] = Neck + FVector(-Right.Y, Right.X, Right.Z);
-        for (float& C : A->Curl) C = Shut;
+        for (int32 s = 0; s < 2; ++s) { // nobody ticks this one: the prank is the only hand in it
+            auto& P = A->PawLife.out.paw[s];
+            const FVector& Goal = s ? Right : Left;
+            for (int32 i = 0; i < 3; ++i) P.pos[i] = float(Goal[i]);
+            for (float& C : P.curl) C = Shut;
+        }
     }
     PrankArms->SetVisibility(true);
 }
