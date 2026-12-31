@@ -242,11 +242,26 @@ private:
     void Along(const TCHAR* Name, int32 Variants, const FVector& From, const FVector& To, int32 Times, float Every, float Volume);
     deubicho::FScares Nerves;
     int32 Unnerved = -1; // the night Nerves was started for
-    int32 Acting = 0; // what the phantom is doing: 0 nothing, 1 watching, 2 crossing, 3 between two failures of the torch
+    int32 Acting = 0; // what the phantom is doing: 0 nothing, 1 watching, 2 crossing, 3 between two failures of the torch, 4 with his back turned until somebody runs, 5 not any more
     float PhantomFrom = 0;
     FVector PhantomGo = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Slit[2]; // eyes between the products
     float SlitEnd = 0;
+    // The ones that go on for a few seconds: things that move by themselves, and paws where there should be none. One at a time.
+    void ShowPrank(class AMartRaccoon& Me, const FVector& Eye, const FRotator& View);
+    void EndPrank();
+    void Grope(const class AMartRaccoon& Me, const FVector& From, const FQuat& Facing, const FVector& Left, const FVector& Right, float Shut, bool bOne); // his own two paws, held out by nobody whose eyes are at From
+    void Stuff(int32 Who); // PrankDoll dressed as this one of the four
+    deubicho::EScare Prank = deubicho::EScare::None;
+    float PrankFrom = 0, PrankEnd = 0, FreedAt = -99; // FreedAt: the last moment he was behind bars
+    int32 PrankStep = 0, PrankPane = -1;
+    FVector PrankAt = FVector::ZeroVector, PrankWay = FVector::ForwardVector;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> PrankToy; // the cart, the product, the cap or the lock
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> PrankArms;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> PrankDoll;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PrankHats;
+    UPROPERTY() TObjectPtr<class UTextRenderComponent> PrankText;
+    UPROPERTY() TObjectPtr<UAudioComponent> PrankHum;
     int32 Jailed = 0;
     void Trick(const AHappyMartState& State);
     // The night's events, as seen from here.
