@@ -40,6 +40,42 @@ Onde alguém sangrou, caiu ou foi levado fica marcado nas noites seguintes, com 
 ## O mercado também joga
 De tempos em tempos algo cai de uma prateleira atrás de você, um carrinho anda sozinho, um armário vazio se abre ou as lâmpadas em cima de você falham. A partir da noite 2, um parceiro pode chamar de um lugar onde ele não está.
 
+## Sustos pequenos, por número
+Console: `Susto N` força um, `Susto 0` escreve a lista no log. "sem lugar" no log quer dizer que o ponto não serve. De 19 em diante são os de 31/12, escritos e testados só fora da engine.
+
+| N | Susto | Onde testar |
+|---|---|---|
+| 1 | espia no fim do corredor |  |
+| 2 | atravessa correndo |  |
+| 3 | a lanterna falha e ele está ali |  |
+| 4 | olhos entre os produtos |  |
+| 5 | o armário bate sozinho |  |
+| 6 | a corrente passa atrás |  |
+| 7 | passos no teto |  |
+| 8 | alguém fareja sua nuca |  |
+| 9 | chamam o seu nome |  |
+| 10 | o caixa registra sozinho |  |
+| 11 | tudo fica mudo |  |
+| 12 | uma lata cai no corredor do lado |  |
+| 13 | a voz de um amigo que não está ali |  |
+| 14 | uma cara no vidro da geladeira |  |
+| 15 | a TV da vitrine liga sozinha no chiado |  |
+| 16 | o alto-falante avisa que tem um guaxinim na loja |  |
+| 17 | alguém faz psiu de dentro de um armário |  |
+| 18 | um estalo de pescoço bem atrás de você |  |
+| 19 | o carrinho volta rolando e encosta nas suas costas | corredor com uns 5 m livres atrás, no escuro |
+| 20 | a roda torta anda no corredor do lado e para com você | andando; pare e ele para |
+| 21 | uma pata puxa o produto do outro lado da prateleira | de frente para uma prateleira |
+| 22 | três patas na frente dos olhos | primeira pessoa |
+| 23 | na tela da câmera, ele está atrás de você | de frente para a tela de um caixa |
+| 24 | a balança do hortifrúti marca 180 kg | Hortifrúti, de frente para uma banca |
+| 25 | a esteira do caixa traz um boné | perto de um caixa |
+| 26 | duas patas na prateleira fecham os dedos | de frente para uma prateleira |
+| 27 | o cadeado da jaula fechado de novo | a menos de 14 m da jaula |
+| 28 | um guaxinim de pelúcia dentro da jaula | em qualquer lugar; no jogo, só preso |
+| 29 | ele estava esperando do lado de fora | corredor aberto à frente; corra ou chegue perto e ele vira |
+| 30 | passos atrás que param com você | andando; pare e vêm mais dois passos |
+
 ## O segredo
 O Fiscal era o Beto, o primeiro guaxinim do bando. O Pendurado subiu para trocar as lâmpadas em 1996 e ninguém trouxe a escada de volta. Os crachás do fim de cada noite contam isso sem explicar.
 
