@@ -1,5 +1,5 @@
-// A player who walks freely, runs from O Fiscal and hides. Measures how fair a night is.
-#include "HappyMart.h"
+// A player who walks freely and runs from O Fiscal, and the same player taking no notice of him. Measures how fair a night is.
+#include "Chased.h"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -7,6 +7,7 @@ using M=deubicho::HappyMart;
 using P=deubicho::Point;
 using A=M::Command;
 using S=ECrewStatus;
+constexpr int Spare=2; // food over the quota: the Fiscal takes one item back for each capture, and fetching another costs two minutes with the walk to the generator
 struct Night { bool won=false; int chases=0,blows=0,caught=0,escapes=0; double seconds=0,firstChase=-1; };
 
 static Night play(unsigned seed,bool flees,int night=1) {
@@ -14,8 +15,9 @@ static Night play(unsigned seed,bool flees,int night=1) {
   m.Start(seed,1,{},night);
   Night n;
   bool chased=false;
-  int chop=0,strike=0,guest=0,beast=0,refuge=-1,since=0,known=m.Guard();
-  unsigned luck=seed*7919u+13;
+  int chop=0,strike=0,guest=0,beast=0;
+  Chased human;
+  human.luck=seed*7919u+13;
   P was=m.Body();
   auto state=m.State().Crew[0].state;
   for (int t=1;t<20000 && m.State().Running();++t) {
@@ -23,13 +25,12 @@ static Night play(unsigned seed,bool flees,int night=1) {
     const auto& me=g.Crew[0];
     const Dock::FFloor f=m.Map();
     if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8)) m.Do(0,A::Self); // his steps have to fade first
-    const bool danger=m.Alert()==EFiscalState::Chase;
     int goal=g.Bags[0].Carried || m.Gate()!=M::EGate::Leave ? M::Drop : M::Exit;
     // Light only when it is needed: for the tape, and to open the dock once the food is in.
     const bool dark=!g.Power.powered(M::C::Lights);
     if (!g.Evidence) goal=dark ? M::Switch : M::Security;
     else if (dark && g.Round.bExitOpen && !g.Bags[0].Carried) goal=M::Switch;
-    else if (g.Bags[0].Carried<5 && g.TotalDelivered()+g.Bags[0].Carried<g.Round.LootTarget) { // a trip is long: the pack comes back full
+    else if (g.Bags[0].Carried<5 && !(g.Round.bExitOpen && !g.Bags[0].Carried) && g.TotalDelivered()+g.Bags[0].Carried<g.Round.LootTarget+Spare) { // a trip is long: the pack comes back full
       const auto& far=f.Route(me.cell);
       int best=999;
       for (int i=0;i<g.Loot.Count;++i) {
@@ -37,21 +38,8 @@ static Night play(unsigned seed,bool flees,int night=1) {
         if (c>=0 && !g.Loot.Items[i].bHeavy && far.Valid(c) && far.Distance[c]<best) { best=far.Distance[c]; goal=c; }
       }
     }
-    // Human limits: .8 s to react, no sight through shelves, one bad turn in four.
-    since=danger ? since+1 : 0;
-    if (f.Clear(m.Guard(),me.cell) || t%60==0) known=m.Guard();
-    if (!danger) refuge=-1;
-    else if (flees && since>16 && t%12==0) {
-      luck=luck*1664525u+1013904223u;
-      const bool panic=(luck>>16)%4==0;
-      const auto &his=f.Route(known),&mine=f.Route(me.cell);
-      int best=-999;
-      for (int c=0;c<Dock::Count;++c) if (his.Valid(c) && mine.Valid(c) && mine.Distance[c]<=28 && (panic || mine.Distance[c]<his.Distance[c])) {
-        const int score=3*std::min(his.Distance[c]+0,28)-2*mine.Distance[c]+(f.Clear(known,c)?0:9)+(c==refuge?3:0)+(panic?int((luck>>20)+c*37)%23:0);
-        if (score>best) { best=score; refuge=c; }
-      }
-    }
-    if (refuge>=0) goal=refuge;
+    human.Look(m,t,flees);
+    if (human.refuge>=0) goal=human.refuge;
     if ((me.Standing() || me.Fallen()) && !(m.Climbing(0)>0)) {
       const auto& route=f.Route(goal);
       const P here=m.Stands(0);
@@ -59,14 +47,13 @@ static Night play(unsigned seed,bool flees,int night=1) {
       const bool ladder=Dock::Floor(next)!=Dock::Floor(me.cell);
       P to=M::Centre(ladder ? me.cell : next);
       const double left=std::hypot(to.x-here.x,to.y-here.y);
-      const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
-      const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
+      const auto pace=human.Pace(m);
       const double go=std::min(left,.05*m.Wade()*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
       if (left>1) m.Place(0,here.x+(to.x-here.x)*go/left,here.y+(to.y-here.y)*go/left,pace,true);
       else if (ladder && me.Standing()) m.Do(0,A::Climb);
       else {
         m.Place(0,here.x,here.y,pace,false);
-        if (me.cell==goal && refuge<0 && goal!=M::Exit && !(goal==M::Drop && !g.Bags[0].Carried)) m.Do(0,A::Use);
+        if (me.cell==goal && human.refuge<0 && goal!=M::Exit && !(goal==M::Drop && !g.Bags[0].Carried)) m.Do(0,A::Use);
       }
     }
     m.Tick(.05);

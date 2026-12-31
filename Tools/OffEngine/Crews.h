@@ -4,6 +4,7 @@
 #pragma GCC optimize("O1") // run.sh builds without optimisation, and this one plays hundreds of whole nights
 #endif
 #include "Rules/Buddy.h"
+#include "Chased.h"
 #include <cassert>
 #include <cstdio>
 #include <future>
@@ -21,15 +22,15 @@ using T=EBuddyTask;
 template<class Tag,typename Tag::Type Where> struct Pry { friend typename Tag::Type Key(Tag) { return Where; } };
 struct AlertTag { using Type=FFiscalAlert M::*; friend Type Key(AlertTag); };
 struct ActTag { using Type=EFiscalAct M::*; friend Type Key(ActTag); };
+struct FeintTag { using Type=int M::*; friend Type Key(FeintTag); };
+template struct Pry<FeintTag,&M::feint>;
 template struct Pry<AlertTag,&M::alert>;
 template struct Pry<ActTag,&M::act>;
 static deubicho::Walker& body(M& m) { return (deubicho::Walker&)m; }
 static FHeistSession& session(M& m) { return const_cast<FHeistSession&>(m.State()); }
 
 enum class Human { Plays, Idle, Parked, Errands }; // Parked waits on the dock. Errands does power and tape but never carries food.
-struct Player {
-  int refuge=-1,since=0,known=-1;
-  unsigned luck=0;
+struct Player : Chased {
   void Turn(M& m,Human how,int t) {
     const auto& g=m.State();
     const auto& me=g.Crew[0];
@@ -43,15 +44,14 @@ struct Player {
     for (int k=0;k<deubicho::Beasts;++k) if (const auto& b=m.Of(k); b.Hunting() && b.mark==0 && f.Clear(b.guard,me.cell)) beast=&b;
     m.ShineOn(5,m.Of(5).mark==0 && beast==&m.Of(5) && deubicho::Walker::Gap(m.Stands(0),beast->body)<450); // light on the little ones
     if (m.HeldBy(0)>=0) { if (t%8==0) m.Do(0,A::Self); return; }
-    const bool danger=m.Alert()==EFiscalState::Chase || beast;
-    if (known<0) known=m.Guard();
+    Look(m,t,true,beast ? beast->guard : -1);
     int goal=g.Bags[0].Carried || m.Gate()!=M::EGate::Leave ? M::Drop : M::Exit,friendly=-1;
     if (how!=Human::Parked) {
       const bool dark=!g.Power.powered(M::C::Lights); // light only for the tape and for the dock
       if (!g.Evidence) goal=dark ? M::Switch : M::Security;
       else if (dark && how==Human::Errands) goal=M::Switch; // he looks after the light
       else if (dark && g.Round.bExitOpen && !g.Bags[0].Carried) goal=M::Switch;
-      else if (how==Human::Plays && g.Bags[0].Carried<5 && g.TotalDelivered()+g.Bags[0].Carried<g.Round.LootTarget) { // a trip is long: the pack comes back full
+      else if (how==Human::Plays && g.Bags[0].Carried<5 && !(g.Round.bExitOpen && !g.Bags[0].Carried) && g.TotalDelivered()+g.Bags[0].Carried<g.Round.LootTarget+2) { // a trip is long: the pack comes back full
         const auto& far=route(me.cell);
         int best=999;
         for (int i=0;i<g.Loot.Count;++i) {
@@ -65,21 +65,6 @@ struct Player {
         if (route(m.Cage()).Distance[me.cell]<14 && Dock::Manhattan(known,m.Cage())>4) { friendly=i; goal=Dock::Neighbor(m.Cage(),Dock::Down); }
       }
     }
-    // Same human limits as the rehearsal: .8 s to react, no sight through shelves, one bad turn in four.
-    since=danger ? since+1 : 0;
-    if (f.Clear(m.Guard(),me.cell) || t%60==0) known=m.Guard();
-    if (beast) known=beast->guard;
-    if (!danger) refuge=-1;
-    else if (since>16 && t%12==0) {
-      luck=luck*1664525u+1013904223u;
-      const bool panic=(luck>>16)%4==0;
-      const auto &his=route(known),&mine=route(me.cell);
-      int best=-999;
-      for (int c=0;c<Dock::Count;++c) if (his.Valid(c) && mine.Valid(c) && mine.Distance[c]<=28 && (panic || mine.Distance[c]<his.Distance[c])) {
-        const int score=3*std::min(his.Distance[c]+0,28)-2*mine.Distance[c]+(f.Clear(known,c)?0:9)+(c==refuge?3:0)+(panic?int((luck>>20)+c*37)%23:0);
-        if (score>best) { best=score; refuge=c; }
-      }
-    }
     if (refuge>=0) goal=refuge;
     if (!me.Standing() && !me.Fallen()) return;
     const auto& path=route(goal);
@@ -88,8 +73,7 @@ struct Player {
     const int next=me.cell==goal ? goal : path.Valid(me.cell) ? path.Step(me.cell) : me.cell;
     const P to=M::Centre(Dock::Floor(next)==Dock::Floor(me.cell) ? next : me.cell);
     const double left=std::hypot(to.x-here.x,to.y-here.y);
-    const bool near=known==m.Guard() && std::hypot(here.x-m.Body().x,here.y-m.Body().y)<900;
-    const auto pace=refuge>=0 && !m.Winded(0) ? EStealthMove::Run : near && !danger ? EStealthMove::Crouch : EStealthMove::Walk;
+    const auto pace=Pace(m);
     const double go=std::min(left,.05*m.Gait(0)*(me.Fallen() ? M::CrawlPace : M::Pace(pace)*M::Burden(g.Bags[0].Carried)));
     if (left>1) { m.Place(0,here.x+(to.x-here.x)*go/left,here.y+(to.y-here.y)*go/left,pace,true); return; }
     m.Place(0,here.x,here.y,pace,false);
@@ -134,14 +118,16 @@ static int ghost(const M& real,const B& bot,int b,unsigned dice) {
     return -1;
   };
   int changed=0;
-  if (const int c=place(600); c>=0 && out(real.Guard(),real.Body(),600)) {
+  // Buddy hears steps at 8 m and the whistle at 15 (Steps, Whistle) since the store grew: with the old 6 and 12.5 this moved him in plain earshot. 41102 rewrites past the real range changed nothing.
+  if (const int c=place(850); c>=0 && out(real.Guard(),real.Body(),850)) {
     body(other).guard=c;
     body(other).body=M::Centre(c);
     (other.*Key(AlertTag{})).State=real.Alert()==EFiscalState::Chase ? EFiscalState::Patrol : EFiscalState::Chase;
     other.*Key(ActTag{})=EFiscalAct::Strike;
+    other.*Key(FeintTag{})=real.Lurking() ? -1 : c; // nor whether he only pretends to have left
     changed=1;
   }
-  if (const int c=place(1250); real.Blind().Here() && c>=0 && out(real.Blind().guard,real.Blind().body,1250)) {
+  if (const int c=place(1550); real.Blind().Here() && c>=0 && out(real.Blind().guard,real.Blind().body,1550)) {
     auto& blind=const_cast<deubicho::Butcher&>(other.Blind());
     blind.guard=c;
     blind.body=M::Centre(c);

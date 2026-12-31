@@ -531,6 +531,7 @@ private:
   // Ticks of 50 ms: 1 s of warning, .55 s of wind-up, 3 s to run after a blow. Calm: asleep after the doors lock, Tuning::opener.
   int Calm=400;
   double dawn=0;
+  static constexpr double Arm=140,Lunge=220; // cm; cm per second
   static constexpr int Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14,Order=50;
   FHeistSession game;
   Dock::FFloor floor;
@@ -1277,6 +1278,8 @@ private:
       } else { if (act==EFiscalAct::Slam) Depart(500); act=EFiscalAct::Roam; }
     }
     if (act==EFiscalAct::Notice || act==EFiscalAct::Strike) Turn(quarry);
+    // Winding up he keeps up with a walk, and only just: strolling away is not a dodge, running or a corner is. Whoever stands still keeps his arm's length.
+    if (act==EFiscalAct::Strike && Prey(victim,1e4) && Gap(at[victim],body)>Arm && Wide(Around(game.Crew[victim].cell),body,at[victim])) Advance(floor,at[victim],Wade()*Lunge);
     if (act==EFiscalAct::Taunt || act==EFiscalAct::Slam) Turn(Centre(cage)); // his back to the room
     if (Inside() && ticks>=visit && ticks>=away && alert.State==EFiscalState::Patrol && act==EFiscalAct::Roam) { clue=Dock::Neighbor(cage,Dock::Down); visit=ticks+1200; }
     if (act==EFiscalAct::Look && hunts>0) Face(heading+std::clamp(std::remainder(huntFace+(timer*2>look ? .55 : -.55)-heading,6.283185307179586),-.08,.08)); // 30 degrees each way, about 90 degrees a second
