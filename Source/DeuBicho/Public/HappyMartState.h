@@ -69,6 +69,8 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) int32 Tosses = 0;
     UPROPERTY(BlueprintReadOnly) float Gait = 1; // what water, load and who he is leave of his pace
     UPROPERTY(BlueprintReadOnly) float Climb = 0; // 0 to 1 on a ladder the rules are taking him up
+    UPROPERTY(BlueprintReadOnly) int32 HeldBy = -1; // in the teeth of this one of Roster
+    UPROPERTY(BlueprintReadOnly) float Listed = 0; // seconds left with the Till's mark
     UPROPERTY(BlueprintReadOnly) bool bSwept = false; // in the cage, and nobody saw him being dragged there
 };
 
@@ -88,9 +90,10 @@ USTRUCT(BlueprintType)
 struct FMartBeastView {
     GENERATED_BODY()
     UPROPERTY(BlueprintReadOnly) uint8 Kind = 0;
-    UPROPERTY(BlueprintReadOnly) uint8 Act = 0; // AMartStage::EBeast, 0 while he is not in the store
+    UPROPERTY(BlueprintReadOnly) uint8 Act = 0; // EBeastAct, 0 while it is not in the store
     UPROPERTY(BlueprintReadOnly) FVector2D At = FVector2D::ZeroVector;
     UPROPERTY(BlueprintReadOnly) float Yaw = 0;
+    UPROPERTY(BlueprintReadOnly) int32 Mark = -1; // who it is after
 };
 
 USTRUCT(BlueprintType)
@@ -121,6 +124,14 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) uint8 PromoAct = 0; // EPromoterAct
     UPROPERTY(BlueprintReadOnly) int32 PromoMark = -1; // who may take the sample now
     UPROPERTY(BlueprintReadOnly) TArray<FMartBeastView> Beasts;
+    UPROPERTY(BlueprintReadOnly) TArray<int32> Puddles; // cells the Janitor has mopped
+    UPROPERTY(BlueprintReadOnly) uint8 ClockedIn = 0; // bits of Roster, and the guest of five o'clock
+    UPROPERTY(BlueprintReadOnly) FString Entry; // what the till prints while one of them comes in
+    // The store in one player's screen: a lie, see Rules/Virus.h.
+    UPROPERTY(BlueprintReadOnly) uint8 VirusKind = 0;
+    UPROPERTY(BlueprintReadOnly) int32 VirusTarget = -1;
+    UPROPERTY(BlueprintReadOnly) uint8 VirusLie = 0;
+    UPROPERTY(BlueprintReadOnly) float VirusPower = 0;
     UPROPERTY(BlueprintReadOnly) int32 Burp = -1;
     UPROPERTY(BlueprintReadOnly) float Hour = 23;
     UPROPERTY(BlueprintReadOnly) uint8 Call = 0; // loudspeaker, see ECall
@@ -274,7 +285,7 @@ public:
     // Films: the ones waiting, the one on screen, and what happens after the last.
     UPROPERTY() TObjectPtr<class AMartFilm> Movie;
     UFUNCTION(Client, Reliable) void ClientRoll(const TArray<uint8>& Which);
-    UFUNCTION(Exec) void Cinema(int32 Which, float From = 0); // testing: 0 opening, 1 entrance, 2 escape, 3 home, 4 hook, 5 short entrance
+    UFUNCTION(Exec) void Cinema(int32 Which, float From = 0); // testing: 0 opening, 1 entrance, 2 escape, 3 home, 4 hook, 5 short entrance, 6 and 7 the opening with the models, 8 the opening
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     UPROPERTY(Config) bool bMicOpen = true;
     UPROPERTY(Config) int32 Buddies = 3; // computer raccoons in a solo game, 0 to 3

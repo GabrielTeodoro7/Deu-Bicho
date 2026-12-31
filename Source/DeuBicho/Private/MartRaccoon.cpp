@@ -213,6 +213,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         Out.Pose[FCompactPoseBoneIndex(Joint[Head])].SetScale3D(FVector::ZeroVector);
     }
     bool bPaws = false;
+    FName Head4;
     FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector};
     // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
     static void Bend(FPoseContext& Out, FCSPose<FCompactPose>& World, FName Name, const FVector& Axis, float Degrees) {
@@ -240,6 +241,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         ArmsMix = A->ArmsMix;
         Touch = A->Touch;
         bPaws = A->bPaws;
+        Head4 = A->Head;
         Paws[0] = A->Paws[0];
         Paws[1] = A->Paws[1];
         Build = A->Build;
@@ -290,9 +292,9 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         if (FMath::Abs(Tail[0]) + FMath::Abs(Tail[3]) + FMath::Abs(Lift[0]) + FMath::Abs(Lift[3]) > .1f || Lively.Jaw > .01f || FMath::Abs(Lively.Chest) > .05f || FMath::Abs(Gaze) + FMath::Abs(GazeUp) + FMath::Abs(Lively.Tip) + FMath::Abs(Lively.ChestTurn) + FMath::Abs(Lively.ChestNod) + FMath::Abs(Lively.HipsTurn) > .5f) {
             FCSPose<FCompactPose> World;
             World.InitPose(Out.Pose);
-            Bend(Out, World, TEXT("cabeca"), FVector::UpVector, Gaze); // the turn outside the nod, or a turned head would nod sideways
-            Bend(Out, World, TEXT("cabeca"), FVector::ForwardVector, GazeUp - Lively.Chest); // it stays level over a chest that breathes
-            Bend(Out, World, TEXT("cabeca"), FVector::RightVector, Lively.Tip);
+            Bend(Out, World, Head4, FVector::UpVector, Gaze); // the turn outside the nod, or a turned head would nod sideways
+            Bend(Out, World, Head4, FVector::ForwardVector, GazeUp - Lively.Chest); // it stays level over a chest that breathes
+            Bend(Out, World, Head4, FVector::RightVector, Lively.Tip);
             Bend(Out, World, TEXT("peito"), FVector::UpVector, Lively.ChestTurn);
             Bend(Out, World, TEXT("peito"), FVector::ForwardVector, Lively.Chest + Lively.ChestNod);
             Bend(Out, World, TEXT("quadril"), FVector::UpVector, Lively.HipsTurn);
@@ -313,12 +315,12 @@ void UMartAnim::Look(const FVector* At, float Most, float Dt) {
     float Turn = 0, Rise = 0;
     const auto* M = GetSkelMeshComponent();
     if (At && M) {
-        const FVector To = M->GetComponentTransform().InverseTransformVectorNoScale(*At - M->GetSocketLocation(TEXT("cabeca")));
+        const FVector To = M->GetComponentTransform().InverseTransformVectorNoScale(*At - M->GetSocketLocation(Head));
         Turn = FMath::RadiansToDegrees(FMath::Atan2(-To.X, To.Y)); // the models look along +Y
         Rise = FMath::RadiansToDegrees(FMath::Atan2(To.Z, To.Size2D()));
         const bool bBehind = FMath::Abs(Turn) > Most * 1.7f;
         if (bEyed && !bBehind) { // eyes must land on it: take off where the clip has already turned the head
-            const FVector Nose = (M->GetSocketTransform(TEXT("cabeca"), RTS_Component).GetRotation() * HeadRest.Inverse()).RotateVector(FVector::RightVector);
+            const FVector Nose = (M->GetSocketTransform(Head, RTS_Component).GetRotation() * HeadRest.Inverse()).RotateVector(FVector::RightVector);
             Turn = FMath::FindDeltaAngleDegrees(float(FMath::RadiansToDegrees(FMath::Atan2(-Nose.X, Nose.Y))) - Gaze, Turn);
             Rise -= float(FMath::RadiansToDegrees(FMath::Atan2(Nose.Z, Nose.Size2D()))) - GazeUp;
         }
@@ -344,7 +346,7 @@ void UMartAnim::Meet() {
     Lively.EarFront = Lively.EarBack < 60 ? 27 : 60;
     bEyed = Asset && M->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE;
     bFurry = Asset && M->GetBoneIndex(TEXT("rabo1")) != INDEX_NONE; // only raccoons breathe: the mannequin must not
-    HeadRest = Asset && M->GetBoneIndex(TEXT("cabeca")) != INDEX_NONE ? FTransform(Asset->GetComposedRefPoseMatrix(TEXT("cabeca"))).GetRotation() : FQuat::Identity;
+    HeadRest = Asset && M->GetBoneIndex(Head) != INDEX_NONE ? FTransform(Asset->GetComposedRefPoseMatrix(Head)).GetRotation() : FQuat::Identity;
 }
 
 // A pendulum on the chest as it really moved, so a step, a jump and a sudden stop all reach the clothes.
@@ -1214,7 +1216,7 @@ void AMartRaccoon::Startle(float Shock) {
 void AMartRaccoon::Shine(float Dt) {
     const auto* Me = Self();
     const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
-    const bool bOn = bLamp && (Me ? !(Tonight && Tonight->View.bDead) && (Upright(Me->Status) || Down(Me->Status)) : Sit == 1) && !IsHidden();
+    const bool bOn = bLamp && (Me ? !(Tonight && Tonight->View.bDead) && (Upright(Me->Status) || Down(Me->Status)) : Sit == 1) && !IsHidden() && !Stage->bFilming;
     if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn, true);
     Held->SetVisibility(bOn && !Climbing() && !IsHidden());
     if (!bOn) { Squeeze = 0; return; }
@@ -1249,7 +1251,7 @@ void AMartRaccoon::Animate(float Dt) {
     const auto* Me = Self();
     const int32 Status = Me ? Me->Status : 0;
     const float Speed = GetVelocity().Size2D();
-    const bool bTowed = Dragged(), bFlat = Down(Status) || Status == int32(EStatus::Carried) || bTowed;
+    const bool bTowed = Dragged() || (Me && Me->HeldBy >= 0), bFlat = Down(Status) || Status == int32(EStatus::Carried) || bTowed;
     if (Status != LastStatus || bFlat != bWasFlat) {
         if (bFlat && !bWasFlat) { if (!bTowed) A->Once(Clip(TEXT("Cair")), 1.5f, .05f); }
         else if (!bFlat && bWasFlat) A->Once(Clip(TEXT("Levantar")), 1, .25f);

@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 #include "DockFloor.h"
 #include "Rules/Scares.h"
+#include "Rules/Shifts.h"
+#include "Rules/Virus.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
@@ -33,12 +35,9 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     static AMartStage* Find(const UWorld* In);
     static constexpr double Ceiling = 498;
-    enum class EBeast : uint8 { Away, Idle, Walk, Run, Warn, Scare, Grab, Search };
-    static constexpr int32 Kinds = 6;
-    int32 Arrived = -1; // which of them has just come in, and what the clock said
+    static constexpr int32 Kinds = deubicho::Beasts;
+    int32 Arrived = -1; // which of Roster has just come in
     double ArrivedAt = -99;
-    float ArrivedHour = 0;
-    static const TCHAR* BeastName(int32 Kind);
     int32 Walls = 0;
     // Rules centimetres to level centimetres and back, floors included. Only through DockFloor.h.
     static FVector World(double X, double Y) { return FVector(Dock::WorldX(X), Dock::WorldY(Y), Dock::WorldZ(Y)); }
@@ -166,6 +165,7 @@ private:
     int32 Inside[MostLockers];
     FVector ShutterAt = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UAudioComponent> Hum;
+    UPROPERTY() TObjectPtr<UAudioComponent> Air;
     UPROPERTY() TObjectPtr<UAudioComponent> Gloom; // what is left when the power goes
     UPROPERTY() TObjectPtr<UAudioComponent> Tune; // the trainee sings
     int32 Dressed = -1;
@@ -176,7 +176,14 @@ public:
     float EndAge = 0; // since the night was over
     float ShiftAge = 0; // since this shift opened here
     float Virus = -1; // seconds since it began, below 0 there is none
-    float Glitch() const; // 0 to 1, a burst every 1.7 s. 0 for whoever asked for few flashes
+    float VirusLong = 1, VirusPower = 0;
+    deubicho::EVirus Sick = deubicho::EVirus::None; // what this player's own screen is lying about
+    bool Possessed(deubicho::EVirus What) const { return Virus >= 0 && (Sick == What || Sick == deubicho::EVirus::Possessao); }
+    float Glitch() const; // 1 to 0, a single burst. 0 for whoever asked for few flashes
+    float Staged = -1; // a film has the middle door: 0 shut, 1 open. Below 0 the rules have it
+    bool bFilming = false; // nobody's torch shows in it
+    void Stagehand(float Open); // for AMartFilm
+    void Quiet(bool bHeld); // the opening brings its own sound
     double SealedAt = -99; // when the doors slammed
     static FVector Threshold() { return At(Dock::At(0, 30, 37)) - FVector(100, 0, 0); } // outside, in the middle of the central door
     bool Frighten(deubicho::EScare What, const AHappyMartState& State); // false when the place will not do
@@ -315,12 +322,12 @@ private:
     void ShowButcher(const AHappyMartState& State, float Dt);
     void ShowLockers(const AHappyMartState& State, float Dt);
     // The glass front: closed until the crew gathers, open while they go in, then shut for the night.
-    void HangFront(); // the leaves mercado.py left aside become ones that slide, and every opening gets a lock
+    void HangFront(); // finds the leaves mercado.py left open, and gives every opening a lock
     void ShowFront(const AHappyMartState& State, float Dt);
     struct FLeaf { FVector Open, Shut; bool bMiddle; };
     TArray<FLeaf> Runs;
     TArray<bool> Mids; // which of the locks are of the middle door, the only one that ever opens
-    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Leaves;
+    UPROPERTY() TArray<TObjectPtr<AActor>> Leaves; // PortaFachada, each with its glass
     UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Locks;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Sign4; // the light of the sign over the door
     float SignPower = 0, Closing = 0;
@@ -339,17 +346,25 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> PaneMesh;
     UPROPERTY() TObjectPtr<UMaterialInterface> PaneMaterial;
     double NextFrame = 0;
-    USkeletalMeshComponent* Monster(USkeletalMesh* Mesh, float Size);
+    USkeletalMeshComponent* Monster(USkeletalMesh* Mesh, float Size, bool bOwnSkin = false); // bOwnSkin: keeps the materials of the model
     // The monsters by table: one row in Beasts says how each looks, moves and sounds. A model that is not in the project yet is only a light and its noises.
     void HireBeasts();
     void ShowBeasts(const AHappyMartState& State, float Dt);
-    const UAnimSequence* BeastClip(int32 Kind, EBeast Act) const;
-    UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> BeastBody; // null where there is no model
+    const UAnimSequence* BeastClip(int32 Kind, int32 Move) const; // 0 Parado to 6 Procurar
+    struct FBeastSeen {
+        TArray<USkeletalMeshComponent*> Bodies; // of BeastBody. Empty where there is no model
+        FVector Pos = FVector::ZeroVector;
+        float Yaw = 0;
+        uint8 Act = 0;
+    };
+    FBeastSeen BeastSeen[Kinds];
+    UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> BeastBody;
     UPROPERTY() TArray<TObjectPtr<UAnimSequence>> BeastClips; // seven for each
     UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> BeastLamp;
+    UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> BeastBeam; // null for whoever has none
     UPROPERTY() TObjectPtr<class UPointLightComponent> Backlight; // behind whoever has just come in
-    struct FBeastSeen { FVector Pos = FVector::ZeroVector; float Yaw = 0; uint8 Act = 0; bool bCame = false; };
-    FBeastSeen BeastSeen[Kinds];
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Mopped;
+    int32 Clocked = -1; // Arrived, seen so far. -1: not looked yet
     void ShowItems(const AHappyMartState& State, float Dt);
 };
 

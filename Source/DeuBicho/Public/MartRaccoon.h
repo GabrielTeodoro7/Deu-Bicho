@@ -55,6 +55,7 @@ public:
     float ArmsWereAt = 0, ArmsMix = 1;
     struct FTouch { FName Bone; FVector Offset = FVector::ZeroVector; int32 Hand = 0; float Power = 0; } Touch; // fingertips on a spot of his own body; the offset is of the body at rest
     int32 Build = INDEX_NONE; // which of the measured bodies in Rules/Bodies.h: his arms do not go through it
+    FName Head = TEXT("cabeca"); // the bone that follows Look
     bool bPaws = false; // only two arms in front of somebody's own eyes, see AMartRaccoon::Peer
     FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector}; // where the wrists go, in the space of the model: 0 the left one, 1 the right
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
@@ -104,6 +105,7 @@ UCLASS()
 class DEUBICHO_API AMartRaccoon : public ACharacter {
     GENERATED_BODY()
 public:
+    static constexpr float Fringe = .2f; // the lens: the least that can be felt
     AMartRaccoon(const FObjectInitializer& Init);
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Why) override;
@@ -177,7 +179,6 @@ private:
     FVector Head = FVector::ZeroVector, HeadSpeed = FVector::ZeroVector, Foot = FVector::ZeroVector, FootSpeed = FVector::ZeroVector; // the two ends of a body on a chain
     FRotator Aim = FRotator::ZeroRotator;
     FQuat Sway = FQuat::Identity;
-    static constexpr float Fringe = .2f; // the lens: the least that can be felt
     UPROPERTY() TObjectPtr<USpotLightComponent> Torch; // the hot middle
     UPROPERTY() TObjectPtr<USpotLightComponent> Spill; // and the weak edge around it
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;

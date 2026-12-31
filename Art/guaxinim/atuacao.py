@@ -15,10 +15,10 @@ R3 = lambda x=0, y=0, z=0: rot('z', z)@rot('y', y)@rot('x', x)
 def fora_da_roupa(G, alvo):                         # o moletom da prancha e mais cheio na frente: mao que cairia dentro dele avanca ate encostar
     from bichos import torso
     p = (np.linalg.inv(G)@np.r_[np.float64(alvo), 1])[:3]; q = np.repeat(p[None], 40, 0); q[:, 1] -= np.arange(40)*.005; d = torso((q-[0, 0, .25*(GV.AL-1)]).astype(np.float32)); k = int(np.argmax(d > .045)) if p[1] < .02 and d[0] <= .045 and (d > .045).any() else 0; return (G@np.r_[q[k], 1])[:3]
-def braco(P, l, alvo, polo=None, mao=None):         # punho em alvo (mundo); cotovelo para polo; mao = (para onde os dedos apontam, para onde a palma olha)
-    s = 1 if l == 'E' else -1; polo = (s*.8, .5, -.5) if polo is None else polo; M = matrizes(B, P); G = M[IX['peito']]; a, b, c = (np.float64(B[n+l][1]) for n in ('braco', 'antebraco', 'mao')); alvo = fora_da_roupa(G, alvo); S = (G@np.r_[a, 1])[:3]; u, v = b-a, c-b; l1, l2 = ln(u), ln(v); t = np.float64(alvo)-S; r = ln(t); mx = (l1+l2)*.985; braco.falta = max(braco.falta, r-mx); q = float(np.clip(r, abs(l1-l2)+.03, mx)); e = t/r
+def braco(P, l, alvo, polo=None, mao=None, ombro=O):         # punho em alvo (mundo); cotovelo para polo; ombro = quanto a omoplata avanca; mao = (para onde os dedos apontam, para onde a palma olha)
+    s = 1 if l == 'E' else -1; polo = (s*.8, .5, -.5) if polo is None else polo; M = matrizes(B, P); G = M[IX['peito']]; a, b, c = (np.float64(B[n+l][1]) for n in ('braco', 'antebraco', 'mao')); alvo = fora_da_roupa(G, alvo); S = (G@np.r_[a+ombro, 1])[:3]; u, v = b-a, c-b; l1, l2 = ln(u), ln(v); t = np.float64(alvo)-S; r = ln(t); mx = (l1+l2)*.985; braco.falta = max(braco.falta, r-mx); q = float(np.clip(r, abs(l1-l2)+.03, mx)); e = t/r
     h = np.float64(polo); h = un((h-e*(h@e))[None])[0]; x = (l1*l1+q*q-l2*l2)/(2*q); J = e*x+h*np.sqrt(max(l1*l1-x*x, 1e-6)); n0 = np.cross(u, v); n1 = np.cross(J, e*q-J); G1 = eixos(J, n1)@eixos(u, n0).T; G2 = eixos(e*q-J, n1)@eixos(v, n0).T
-    P['braco'+l] = (G[:3, :3].T@G1, O); P['antebraco'+l] = (G1.T@G2, O); d0 = np.float64(B['mao'+l][2])-c; P['mao'+l] = (G2.T@eixos(*mao)@eixos(d0, (-s, 0, 0)).T, O) if mao else (np.eye(3), O); return P
+    P['braco'+l] = (G[:3, :3].T@G1, tuple(ombro)); P['antebraco'+l] = (G1.T@G2, O); d0 = np.float64(B['mao'+l][2])-c; P['mao'+l] = (G2.T@eixos(*mao)@eixos(d0, (-s, 0, 0)).T, O) if mao else (np.eye(3), O); return P
 braco.falta = 0.
 def pose(q=O, dq=O, col=O, pei=O, cab=O, bico=0, E=None, D=None, rabo=O):   # angulos (x frente/baixo, y tomba, z vira para +X); E e D = (alvo, cotovelo, mao) ou angulos soltos
     P = dict(quadril=(R3(*q), tuple(dq)), coluna=(R3(*col), O), peito=(R3(*pei), O), cabeca=(R3(*cab), O), queixo=(rot('x', bico), O))

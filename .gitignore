@@ -7,3 +7,4 @@ DerivedDataCache/
 *.VC.db
 Modelos/
 __pycache__/
+*.mp4

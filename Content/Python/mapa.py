@@ -88,6 +88,15 @@ def montar():
         ML.connect_material_expressions(vc, '', cu, 'C'); ML.connect_material_expressions(tin, '', cu, 'T'); ML.connect_material_property(cu, '', P.MP_BASE_COLOR)
         ru = no(unreal.MaterialExpressionConstant, 500); ru.set_editor_property('r', .55); ML.connect_material_property(ru, '', P.MP_ROUGHNESS); pelo.set_editor_property('used_with_skeletal_mesh', True); ML.recompile_material(pelo); E.save_loaded_asset(pelo)
     pend = importar('Pendurado'); promo = importar('Promotora')
+    # as seis criaturas: cada slot com o seu material. O MartStage acha malha e clipes pelo nome da pasta. O Carrinho fechado tem de ser igual ao comum: ferro e plastico dele sao os da loja
+    bri, cou, tec = material('M_HM_BichoBrilho', None, .08), material('M_HM_BichoCouro', None, .42), material('M_HM_BichoTecido', None, .8); novos = []
+    for nome in ('Vigia', 'Caixa', 'Carrinho', 'Faxineiro', 'Repositor', 'Ninhada'):
+        if not os.path.exists(os.path.join(RAIZ, 'Modelos', nome + '.glb')): unreal.log_warning('MONSTRO %s: falta o GLB' % nome); continue
+        l = importar(nome); m = pe_(l); novos.append(l); por_slot = {'carne': pele, 'dente': bri, 'olho': bri, 'luz': mats['luz'], 'molhado': bri, 'tecido': tec, 'couro': cou, 'papel': tec, **({'molhado': mats['cor'], 'couro': mats['cor']} if nome == 'Carrinho' else {})}
+        partes = unreal.Array(unreal.SkeletalMaterial)
+        for q in m.get_editor_property('materials'):
+            s = str(q.get_editor_property('material_slot_name')).lower() + (q.material_interface.get_name().lower() if q.material_interface else ''); k = q.copy(); k.set_editor_property('material_interface', next((x for n, x in por_slot.items() if n in s), pele)); partes.append(k)
+        m.set_editor_property('materials', partes); E.save_loaded_asset(m, False); unreal.log('MONSTRO %s: %d partes, clipes %s' % (nome, len(partes), sorted(a.get_name() for a in l if isinstance(a, unreal.AnimSequence))))
     S = {}
     for a in loja + importar('Lanterna') + importar('Corrente'):
         if not isinstance(a, unreal.StaticMesh): continue
@@ -250,6 +259,19 @@ def montar():
             n = m.get_name().replace('SM_', '')
             for i, sm in enumerate(m.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); m.set_material(i, translucido('M_FL_Vidro', vidro_) if 'Vidro' in n else translucido('M_FL_Ceu', ceu_(acha('laca'))) if n == 'PatioCeu' else asfalto_ if n == 'PatioChao' else next((x for k, x in mf.items() if k in s), mats['cor']))
             E.save_loaded_asset(m); FS[n] = m
+    # o oco da arvore (oco.py): as figuras vem num PNG com o conteudo no nome, porque a Unreal guarda a textura velha quando o nome nao muda
+    pngs = [f[:-4] for f in os.listdir(os.path.join(RAIZ, 'Modelos')) if f.startswith('OcoFiguras_') and f.endswith('.png')]
+    if not pngs or not os.path.exists(os.path.join(RAIZ, 'Modelos', 'Oco.glb')): raise RuntimeError('FALTA Oco.glb ou OcoFiguras_*.png em Modelos')
+    png = max(pngs, key=lambda f: os.path.getmtime(os.path.join(RAIZ, 'Modelos', f + '.png'))); mo_ = dict(mats, placa=material('M_' + png, next(q for q in importar(png, 'png') if isinstance(q, unreal.Texture2D)), .8))
+    for m in importar('Oco'):
+        if not isinstance(m, unreal.StaticMesh): continue
+        n = m.get_name().replace('SM_', '')
+        for i, sm in enumerate(m.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); m.set_material(i, next((x for k, x in mo_.items() if k in s), mats['cor']))
+        if n == 'OcoChuva':   # translucido nao desenha com Nanite; o risco que cai e o mesmo da tela inicial, que titulo.py cria
+            z = m.get_editor_property('nanite_settings'); z.set_editor_property('enabled', False); m.set_editor_property('nanite_settings', z)
+            if E.does_asset_exist('/Game/Materiais/M_TI_Chuva1'): m.set_material(0, E.load_asset('/Game/Materiais/M_TI_Chuva1'))
+            else: m.set_material(0, translucido('M_FL_Vidro', vidro_)); unreal.log_warning('OCO chuva sem M_TI_Chuva1: rode mapa.py outra vez')
+        E.save_loaded_asset(m); FS[n] = m
     unreal.log('FILME pecas %s' % sorted(FS))
     a = A.spawn_actor_from_class(cena, V(0, 0, 0)); a.set_actor_label('MartStage'); a.set_editor_property('pieces', list(FS.values())); a.set_editor_property('piece_names', list(FS))
     for k, v in dict(breeds=[pe_(l) for l in bichos], paws=patas, furs=fios_, hair=material_pelo(), noises=list(barulho.values()), noise_names=extra, raccoon=next(m for m in gua if isinstance(m, unreal.SkeletalMesh)), clips=[a for _, a in cl], clip_names=[n for n, _ in cl], cage_door=S['JaulaPorta'], cart=S['Carrinho'], torch=S['Lanterna'], lantern=S['LanternaMao'], shine=translucido('M_HM_OlhoBicho', olho_), water=translucido('M_HM_Agua', agua), locker=S['Armario'], locker_door=S['ArmarioPorta'], carton=S['CaixaPapelao'], breath=som['Respiro'], thud=som['Baque'], clang=som['Lata'], chime=som['Chamada'], badges=fotos_, logo=figura('MenuLogo'), studio=figura('MenuGateon'), chain_link=S.get('Elo'), shackle=S.get('Algema'), coil=S.get('RoloCorrente'), paper=figura('MenuCupom'), icons=[figura('MenuIcone%d' % i) for i in range(6)], wardrobe=[vest[n] for n in ('SM_TiBone', 'SM_TiOculos', 'SM_TiFones')], cards=[figura('MenuModo%d' % i) for i in range(4)], food=[S[n] for n in sorted(S) if n.startswith('Item')], kit=S['Kit'], fuse=S['Fusivel'], door=S['Portas'], butcher=next(m for m in aco if isinstance(m, unreal.SkeletalMesh)), whistle=som['Assobio'], scrape=som['Arrasto'], fiscal=next(m for m in fis if isinstance(m, unreal.SkeletalMesh)), skin=pele, coat=pelo, promoter=pe_(promo), dangler=pe_(pend), slat=cubo, stain=S['Poca'], sign=S['Cavalete'], plastic=translucido('M_HM_PlasticoEscuro', plastico), cloud=E.load_asset('/Engine/BasicShapes/Sphere'), mist=translucido('M_HM_Vapor3', bafo), mannequin=next(m for m in man if isinstance(m, unreal.SkeletalMesh)), ambience=som['Ambiente'], chase=som['Perseguicao'], scream=som['Grito'], step=som['Passo'], pick=som['Pega']).items(): a.set_editor_property(k, v)
@@ -279,7 +301,7 @@ def montar():
             if p.get('etiqueta'): a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE); a.set_editor_property('tags', [p['etiqueta']])   # RuaAnda, PortaAut0...
             if str(p.get('etiqueta')).startswith('PortaAut') and 'SM_PortaAutVidro' in TS:   # a lamina de vidro anda com a folha
                 q = pas(A.spawn_actor_from_object(TS['SM_PortaAutVidro'], em(p['pos'])), 'VidroDaPorta'); q.set_actor_rotation(R(p['yaw']), False); q.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE); q.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); q.attach_to_actor(a, '', unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
-            if p['peca'] in ('SM_PatioCeu', 'SM_RuaFundo'): a.static_mesh_component.set_cast_shadow(False)
+            if p['peca'] in ('SM_PatioCeu', 'SM_RuaFundo', 'SM_OcoMata', 'SM_OcoMataVan', 'SM_OcoChuva'): a.static_mesh_component.set_cast_shadow(False)
         for p in c['personagens']:
             q = quem[p['quem']]; q = 1 if nome == 'Dom' and q == 7 else q; a = pas(A.spawn_actor_from_object(pe(dom if q == 6 else bichos[1] if p['quem'] == 'Filhote1' else gua), em(p['pos'])), p['quem']); a.set_actor_rotation(R(p['yaw']), False); a.set_actor_scale3d(V(p['escala'], p['escala'], p['escala'])); a.set_editor_property('tags', ['Elenco'] + (['DomGuaxin'] if q == 6 else []) + [str(q)])
         for p in c['luzes']: a = pas(ponto(*em(p['pos']).to_tuple(), p['cor'], p['forca_relativa']*(400 if nome in ('Rua', 'Patio') else 40), 2400 if nome in ('Rua', 'Patio') else 700, p['nome'] in ('PreenchimentoCamera', 'ChaveDom', 'Vela')), p['nome']); a.point_light_component.set_editor_property('source_radius', p['raio'])
@@ -289,7 +311,7 @@ def montar():
     for n, p, r in (('Entrada', (-150, 1540, 175), R(-74, -2)), ('Acougue', (-560, -560, 150), R(-118, 2)), ('Sala', (-1322, -722, 175), R(-128, -8)), ('SalaFora', (-760, -780, 150), R(-174, 1)), ('Corredor', (-1470, 1050, 120), R(-83, 2)), ('CamaraFria', (1120, 640, 95), R(-28, 2)), ('Dentro', (1350, 640, 85), R(-62, 2)), ('Planta', (0, 2050, 1500), R(-90, -47))): a = A.spawn_actor_from_class(unreal.CameraActor, V(*p)); a.set_actor_rotation(r, False); a.set_actor_label('Cam_' + n); a.camera_component.set_field_of_view(78); a.set_folder_path('Cameras'); cams.append((n, a))
     # versoes leves dos personagens para longe da camera (so refaz quando o modelo muda)
     SK = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
-    for l in (*bichos, fis, aco, man, promo, dom, pend):
+    for l in (*bichos, fis, aco, man, promo, dom, pend, *novos):
         m = pe(l)
         if SK.get_lod_count(m) < 3: unreal.log('LOD %s %s' % (m.get_name(), SK.regenerate_lod(m, 3, False, False))); E.save_loaded_asset(m)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(V(30, 1290, 150), R(-91, -3)); A.set_selected_level_actors([]); L.editor_set_game_view(True); L.save_current_level(); unreal.log('MAPA OK atores=%d' % len(A.get_all_level_actors())); fotos(cams)

@@ -19,6 +19,11 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "MediaPlayer.h"
+#include "MediaSoundComponent.h"
+#include "MediaTexture.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Sound/SoundBase.h"
 
 using deubicho::EPlace; using deubicho::FCut; using deubicho::FPut; using deubicho::FSay; using deubicho::FCard; using deubicho::FSpot;
@@ -37,9 +42,18 @@ AMartFilm* AMartFilm::Roll(UWorld* World, AMartStage* InStage, int32 Which, int3
     auto* F = World && InStage ? World->SpawnActor<AMartFilm>() : nullptr;
     if (!F) return nullptr;
     F->Stage = InStage;
-    F->bV4 = Which == Overture;
+    if (Which == Video) {
+        if (F->Project()) return F;
+        F->Destroy();
+        return nullptr;
+    }
+    F->bInside = Which == Inside;
+    F->bV4 = Which == Overture || F->bInside;
     F->Reel = F->bV4 ? deubicho::V4::Film() : Which == Zero ? deubicho::EpisodeZero() : Which == Escape ? deubicho::TheEscape(HomeMask, bSeen, Crew) : Which == Home ? deubicho::TheReturn() : Which == Hook ? deubicho::TheHook() : deubicho::TheEntrance();
     if (Which == ShortEntrance) for (const auto& C : F->Reel.cuts) if (C.place == EPlace::Store) { F->Clock = F->Last = C.start; break; } // the walk was seen once already
+    if (F->bInside) F->Clock = F->Last = deubicho::V4::Split - .001f;
+    else if (F->bV4) while (F->Reel.cuts.back().start > deubicho::V4::Split - .01f) F->Reel.cuts.pop_back();
+    InStage->bFilming = F->bV4;
     F->Lens = World->SpawnActor<ACameraActor>();
     F->Lens->GetCameraComponent()->SetConstraintAspectRatio(false);
     for (int32 i = 0; i < 5; ++i) {
@@ -89,12 +103,63 @@ AMartFilm* AMartFilm::Roll(UWorld* World, AMartStage* InStage, int32 Which, int3
     return F;
 }
 
+// The opening is the author's own film. Player, texture and sound are made here: there is no asset to import.
+bool AMartFilm::Project() {
+    const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Movies")), Path = Folder / TEXT("Abertura.mp4");
+    if (!FPaths::FileExists(Path)) { UE_LOG(LogTemp, Warning, TEXT("ABERTURA: falta %s, direto para o patio"), *Path); return false; }
+    TArray<uint8> Bytes;
+    if (FFileHelper::LoadFileToArray(Bytes, *(Folder / TEXT("Abertura.srt")), FILEREAD_Silent)) Subs = deubicho::ReadSrt(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num()));
+    Player = NewObject<UMediaPlayer>(this);
+    Player->PlayOnOpen = true;
+    Player->SetLooping(false);
+    Screen = NewObject<UMediaTexture>(this);
+    Screen->AutoClear = true;
+    Screen->ClearColor = FLinearColor::Black;
+    Screen->SetMediaPlayer(Player);
+    Screen->UpdateResource();
+    Sound = NewObject<UMediaSoundComponent>(this); // the volume of the game is of the whole device, so this one obeys it too
+    Sound->bAllowSpatialization = false;
+    Sound->SetMediaPlayer(Player);
+    Sound->SetupAttachment(GetRootComponent());
+    Sound->RegisterComponent();
+    if (!Sound->IsPlaying()) Sound->Start();
+    Stage->Quiet(true);
+    if (Player->OpenFile(Path)) return true;
+    UE_LOG(LogTemp, Warning, TEXT("ABERTURA: o video nao abre, direto para o patio"));
+    return false;
+}
+
+void AMartFilm::Run(float Dt) {
+    if (bOver) return;
+    if (auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->GetPawn() && PC->GetViewTarget() != PC->GetPawn()) PC->SetViewTarget(PC->GetPawn()); // the car park is ready under the picture
+    const float At = float(Player->GetTime().GetTotalSeconds());
+    if (At > Clock) { Clock = At; Stuck = 0; } else Stuck += FMath::Min(Dt, .1f);
+    const float Whole = float(Player->GetDuration().GetTotalSeconds());
+    if (Clock > 0 && ((Whole > 0 && Clock >= Whole - .05f) || (!Player->IsPlaying() && !Player->IsBuffering()))) { bOver = true; return; } // it came to its end
+    if (!Player->HasError() && Stuck < 3) return;
+    UE_LOG(LogTemp, Warning, TEXT("ABERTURA: o video parou em %.1f s, direto para o patio"), Clock);
+    bOver = true;
+}
+
+UMediaTexture* AMartFilm::Picture() const { return Screen; }
+FString AMartFilm::Caption() const {
+    for (const auto& S : Subs) if (Clock >= S.from && Clock < S.until) return UTF8_TO_TCHAR(S.text.c_str());
+    return FString();
+}
+
 void AMartFilm::EndPlay(const EEndPlayReason::Type Why) {
+    if (Player) { // it touched nothing of the stage
+        Player->Close();
+        if (Stage) Stage->Quiet(false);
+        Super::EndPlay(Why);
+        return;
+    }
     Hush();
     if (Tune) Tune->FadeOut(1, 0);
     for (AActor* A : Hidden) if (IsValid(A)) A->SetActorHiddenInGame(false);
     for (int32 i = 0; i < Road.Num(); ++i) if (IsValid(Road[i])) { FVector P = Road[i]->GetActorLocation(); P.Y = RoadAt[i]; Road[i]->SetActorLocation(P); }
-    if (Stage) Stage->Power(true);
+    if (Stage) { Stage->Power(true); Stage->Staged = -1; Stage->bFilming = false; }
+    if (auto* PC = GetWorld()->GetFirstPlayerController()) PC->HiddenActors.Empty();
     if (IsValid(Lens)) Lens->Destroy();
     Super::EndPlay(Why);
 }
@@ -104,7 +169,7 @@ UStaticMeshComponent* AMartFilm::Piece(AActor* Owner, const AMartStage* From, FN
     P->SetupAttachment(Parent);
     P->SetMobility(EComponentMobility::Movable);
     UStaticMesh* Mesh = From->Set(Name);
-    if (!Mesh) Mesh = Name == TEXT("Carrinho") ? From->Cart.Get() : Name == TEXT("LanternaMao") ? From->Lantern.Get() : nullptr;
+    if (!Mesh) Mesh = Name == TEXT("Carrinho") ? From->Cart.Get() : Name == TEXT("LanternaMao") ? From->Lantern.Get() : Name == TEXT("CaixaPapelao") ? From->Carton.Get() : nullptr;
     if (Mesh) P->SetStaticMesh(Mesh);
     else UE_LOG(LogTemp, Warning, TEXT("FILME sem a peca %s"), *Name.ToString());
     P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -336,6 +401,11 @@ void AMartFilm::Arrange4(EPlace Place) {
     }
     for (const auto& [Name, C] : Props) if (C && C->GetAttachParent() == GetRootComponent() && !Out.Contains(C) && !C->bHiddenInGame) C->SetHiddenInGame(true, true); // what hangs from the van goes with it
     if (Place == EPlace::Street) Drive4();
+    if (Place == EPlace::Store) Stage->Stagehand(Film4::Level(Film4::Door, Clock));
+    if (auto* PC = GetWorld()->GetFirstPlayerController()) { // the ones who play stand in the same car park
+        PC->HiddenActors.Reset();
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) PC->HiddenActors.Add(*It);
+    }
 }
 
 void AMartFilm::Light4(EPlace Place) {
@@ -425,7 +495,7 @@ void AMartFilm::Cues() {
             auto* C = S ? UGameplayStatics::SpawnSound2D(this, S, Q.volume) : nullptr;
             if (!Q.music) { Beds.Add(C); continue; }
             if (Tune) Tune->FadeOut(S ? .8f : .08f, 0);
-            if (!S) Hush();
+            if (!S && !bV4) Hush(); // the opening says music and means music: the rain goes on
             Tune = C;
         } else if (S) UGameplayStatics::PlaySound2D(this, S, Q.volume);
         else UE_LOG(LogTemp, Warning, TEXT("FILME sem o som %hs"), Q.name);
@@ -457,6 +527,7 @@ const FSay* AMartFilm::Line() const {
 
 void AMartFilm::Tick(float Dt) {
     Super::Tick(Dt);
+    if (Player) { Run(Dt); return; }
     if (!Stage || !Lens || Done()) return;
     Clock = FMath::Min(Clock + FMath::Min(Dt, .1f), Reel.Length()); // a hitch does not eat a line
     const int32 C = Reel.At(Clock);
@@ -466,7 +537,7 @@ void AMartFilm::Tick(float Dt) {
     const auto& Cut = Reel.cuts[C];
     const bool bFresh = C != Shown;
     if (bFresh) {
-        if (Shown < 0 || Reel.cuts[Shown].place != Cut.place) { Hush(); if (!bV4) Stage->Power(Cut.place != EPlace::Store); }
+        if (Shown < 0 || Reel.cuts[Shown].place != Cut.place) { Hush(); if (!bV4) Stage->Power(Cut.place != EPlace::Store); if (bInside) if (USoundBase* Rain = Stage->Noise(TEXT("ChuvaLeve"))) Beds.Add(UGameplayStatics::SpawnSound2D(this, Rain, .4f)); }
         Shown = C;
         if (PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
     }

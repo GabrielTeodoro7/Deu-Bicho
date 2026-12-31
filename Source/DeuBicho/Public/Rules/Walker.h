@@ -32,12 +32,17 @@ struct Walker {
   static bool Wide(const Dock::FFloor& f,Point a,Point b) {
     if (Gap(a,b)>2400) return false; // no aisle is worth measuring farther than this
     const int n=1+int(Gap(a,b)/20);
-    int was[4];
-    for (int i=0;i<=n;++i) for (int k=0;k<4;++k) {
-      const Point p{a.x+(b.x-a.x)*i/n+(k%2?42:-42),a.y+(b.y-a.y)*i/n+(k/2?42:-42)};
-      const int c=CellAt(p);
-      if (!f.Open(c) || (i && f.Barred(was[k],c)) || (k && f.Barred(was[k-1],c)) || (k>1 && f.Barred(was[k-2],c))) return false;
-      was[k]=c;
+    int was[4]={-1,-1,-1,-1};
+    for (int i=0;i<=n;++i) {
+      const double x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;
+      int here[4];
+      for (int k=0;k<4;++k) here[k]=CellAt({x+(k%2?42:-42),y+(k/2?42:-42)});
+      if (i && std::equal(here,here+4,was)) continue; // same four cells as the step before
+      for (int k=0;k<4;++k) {
+        const int c=here[k];
+        if (!f.Open(c) || (i && f.Barred(was[k],c)) || (k && f.Barred(was[k-1],c)) || (k>1 && f.Barred(was[k-2],c))) return false;
+        was[k]=c;
+      }
     }
     return true;
   }

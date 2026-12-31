@@ -5,12 +5,14 @@ import json, math, pathlib, sys
 R = pathlib.Path(__file__).resolve().parent.parent
 QUEM = ('Bandit', 'Chonky', 'Sneaky', 'Sparky', 'Fiscal'); LUGAR = ('Kitchen', 'Street', 'Yard', 'Store')
 UMAVEZ = set('Joelhos Congelar OlharTras AbrirPorta MaoCentro Acenar AjustarMochila Alongar Apontar BaterLanterna Beliscar Comemorar EmpurrarMala Espiar LevantarMao Negar Sacolejo Cair Levantar Apanhar Pegar'.split())      # o mesmo de animatic.py
+EMENDA = '9.3'                                            # a abertura para antes deste plano; ele e o resto tocam quando os quatro chegam a porta
 PASSO = dict(Andar=150, Correr=420, Furtivo=80); FACES = 'Neutro Feliz Triste Medo Panico Vergonha Raiva Desconfiada Fome Surpresa Alivio Sono Choro Culpa Comemora'.split()
 def n(x): s = ('%.3f' % x).rstrip('0').rstrip('.'); s = '0' if s in ('-0', '') else s; return s+'f' if '.' in s else s
 t_ = lambda s: '"%s"' % s.replace('\\', '\\\\').replace('"', '\\"')
 j = json.loads((R/'Art/cinema/v4.json').read_text(encoding='utf-8'))
-cortes, falas, sons, cartoes, foco, anda, faz, rosto, olha, coisa, brilho, loja, ganho = ([] for _ in range(13)); T = 0.
+cortes, falas, sons, cartoes, foco, anda, faz, rosto, olha, coisa, brilho, loja, ganho, porta = ([] for _ in range(14)); T = corta = 0.
 for k, p in enumerate(j['planos']):
+    corta = T if p['id'] == EMENDA else corta; porta += ['%s,%s' % (n(T+a), n(b)) for a, b in p.get('portas') or [[0, 0]]]
     L, D = p['lugar'], p['dura']; F = T+D; preto = L == 'Black'; X = 200. if L == 'Store' else 0.      # o mercado grande comeca em X 20000
     cm = lambda q, x=X: [(v+(x if i == 0 else 0))*100 for i, v in enumerate(list(q)+[0]*(3-len(q)))]; v3 = lambda q: '{%s}' % ','.join(map(n, q)); c = p['camera']
     cortes.append('%s,%s,EPlace::%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s' % (n(T), n(D), 'Kitchen' if preto else L, *(v3(cm(c[q])) for q in ('pos', 'pos_fim', 'mira', 'mira_fim')), n(c['fov_h']), n(c['fov_h']), n(c.get('treme', 0)), 'true' if preto else 'false', 'false' if c.get('suaviza') == 'reta' else 'true'))
@@ -57,12 +59,13 @@ o = '\n'.join(['#pragma once', '// Written by Tools/cinema_tabela.py out of Art/
  'struct FGaze { float at; int who,at_who; FSpot at_spot; }; // at_who: a hero, -1 nothing, -2 the spot',
  'struct FThing { float at,until; const char* prop; int who; const char* bone; FSpot from,to; float yaw,yaw2,over,arc; bool brakes; float lay,lay2; FSpot turn; }; // with a bone: in that hand, from is cm off it (side, up, front)',
  'struct FGlow { float at,until; FSpot spot,colour; float reach; };', 'struct FLevel { float at,value; };',
- lista('FCut4', 'Cuts', cortes), lista('FFocus', 'Focus', foco), lista('FStep', 'Steps', s_(anda)), lista('FDeed', 'Deeds', s_(faz)), lista('FLook', 'Looks', s_(rosto)), lista('FGaze', 'Gazes', s_(olha)), lista('FThing', 'Things', s_(coisa)), lista('FGlow', 'Glows', brilho), lista('FLevel', 'Shop', loja), lista('FLevel', 'Gain', ganho),
+ lista('FCut4', 'Cuts', cortes), lista('FFocus', 'Focus', foco), lista('FStep', 'Steps', s_(anda)), lista('FDeed', 'Deeds', s_(faz)), lista('FLook', 'Looks', s_(rosto)), lista('FGaze', 'Gazes', s_(olha)), lista('FThing', 'Things', s_(coisa)), lista('FGlow', 'Glows', brilho), lista('FLevel', 'Shop', loja), lista('FLevel', 'Gain', ganho), lista('FLevel', 'Door', porta), 'inline constexpr float Split=%s; // the opening stops here, in the car park. The rest plays when the four are at the door' % n(corta),
  'struct FSay4 { float at; int who; const char* text; };', lista('FSay4', 'Says', falas), lista('FCue', 'Cues', s_(sons)), lista('FCard', 'Cards', cartoes),
  '// What the player of the other films already knows how to do.', 'inline FFilm Film() {', '  FFilm f;', '  for (const auto& c:Cuts) f.cuts.push_back({c.start,c.length,c.place,c.from,c.to,c.look,c.look2,c.fov,c.fov2,c.roll,c.shake,c.dark,false});',
  '  for (const auto& s:Says) f.says.push_back({s.at,s.who,s.text,EMood::Says});', '  for (const auto& c:Cues) f.cues.push_back(c);', '  for (const auto& c:Cards) f.cards.push_back(c);', '  return f;', '}',
  '// Between two marks in a straight line; marks closer than a tenth of a second are a cut or a flicker and stay as they are.', 'template <int N> inline float Level(const FLevel (&l)[N],float t) { int i=0; while (i+1<N && l[i+1].at<=t) ++i; if (i+1>=N || l[i+1].at-l[i].at<.1f || l[i+1].value==l[i].value) return l[i].value; int c=0; for (const auto& k:Cuts) if (k.start>l[i].at+.001f && k.start<=l[i+1].at+.001f) ++c; return c ? l[i].value : l[i].value+(l[i+1].value-l[i].value)*(t-l[i].at)/(l[i+1].at-l[i].at); }',
  '} }', ''])
+assert corta, 'sem o plano da emenda: '+EMENDA
 alvo = R/'Source/DeuBicho/Public/Rules/V4.h'
 if '--confere' in sys.argv: sys.exit(0 if alvo.exists() and alvo.read_text(encoding='utf-8') == o else 'V4.h nao bate com o JSON: rode python3 Tools/cinema_tabela.py')
 alvo.write_text(o, encoding='utf-8'); print(alvo, len(o), 'bytes', round(T, 2), 's', len(cortes), 'planos')

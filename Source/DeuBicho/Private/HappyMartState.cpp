@@ -195,10 +195,15 @@ void AHappyMartState::Tick(float DeltaSeconds) {
     for (int32 i=0;i<Slots.Num();++i)
         if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
     if (Parading>0) { // the rehearsal of Bicho
-        Parading-=DeltaSeconds;
-        if (View.Beasts.Num()) View.Beasts[0].Act=Parading>0 ? uint8(FMath::Clamp(1+int32((21-Parading)/3),1,7)) : 0;
+        Parading-=DeltaSeconds; // while it lasts Publish leaves the others out
+        if (View.Beasts.Num()) View.Beasts[0].Act=Parading>0 ? uint8(FMath::Clamp(1+int32((20-Parading)/4),1,5)) : 0;
     }
-    if (!Mission.Begun()) { Gather(DeltaSeconds); Mission.Tick(DeltaSeconds); Publish(); return; }
+    if (!Mission.Begun()) {
+        Gather(DeltaSeconds);
+        Mission.Tick(DeltaSeconds);
+        Publish();
+        return;
+    }
     Glance();
     Haunt(DeltaSeconds);
     for (int32 i=0;i<Mission.State().Humans;++i) {
@@ -250,7 +255,10 @@ void AHappyMartState::Gather(float Dt) {
     Talk.Age(Dt);
     if (const int32 Said=Talk.Tick(Dt,Cast4,Mission.Counting() ? deubicho::ETopic::Ready : deubicho::ETopic::Any); Said>=0) Chat(uint8(Said));
 }
-void AHappyMartState::Chat_Implementation(uint8 Which) { AMartYard::Converse(this,Which); }
+void AHappyMartState::Chat_Implementation(uint8 Which) {
+    if (const auto* PC=Cast<AMartController>(GetWorld()->GetFirstPlayerController()); PC && PC->Movie) return; // he is still at the pictures
+    AMartYard::Converse(this,Which);
+}
 void AMartController::ServerGesture_Implementation(uint8 Which) {
     const auto* GS=GetWorld()->GetGameState<AHappyMartState>();
     if (auto* R=GetPawn<AMartRaccoon>(); R && GS && GS->View.bWaiting && Which<AMartYard::Gestures) R->ShowPose(AMartYard::GestureClip(Which));
@@ -511,7 +519,7 @@ void AHappyMartState::Parade(int32 Which,const FVector& Where,float Yaw) {
     B.At=AMartStage::Rules(Where);
     B.Yaw=Yaw;
     View.Beasts={B}; // nobody there for one tick: then he comes in
-    Parading=21;
+    Parading=20;
 }
 void AMartController::Presagio(int32 What) {
 #if !UE_BUILD_SHIPPING
@@ -591,6 +599,16 @@ void AHappyMartState::Glance() {
         }
     }
     Mission.Shine(bShone);
+    for (int32 k=0;k<deubicho::Beasts;++k) if (const auto& Kind=Mission.Of(k); Kind.Here()) {
+        const FVector Body=AMartStage::World(Kind.body.x,Kind.body.y)+FVector(0,0,30);
+        bool bOn=false;
+        for (int32 i=0;i<Mission.State().Humans && !bOn;++i) {
+            const auto* R=Hero(i);
+            FHitResult Hit;
+            bOn=R && R->bLamp && R->Lights(Body) && FVector::Dist(R->EyeAt(),Body)<900 && !GetWorld()->LineTraceSingleByObjectType(Hit,R->EyeAt(),Body,FCollisionObjectQueryParams(ECC_WorldStatic));
+        }
+        Mission.ShineOn(k,bOn);
+    }
 }
 
 // The pawn moves the crew member while it can walk. Otherwise the rules move the pawn.
@@ -605,6 +623,11 @@ void AHappyMartState::Drive(int32 Index) {
     const auto P=Mission.Stands(Index);
     const FVector Home=AMartStage::World(P.x,P.y)+FVector(0,0,R->GetDefaultHalfHeight()+2);
     const bool bCarried=M.state==ECrewStatus::Carried;
+    if (Mission.HeldBy(Index)>=0) { // in the Cart's teeth: he goes where it goes
+        if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->StopMovementImmediately(); R->GetCharacterMovement()->DisableMovement(); }
+        R->SetActorLocation(Home);
+        return;
+    }
     if (Mission.Cargo()==Index && R->bDriven) Mark(Index,deubicho::EScar::Taken);
     if (Mission.Cargo()==Index) { // the Fiscal's body moves this one, see AMartRaccoon::Tick
         if (R->bDriven) { R->bDriven=false; R->GetCharacterMovement()->DisableMovement(); }
@@ -698,6 +721,8 @@ void AHappyMartState::Publish() {
         V.Gait=float(Mission.Gait(i));
         V.bSwept=Mission.Swept(i);
         V.Climb=float(Mission.Climbing(i));
+        V.HeldBy=Mission.HeldBy(i);
+        V.Listed=float(Mission.Listed(i));
     }
     View.Loot.Reset();
     for (int i=0;i<G.Loot.Count;++i) {
@@ -737,6 +762,26 @@ void AHappyMartState::Publish() {
     View.PromoAct=uint8(Lady.act);
     View.PromoMark=Lady.act==EPromoterAct::Offer && Lady.gap<deubicho::Promoter::Taste ? Lady.mark : -1;
     View.Burp=Mission.Burping();
+    if (Parading<=0) {
+        View.Beasts.Reset();
+        for (int32 k=0;k<deubicho::Beasts;++k) if (const auto& B4=Mission.Of(k); B4.Here()) {
+            auto& V=View.Beasts.AddDefaulted_GetRef();
+            V.Kind=uint8(k);
+            V.Act=uint8(B4.act);
+            V.At=FVector2D(B4.body.x,B4.body.y);
+            V.Yaw=float(FMath::RadiansToDegrees(B4.heading));
+            V.Mark=B4.mark;
+        }
+    }
+    View.Puddles.Reset();
+    for (const int c : Mission.Puddles()) if (c>=0) View.Puddles.Add(c);
+    View.ClockedIn=uint8(Mission.ClockedIn());
+    View.Entry=UTF8_TO_TCHAR(Mission.Entry());
+    const auto& Sick=Mission.Glitched();
+    View.VirusKind=Mission.Infected(Sick.target) ? uint8(Sick.kind) : 0;
+    View.VirusTarget=Sick.target;
+    View.VirusLie=uint8(Sick.lie);
+    View.VirusPower=float(Sick.strength);
     View.Hour=float(Mission.Hour());
     View.Call=uint8(Mission.Call());
     View.CallCell=Mission.CallCell();

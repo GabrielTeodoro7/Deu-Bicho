@@ -278,7 +278,7 @@ def cria(nome, q=1.5, frac=1., nu=False):          # nu: sem roupa nem acessorio
     ra, ci, cb, cc_ = J['iris']; ai = np.degrees(np.arcsin(ra/J['re'])); nt = 128; t = np.linspace(0, 2*np.pi, nt, endpoint=False)
     # cada cor e um anel solto, de cor quase lisa, lado a lado com o vizinho: a reducao de LOD nao mistura as cores nem cruza uma camada na outra. Um fundo escuro por dentro tapa as frestas
     def calota(r0, r1, n, alt): a = np.radians(np.linspace(r0, r1, n))[:, None]; b = np.stack([np.sin(a)*np.cos(t), -np.cos(a)+0*t, np.sin(a)*np.sin(t)], -1); b[0] = b[0] if r0 else b[0]*0+A(0, -1, 0); V, F = grade(b*(J['re']+alt)); return V, F, np.repeat(np.degrees(a[:, 0])/ai, nt), np.tile(t, n)
-    camadas = []; V, F, r_, tt = calota(0, ai*1.15, 6, -.0016); camadas.append((V, F, S_(cb)*np.ones_like(V))); V, F, r_, tt = calota(ai*.985, 112, 26, 0); camadas.append((V, F, mix(S_('ece3d8')*np.ones_like(V), S_('b08d82'), sm(1.0, 2.6, r_)*.6)))
+    camadas = []; V, F, r_, tt = calota(0, ai*1.15, 6, -.0016); camadas.append((V, F, S_(cb)*np.ones_like(V))); V, F, r_, tt = calota(ai*.985, 112, 26, 0); camadas.append((V, F, mix(S_('ece3d8')*np.ones_like(V), S_('5c4540'), sm(1.05, 2.45, r_)*.92)))
     V, F, r_, tt = calota(ai*.815, ai, 4, .0001); camadas.append((V, F, S_(cb)*np.ones_like(V)))
     V, F, r_, tt = calota(ai*.49, ai*.83, 7, .0002); raios = np.interp(tt/(2*np.pi)*64 % 64, np.arange(65), np.r_[np.random.default_rng(4).random(64), .5]); camadas.append((V, F, mix(S_(ci)*np.ones_like(V), S_(cc_), sm(.84, .56, r_)*(.35+.40*raios)*(.75-.25*np.sin(tt)))))
     V, F, r_, tt = calota(0, ai*.50, 7, .0003); camadas.append((V, F, S_('050304')*np.ones_like(V)))

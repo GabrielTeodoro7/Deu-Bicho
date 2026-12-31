@@ -215,9 +215,8 @@ private:
         const int p=open[i];
         if (way.Distance[p]!=far) continue;
         for (const short* n=Dock::FFloor::Ways(p).to;*n>=0;++n) {
-          if (!floor.Step(p,*n)) continue;
           const int cost=toll[*n]+(Dock::FFloor::Ladder(p,*n) ? Dock::LinkCost-1 : 0);
-          if (way.Distance[*n]>=0 && way.Distance[*n]<=far+cost) continue;
+          if ((way.Distance[*n]>=0 && way.Distance[*n]<=far+cost) || !floor.Step(p,*n)) continue; // the cheap question first
           way.Distance[*n]=short(far+cost);
           way.Next[*n]=short(p);
           ring[(far+cost)&127].push_back(*n);
@@ -346,8 +345,9 @@ private:
       case EBuddyOrder::Leave: Set(EBuddyTask::Leave,Reach(HappyMart::Exit) ? HappyMart::Exit : HappyMart::Drop); return;
       case EBuddyOrder::Loot: if (Fetch(g,false)) return; Say(EBuddySay::CantReach); break;
       case EBuddyOrder::Help:
-        if (!lit && Reach(HappyMart::Switch)) { Set(EBuddyTask::Power,HappyMart::Switch); return; }
-        if (lit && !g.Evidence && Reach(HappyMart::Security)) { Set(EBuddyTask::Tape,HappyMart::Security); return; }
+        // Two floors apart: one sees to the light, the others already wait by the tape. If 20 s there bring no light, they go and see.
+        if (!lit && (g.Evidence || Electrician(g) || task==EBuddyTask::Power || (cell==HappyMart::Security && now-stoodAt>400)) && Reach(HappyMart::Switch)) { Set(EBuddyTask::Power,HappyMart::Switch); return; }
+        if (!g.Evidence && Reach(HappyMart::Security)) { Set(EBuddyTask::Tape,HappyMart::Security); return; }
         break;
       case EBuddyOrder::Auto:
         // The dock opens with the power on: one of them sees to it, the others wait there.
@@ -453,9 +453,16 @@ private:
     if (m.Locker(self)>=0) { Set(EBuddyTask::Hide,cell); return true; }
     if (m.Stale(self)) banned[cell]=now+1200; // he knows this one
     if (task==EBuddyTask::Hide && goal>=0 && Reach(goal) && Cover(m,goal)) return true;
-    int best=-1;
-    for (int c:Burrows())
-      if (Reach(c) && Cover(m,c) && (best<0 || way.Distance[c]<way.Distance[best])) best=c;
+    // Whoever has a lower number and is still looking gets the one closest to them, so two never walk to the same.
+    const auto& g=m.State();
+    int spoken[4]={-1,-1,-1,-1},best=-1;
+    const auto closest=[&](const Dock::FRoute& from) {
+      int c=-1;
+      for (int b:Burrows()) if (from.Valid(b) && std::find(spoken,spoken+4,b)==spoken+4 && Cover(m,b) && (c<0 || from.Distance[b]<from.Distance[c])) c=b;
+      return c;
+    };
+    for (int k=0;k<self;++k) if (k!=leader && g.Crew[k].Standing() && !m.Hidden(k)) spoken[k]=closest(m.Map().Route(g.Crew[k].cell));
+    for (int c:Burrows()) if (Reach(c) && std::find(spoken,spoken+4,c)==spoken+4 && Cover(m,c) && (best<0 || way.Distance[c]<way.Distance[best])) best=c;
     if (best<0) return false;
     Set(EBuddyTask::Hide,best);
     return true;
@@ -542,7 +549,7 @@ private:
       case EBuddyTask::Deliver: case EBuddyTask::Leave: if (bag.Carried>0 && cell==HappyMart::Drop) Ask(out,Cmd::Use); break;
       case EBuddyTask::Power: if (!g.Power.powered(C::Lights)) Ask(out,Cmd::Use); else plan=0; break;
       case EBuddyTask::Unlock: Ask(out,Cmd::Use); break;
-      case EBuddyTask::Tape: if (!g.Evidence) Ask(out,Cmd::Use); else plan=0; break;
+      case EBuddyTask::Tape: if (g.Evidence) plan=0; else if (g.Power.powered(C::Cameras)) Ask(out,Cmd::Use); break;
       case EBuddyTask::Fuse: if (m.Spare()==cell) Ask(out,Cmd::Use); else { banned[cell]=now+12000; plan=0; } break;
       case EBuddyTask::Return: Ask(out,Cmd::Return,leader); break;
       case EBuddyTask::Rescue:
@@ -568,8 +575,10 @@ private:
     if (Aware(blind,200) && Walker::Gap(here,blind.at)<700) return EStealthMove::Crouch;
     if (him && gap<(Trait().sneaks ? 900 : 500)) return EStealthMove::Crouch;
     if (task==EBuddyTask::Evade) return cell==goal ? EStealthMove::Crouch : EStealthMove::Walk;
-    if (task==EBuddyTask::Rescue && !Aware(fiscal,120) && !winded && g.Crew[self].stamina.energy()>15 && Dock::Manhattan(cell,goal)>3) return EStealthMove::Run; // out of his hearing, every second counts
+    if ((task==EBuddyTask::Rescue || task==EBuddyTask::Unlock) && !Aware(fiscal,120) && !winded && g.Crew[self].stamina.energy()>15 && Dock::Manhattan(cell,goal)>3) return EStealthMove::Run; // out of his hearing, every second counts
     if (Aware(fiscal,300) || winded || g.Crew[self].stamina.energy()<40) return EStealthMove::Walk;
+    // At his own pace nobody makes up for a ladder or a corner: a short run, until it is beside him again.
+    if (task==EBuddyTask::Follow && Led(g) && way.Distance[goal]>1) return EStealthMove::Run;
     const bool urgent=task==EBuddyTask::Rescue && g.Valid(patient) && way.Distance[goal]>2 &&
       (kind==EBuddyKind::Brave || (g.Crew[patient].Fallen() && g.Crew[patient].expiry<20));
     return urgent ? EStealthMove::Run : EStealthMove::Walk;
