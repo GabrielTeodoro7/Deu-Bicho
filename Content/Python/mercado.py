@@ -14,7 +14,7 @@ def ler(raiz):
 # nome, andar, celulas, bordas com cortina (celula, 'N' 'S' 'L' 'O'), onde fica o ninho e o giro dele, o que esta escrito na parede
 # ================================================================ TOM: tudo o que clareia ou escurece a loja esta aqui. Mudou um numero, rode py mapa.py: os materiais trocam de nome sozinhos
 # A exposicao, a vinheta e a lanterna sao do jogo (C++). Escureca de um lado so.
-TOM = dict(gasto=5, subsolo=1.7, 
+TOM = dict(gasto=6, subsolo=2.4, 
     luar=2.6,                                           # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
     luar_predio=4.0,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
     luar_patio=1.5, placas=3.4,                        # asfalto; brilho das placas
