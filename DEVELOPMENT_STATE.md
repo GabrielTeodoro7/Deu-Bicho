@@ -14,6 +14,7 @@ Visto no editor da 5.9, sozinho, com filme:
 - Filme de abertura do começo ao fim com legenda (`Cinema 8`); captura com rosto, arrasto e jaula; primeira aparição do Fiscal 120 s depois de as portas travarem.
 - O Fiscal dormia na loja **visível** durante a abertura. Agora `View.bAlone` esconde ele e zera o medo.
 - Mão nova com a lanterna (`Art/guaxinim/mao.py`), física em `Rules/Grip.h` (`GripHarness`), luz saindo da lente, reflexo na mão, poeira no facho. Vistos: andar, correr, agachar, pular, vidro, prateleira, apagar, acender, golpe e prisão.
+- Executável de `aca1e45`: duas cópias em rede no mesmo PC, a mão e o facho nos dois lados, uma viagem de noite, sem queda; sozinho, cerca de 66 FPS de média em 1280x720 (conta feita pelos quadros do log; o mínimo não foi medido).
 - Ajuste ao vivo: `deu.MaoX`, `deu.MaoY`, `deu.MaoZ`, `deu.Reflexo`, `deu.Facho`.
 
 Não visto: falhas da lanterna (só na `GripHarness`), esconderijo, puxar o amigo da corrente, os outros três guaxinins em primeira pessoa. A pata esquerda ainda é a antiga.
