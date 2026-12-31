@@ -296,6 +296,8 @@ public:
     int32 Tuggable() const;
     FString Offer(bool& bLadder) const; // the one thing worth doing here, and whether it is taking hold of a ladder
     bool bSurvey = false;
+    bool bSigns = false; // the little wheel of gestures is out, in the corner
+    double SignsAt = 0;
     int32 Choice = 0; // the line under the cursor at the table, for who has no numbers
     int32 Extra = 0; // the film the menu offers
     // Films: the ones waiting, the one on screen, and what happens after the last.

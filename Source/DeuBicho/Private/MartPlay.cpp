@@ -1988,6 +1988,7 @@ static const FBind GBinds[] = {
     {TEXT("entrar ou sair do carrinho  /  impulso"), TEXT("T  /  W"), TEXT("direcional esq.  /  analógico")},
     {TEXT("fuga de emergência"), TEXT("B"), TEXT("VOLTAR + cima")},
     {TEXT("ordens aos parceiros"), TEXT("0 a 6"), TEXT("direcional dir.")},
+    {TEXT("gestos com a pata"), TEXT("Z, depois 1 a 5"), TEXT("só no teclado")},
     {TEXT("ver tudo   (segurar)"), TEXT("Tab"), TEXT("VOLTAR")},
     {TEXT("microfone"), TEXT("N"), TEXT("VOLTAR + baixo")},
     {TEXT("pausa"), TEXT("Esc ou P"), TEXT("MENU")},
@@ -2868,6 +2869,15 @@ void AMartController::PlayerTick(float Dt) {
         if (R && R->bRiding && (WasInputKeyJustPressed(EKeys::W) || WasInputKeyJustPressed(EKeys::Gamepad_LeftStick_Up))) R->ServerKick();
         return;
     }
+    // His paw talks: Z brings the wheel out, a number says it. Anything else he does puts it away.
+    if (WasInputKeyJustPressed(EKeys::Z)) { bSigns = !bSigns; SignsAt = GetWorld()->GetTimeSeconds(); }
+    if (bSigns) {
+        static const FKey Signs[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five};
+        for (int32 i = 0; i < 5; ++i) if (R && WasInputKeyJustPressed(Signs[i])) { bSigns = false; R->ServerSign(uint8(i)); return; }
+        static const FKey Others[] = {EKeys::E, EKeys::F, EKeys::G, EKeys::V, EKeys::R, EKeys::T, EKeys::Q, EKeys::X, EKeys::H, EKeys::B, EKeys::SpaceBar, EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::Tab, EKeys::Zero, EKeys::Six};
+        for (const FKey& K : Others) bSigns &= !WasInputKeyJustPressed(K);
+        bSigns &= R && R->Able() && !R->Cart && !R->Climbing() && GetWorld()->GetTimeSeconds() - SignsAt < 6;
+    }
     static const FKey Orders[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six}; // EBuddyOrder
     // The pad has no letters: its cross, alone or with Tab (the back button) held, does the rest. Tab and down is the microphone, see Listen.
     const bool bAlt = IsInputKeyDown(EKeys::Tab);
@@ -2879,7 +2889,7 @@ void AMartController::PlayerTick(float Dt) {
         Offer(bLadder);
         if (const int32 Towed4 = Tuggable(); Towed4 >= 0) { ServerDeed(EMartDeed::Tug, Towed4); if (R) R->Stretch(FVector(28, -2, -12), .25f); }
         else if (R && bLadder) R->Climb(true); // his own machine takes hold, the server works out the same climb
-        else { Act(EMartAction::Use, -1); if (R && !R->Climbing()) R->Stretch(FVector(26, -3, -8)); }
+        else { Act(EMartAction::Use, -1); if (R && !R->Climbing()) R->Stretch(FVector(26, -3, -8), .6f, deubicho::EHold::Knob); }
     }
     else if (WasInputKeyJustPressed(EKeys::F)) {
         const int32 Hurt = Mate([&](const FMartMemberView& M) { return (M.Helper < 0 || M.Helper == Slot) && ((M.Cell == Cell && Fallen(M.Status)) || (M.Status == int32(ECrewStatus::Captured) && M.Cell == V.Cage && Dock::Manhattan(M.Cell, Cell) <= 1)); }); // his own patient still counts, or F would put the torch out halfway
@@ -3549,6 +3559,14 @@ void AMartHUD::DrawHUD() {
     // A key and a word, under the eyes. It goes once read, and comes back when what it says changes.
     if (const float Show = FMath::Clamp(4 - float(Now - HintAt), 0.f, 1.f); Show > 0 && !Hint.IsEmpty() && !bTab) Low = Prompt(Hint, Low, Lane, Show) - 8 * K;
     if (Me.Listed > 0) Caption(FString::Printf(TEXT("você está na lista %.0f s"), Me.Listed), W / 2, Low, Lane, Red, 18, false);
+    if (PC->bSigns) { // five words for a paw, round a circle the size of a palm
+        static const TCHAR* Signs[] = {TEXT("1  joinha"), TEXT("2  ali"), TEXT("3  oi"), TEXT("4  psiu"), TEXT("5  3, 2, 1")};
+        for (int32 i = 0; i < 5; ++i) {
+            const float Turn4 = 2 * PI * i / 5, Long4 = Breadth(Signs[i], 18, "Black") + 20 * K, X4 = W - 170 * K + 92 * K * FMath::Sin(Turn4), Y4 = H - 150 * K - 78 * K * FMath::Cos(Turn4);
+            Slab(X4 - Long4 / 2, Y4 - 17 * K, Long4, 34 * K, FLinearColor(.006f, .006f, .008f, .84f));
+            Text(Signs[i], X4, Y4 - 14 * K, Gold, 18, true);
+        }
+    }
     if (PC->GetPawn<AMartRaccoon>() && PC->GetPawn<AMartRaccoon>()->Voice > 150 && FMath::Frac(Now * 2) < .6f) DrawRect(Red, FX, H - 60 * K, 12 * K, 12 * K); // recording: he can hear you
 }
 

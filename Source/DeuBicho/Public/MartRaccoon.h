@@ -7,6 +7,7 @@
 #include "MartFace.h"
 #include "Rules/Gait.h"
 #include "Rules/Grip.h"
+#include "Rules/Paws.h"
 #include "Templates/PimplPtr.h"
 #include "MartRaccoon.generated.h"
 
@@ -61,7 +62,8 @@ public:
     FName Head = TEXT("cabeca"); // the bone that follows Look
     bool bPaws = false; // only two arms in front of somebody's own eyes, see AMartRaccoon::Peer
     bool bLone = false; // no right arm on this copy: the fist with the torch is there instead
-    FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector}; // where the wrists go, in the space of the model: 0 the left one, 1 the right
+    deubicho::FPaws PawLife; // Rules/Paws.h: his wrists and every finger. Whoever moves him ticks it
+    static FVector Neck() { return FVector(0, 4, 84); } // of the model: his own camera sits here, 18 cm over the shoulders and a hand in front of them, and what his paws do is counted from here
     // His own steps, over whatever clip is playing: Rules/Gait.h. Whoever moves him fills Legs every frame.
     deubicho::Gait::FGait Gait;
     deubicho::Gait::FIn Legs; // place, facing, speed and size are read here, where the picture is drawn
@@ -69,11 +71,10 @@ public:
     bool bWalk = false, bTorso = true; // bTorso: false leaves the clip from the waist up
     float Walking = 0, Torso = 0; // how much of it there is, eased
     float Rungs = -1; // cm up a ladder, below 0 on the floor
-    float Curl[2] = {.3f, .3f}; // his fingers: 0 straight, 1 a fist
     float Lamp = 0; // the right paw holds the torch
     FVector LampAt = FVector::RightVector; // and points it there, in the space of the model
     static void Fist(const FVector& Wrist, const FVector& Index, const FVector& Little, FVector& Thumb, FVector& Along, FVector& Palm); // the axes of a closed right hand at rest
-    static FTransform Held(const USkeletalMesh* Body); // where the torch lies, from the bone of the hand
+    static FTransform Held(const USkeletalMesh* Body, float Spin = 0); // where the torch lies, from the bone of the hand. Spin: degrees around the index finger
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;
@@ -158,7 +159,10 @@ public:
     bool FirstPerson() const; // a person's raccoon that is still in the game: always seen from inside his head
     // The camera of whoever looks through this raccoon, his player or a dead friend. Nothing else in a shift has a camera.
     void Peer(float Dt, float FovBase, bool bCalm, float Fear);
-    void Stretch(const FVector& To, float Long = .6f); // the free paw goes out: centimetres from the eyes, forward, right, up
+    void Stretch(const FVector& To, float Long = .6f, deubicho::EHold What = deubicho::EHold::Small); // the free paw goes out and closes on something: centimetres from the eyes, forward, right, up
+    void Fidget(deubicho::EPaw What); // a mania, a gesture or the fright, for his own eyes and for everybody else's
+    UFUNCTION(Server, Reliable) void ServerSign(uint8 Which); // 0 thumb up, 1 point, 2 wave, 3 hush, 4 three two one
+    UFUNCTION(NetMulticast, Reliable) void ShowSign(uint8 Which);
     FVector Feet() const;
     FVector EyeAt() const { return Feet() + FVector(0, 0, EyeTall * (bIsCrouched ? .6f : 1.f)); }
     bool Rung(FVector& Low, FVector& High, FVector& Out) const; // the ladder of the cell he stands in, and where it lets go upstairs
@@ -214,15 +218,20 @@ private:
     FRotator Wobble = FRotator::ZeroRotator, LookWas = FRotator::ZeroRotator;
     FVector LensAt = FVector::ZeroVector;
     float Glimmer = 1, Winded4 = 0;
-    void Carry(float Dt, bool bCalm, float Fear, float Room, bool bAway, bool bFlat); // the fist, for his own eyes
+    void Carry(float Dt, bool bCalm, float Fear, float Room, bool bAway, bool bFlat, const deubicho::FPawsOut& Life); // the fist, for his own eyes
+    void Beside(deubicho::FPawsIn& In, const FVector& From, float Yaw, float Size) const; // the wall or the shelf his left paw can touch
     void Motes(bool bOn);
     void Trail(float Dt, bool bCalm); // the camera behind him
     FVector ShotAt = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Held; // the torch everybody else sees in his hand
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Hands; // his own two arms, for his own eyes
-    FVector EyeWas = FVector::ZeroVector, EyeSlip = FVector::ZeroVector, PawAt[2] = {FVector(14, -13, -27), FVector(21, 11, -13)}, ReachTo = FVector::ZeroVector;
+    FVector EyeWas = FVector::ZeroVector, EyeSlip = FVector::ZeroVector, ReachTo = FVector::ZeroVector;
     double PeerAt = -9, ReachEnd = 0, NextBump = 0;
-    float ReachLong = .6f;
+    float ReachLong = .6f, Spun = 0;
+    deubicho::EHold ReachKind = deubicho::EHold::Small;
+    double NextSign = 0;
+    bool bTucked = false; // the torch is out of the picture for a moment, but its light has not moved
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Toy; // the torch while his bare paw plays with it
     float Squeeze = 0;
     int32 Dressed = -1;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Worn;

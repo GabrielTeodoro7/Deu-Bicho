@@ -12,7 +12,7 @@ enum class EPaw {
   Thumb, Point, Wave, Hush, Three,                                             // gestures
   Fright, Total };
 inline constexpr int PawManias=5, PawSigns=5;
-struct FPawPose { float pos[3]={0,0,0}, rot[3]={0,0,0}, curl[5]={0,0,0,0,0}, fan=0; }; // curl: index to little and the thumb, 0 straight, 1 a fist. fan: degrees between fingers
+struct FPawPose { float pos[3]={0,0,0}, rot[3]={0,0,0}, curl[5]={.22f,.30f,.37f,.42f,.16f}, fan=0; }; // curl: index to little and the thumb, 0 straight, 1 a fist. fan: degrees between fingers
 
 // How each thing is held, finger by finger, and how the wrist turns for it.
 struct FPawGrip { float curl[5], turn[3]; };
@@ -46,7 +46,8 @@ struct FPawsOut {
   FPawPose paw[2];
   float lamp[3]={0,0,0}, lean[3]={0,0,0};      // what the walk and the stops add to the torch in his fist, position and turn. A mania is never in here
   float tuck=0;                                // cm the torch goes down because its paw is wanted for something else
-  bool hands=false;                            // the bare right paw is in the picture: no torch there
+  bool bare=false;                             // it is out of the picture and the bare right paw may show
+  bool hands=false;                            // that paw is still on its way out: do not bring the torch yet
   bool toy=false; float spin=0;                // the bare right paw has the torch and plays with it: degrees around the index finger
   float power[2]={0,0};                        // 0 to 1: how much a paw is doing something of its own, for whoever sees him from outside
   EPaw act=EPaw::None;
@@ -63,7 +64,7 @@ public:
     act=what; age=0; still=0; if (what<=EPaw::Own) last=int(what);
     return true;
   }
-  void Stop() { act=EPaw::None; still=0; }
+  void Stop() { if (act!=EPaw::Fright) act=EPaw::None; still=0; } // something real to do
   static float Long(EPaw what,int who) {
     static constexpr float All[]={0,3.4f,5.4f,2.8f,2.2f,0,1.7f,1.7f,2.f,1.7f,3.6f,1.1f};
     return what==EPaw::Own ? who==0 ? 2.6f : 3.4f : All[int(what)];
@@ -88,7 +89,7 @@ public:
 
     // One thing at a time, and the first real one ends the games.
     const bool sign=act>=EPaw::Thumb && act<=EPaw::Three,mania=act>EPaw::None && act<=EPaw::Own;
-    if ((tied && (in.both || act!=EPaw::Fright)) || ((sign || mania) && (in.reach>=0 || in.air)) || (mania && (in.speed>40 || in.fear>.5f || !in.rest))) Stop();
+    if ((tied && (in.both || act!=EPaw::Fright)) || ((sign || mania) && (in.reach>=0 || in.air)) || (mania && (in.speed>40 || in.fear>.5f || !in.rest))) { act=EPaw::None; still=0; }
     const bool quiet=!tied && in.reach<0 && in.rest && !in.air && !in.run && in.speed<12 && in.fear<.35f;
     if (act==EPaw::None) { still=quiet ? still+dt : 0; if (still>=Patience) Start(Pick(in)); }
 
@@ -194,9 +195,8 @@ private:
     const bool tied=in.hold!=EHold::Free,takes=act!=EPaw::None && Both(act,in.who); const float fear=std::clamp(in.fear,0.f,1.f);
     const float walk=std::clamp(in.speed/150,0.f,1.7f)*(in.air ? 0 : 1);
     Ease(hurry,in.run && !in.crouch ? 1.f : 0.f,7,dt); Ease(turning,std::clamp((std::fabs(in.yawRate)-50)/200,0.f,1.f),6,dt);
-    Ease(scared,std::clamp((fear-.35f)/.3f,0.f,1.f),6,dt); if (fear>.72f) biting=true; if (fear<.6f) biting=false; Ease(nail,biting && in.speed<40 ? 1.f : 0.f,5,dt);
-    const bool beside=in.wall<30 && (in.speed>25 || in.corner<30 || turning>.15f) && scared<.5f; Ease(near4,beside ? 1.f : 0.f,beside ? 7.f : 9.f,dt);
-
+    Ease(scared,std::clamp((fear-.35f)/.3f,0.f,1.f),6,dt); if (fear>.72f) biting=true; if (fear<.6f) biting=false; Ease(nail,biting && !tied && in.speed<40 ? 1.f : 0.f,5,dt);
+    const bool beside=!tied && in.wall<30 && (in.speed>25 || in.corner<30 || turning>.15f) && scared<.5f; Ease(near4,beside ? 1.f : 0.f,beside ? 7.f : 9.f,dt);
     Ease(wide,std::min(in.wall,60.f),14,dt);
 
     // Who has the torch. The fist goes down with it before the bare paw comes up, and the other way round.
@@ -222,11 +222,13 @@ private:
     if (torch && !(bare && takes)) w[1].at={16,8,Low};                         // under the picture
     if (in.lamp && !Plays(act,in.who) && (in.body || toy)) Close(w[1],PawGrips[1]); // it is still in that paw
 
-    const float quick=in.hold==EHold::Rung ? 50.f : in.hold==EHold::Claw ? 30.f : act==EPaw::Fright ? 30.f : act!=EPaw::None || in.reach>=0 ? 24.f : tied ? 20.f : 13.f;
+    const float quick=in.hold==EHold::Rung || in.hold==EHold::Claw ? 30.f : act==EPaw::Fright ? 30.f : act!=EPaw::None || in.reach>=0 ? 24.f : tied ? 20.f : 13.f;
+    if (in.hold==EHold::Rung) Ease(clasp,1,2.2f,dt); else clasp=0;             // once it has the rung it stays on it, however fast he climbs
     for (int s=0;s<2;++s) {
       if (!tied) w[s].at.x*=ahead;
       const float pull=s && bare ? std::max(24.f,quick) : quick; rate[s]=std::min(pull,Ease(rate[s],pull,8,dt)); // it takes hold little by little
-      paw[s][0].Step(w[s].at,dt,rate[s]); paw[s][1].Step(w[s].turn,dt,rate[s]);
+      paw[s][0].Step(w[s].at,dt,rate[s]); if (clasp>0) paw[s][0].at=paw[s][0].at+(w[s].at-paw[s][0].at)*(1-std::exp(-240*clasp*clasp*dt));
+      paw[s][1].Step(w[s].turn,dt,rate[s]);
       paw[s][2].Step({w[s].curl[0],w[s].curl[1],w[s].curl[2]},dt,std::max(26.f,rate[s])); paw[s][3].Step({w[s].curl[3],w[s].curl[4],w[s].fan*.01f},dt,std::max(26.f,rate[s]));
       const bool own=(act!=EPaw::None && (s ? takes : !Plays(act,in.who))) || (!s && in.reach>=0); // the free arm also counts beside a wall and at his teeth
       Ease(power[s],own ? 1.f : s ? 0.f : std::max(near4,nail),own ? 11.f : 8.f,dt);
@@ -247,7 +249,7 @@ private:
   }
 
   void Finish(const FPawsIn& in) {
-    out.act=act; out.tuck=tuck.at.z; out.hands=bare || (in.lamp ? paw[1][0].at.z>Low+9 : true); out.toy=toy && (bare || in.body); out.spin=spin;
+    out.act=act; out.tuck=tuck.at.z; out.bare=bare; out.hands=!bare && (!in.lamp || paw[1][0].at.z>Low+9); out.toy=toy && (bare || in.body); out.spin=spin;
     for (int k=0;k<3;++k) { out.lamp[k]=sway[2][k]; out.lean[k]=bent[2][k]; }
     for (int s=0;s<2;++s) {
       auto& p=out.paw[s]; const V at=paw[s][0].at,turn=paw[s][1].at,a=paw[s][2].at,b=paw[s][3].at; out.power[s]=power[s];
@@ -265,7 +267,7 @@ private:
 
   Limbs::FSpring paw[2][4],tuck;                 // place, turn, two rows of fingers
   float sway[3][3]={},swayv[3][3]={},bent[3][3]={},bendv[3][3]={},rate[2]={13,13},power[2]={0,0},loose[2]={1,1};
-  float clock=0,breath=0,was=0,age=0,still=0,hurry=0,turning=0,scared=0,nail=0,near4=0,wide=60,spin=0;
+  float clock=0,breath=0,was=0,age=0,still=0,hurry=0,turning=0,scared=0,nail=0,near4=0,wide=60,clasp=0,spin=0;
   EPaw act=EPaw::None; int last=0; unsigned dice;
   bool flying=false,biting=false,bare=false,toy=false,hasty=false;
 };

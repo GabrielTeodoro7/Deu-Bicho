@@ -22,7 +22,7 @@ struct FShow {
     for (int i=0;i<60;++i) {
       FPawsIn in; in.who=int(seed%4); in.body=body; in.lens=10/.62f; in.speed=roll()<.4f ? 0 : 340*roll(); in.run=in.speed>200; in.crouch=!in.run && roll()<.2f; in.air=roll()<.1f; in.fear=roll()<.3f ? roll() : 0; in.yawRate=roll()<.3f ? 700*(roll()-.5f) : 0; in.pitchRate=roll()<.3f ? 300*(roll()-.5f) : 0;
       in.room=roll()<.2f ? roll() : 1; in.wall=roll()<.35f ? 23+7*roll() : 99; in.corner=roll()<.2f ? 10+15*roll() : 99; in.shelf=roll()<.5f; in.lamp=roll()<.85f;
-      if (roll()<.25f) { in.hold=EHold(2+int(roll()*6)); in.both=roll()<.8f; in.lamp=in.lamp && !in.both; for (int s=0;s<2;++s) { in.at[s][0]=15+9*roll(); in.at[s][1]=(s ? 1 : -1)*(5+9*roll()); in.at[s][2]=-14+12*roll(); } }
+      if (roll()<.25f) { in.hold=EHold(2+int(roll()*6)); in.both=roll()<.8f; in.lamp=in.lamp && !in.both; for (int s=0;s<2;++s) { in.at[s][0]=15+9*roll(); in.at[s][1]=(s ? 1 : -1)*(5+9*roll()); in.at[s][2]=-14+12*roll(); } if (i && part.back().hold==EHold::Rung) in.hold=EHold::Box; }
       part.push_back(in); act.push_back(roll()<.6f ? 1+int(roll()*11) : 0);
     }
   }
@@ -67,6 +67,7 @@ int main() {
   { // each thing has a grip of its own, no two fingers alike, and the wrists are where the thing is
     std::vector<FPawPose> all;
     for (int h=int(EHold::Cart);h<=int(EHold::Claw);++h) { FPaws p; FPawsIn in; in.hold=EHold(h); for (int s=0;s<2;++s) { in.at[s][0]=20; in.at[s][1]=s ? 10.f : -10.f; in.at[s][2]=-10; } const auto o=run(p,in,1.5f); for (int s=0;s<2;++s) assert(gap(o.paw[s].pos,in.at[s])<(h==int(EHold::Rung) ? .05f : 1.f)); assert(o.paw[0].curl[0]!=o.paw[0].curl[1] && o.paw[0].curl[1]!=o.paw[0].curl[2] && o.paw[0].curl[2]!=o.paw[0].curl[3]); all.push_back(o.paw[0]); }
+    FPaws q; FPawsIn up; up.hold=EHold::Rung; for (int s=0;s<2;++s) { up.at[s][0]=20; up.at[s][1]=s ? 9.f : -9.f; } run(q,up,1); float slip=0; for (int i=0;i<60;++i) { up.at[0][2]=8*std::sin(i/60.f*34); up.dt=1/60.f; slip=std::max(slip,gap(q.Tick(up).paw[0].pos,up.at[0])); } std::printf("climbing at %.0f cm/s: the paw is %.1f cm from its rung at most\n",8*34.f,slip); assert(slip<1.5f);
     for (size_t i=0;i<all.size();++i) for (size_t k=0;k<i;++k) { float d=0; for (int f=0;f<5;++f) d+=std::fabs(all[i].curl[f]-all[k].curl[f]); d+=gap(all[i].rot,all[k].rot)/60; assert(d>.2f); }
     FPaws p; FPawsIn in=torch(); in.speed=0; run(p,in,1); in.grip=EHold::Knob; in.at[0][0]=22; in.at[0][1]=-3; in.at[0][2]=-8; float open=1,shut=0,close=99; in.dt=1/60.f; for (int i=0;i<36;++i) { in.reach=i/36.f; const auto& o=p.Tick(in); if (in.reach<.45f && in.reach>.25f) open=std::min(open,o.paw[0].curl[1]); if (in.reach>.6f) shut=std::max(shut,o.paw[0].curl[1]); close=std::min(close,gap(o.paw[0].pos,in.at[0])); }
     std::printf("door handle: %.1f cm from it, fingers %.2f on the way there and %.2f on the way back\n",close,open,shut); assert(close<4 && open<.25f && shut>.45f);
@@ -97,7 +98,7 @@ int main() {
     Grip g; FGripIn gi; gi.on=true; gi.dt=1/60.f; for (int i=0;i<120;++i) g.Tick(gi); float wide=0; for (int i=0;i<600;++i) { const auto q=g.Tick(gi); wide=std::max({wide,std::fabs(q.beam[0]),std::fabs(q.beam[1])}); } std::printf("the beam during a mania: 0.00 cm and 0.00 degrees of it, %.2f degrees of breath from Grip\n",wide); assert(wide<.6f);
   }
   { // the fright: over his eyes at once, half a second between the fingers, down again. On a ladder he does not let go
-    FPaws p; FPawsIn in=torch(); run(p,in,1); p.Start(EPaw::Fright); float covered=-1,peek=0,done=0; run(p,in,3,60,[&](const FPawsOut& o,float t) { const bool up=o.paw[0].pos[2]>-9 && o.paw[1].pos[2]>-9 && o.hands; if (up && covered<0) covered=t; peek+=(up && o.paw[0].fan>8)/60.f; if (up) done=t; });
+    FPaws p; FPawsIn in=torch(); run(p,in,1); p.Start(EPaw::Fright); float covered=-1,peek=0,done=0; run(p,in,3,60,[&](const FPawsOut& o,float t) { const bool up=o.paw[0].pos[2]>-9 && o.paw[1].pos[2]>-9 && o.bare; if (up && covered<0) covered=t; peek+=(up && o.paw[0].fan>8)/60.f; if (up) done=t; });
     std::printf("fright: covered after %.2f s, looks through the fingers for %.2f s, down after %.2f\n",covered,peek,done); assert(covered>0 && covered<.4f && peek>.4f && peek<.65f && done<1.7f);
     FPawsIn rung; rung.hold=EHold::Rung; for (int s=0;s<2;++s) { rung.at[s][0]=20; rung.at[s][1]=s ? 9.f : -9.f; } run(p,rung,1); p.Start(EPaw::Fright); run(p,rung,1.2f,60,[&](const FPawsOut& o,float) { assert(gap(o.paw[0].pos,rung.at[0])<.1f); });
   }
