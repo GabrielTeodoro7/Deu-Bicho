@@ -1351,7 +1351,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     Nod += NodSpeed * FMath::Min(Dt, .03f);
     Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob));
     Glow->SetVisibility(true);
-    Glow->SetIntensity(230); // a hand's width of it, so that his own fist is never a black hole. At a metre it is nothing
+    Glow->SetIntensity(PawLight); // a hand's width of it, so that his own fist is never a black hole. At a metre it is nothing
 
     // His own two arms. Centimetres of a raccoon of one metre, from the eyes: forward, right, up.
     const bool bArms = Hands->GetSkeletalMeshAsset() && Hands->GetBoneIndex(TEXT("bracoE")) != INDEX_NONE;
@@ -1832,7 +1832,7 @@ void AMartRaccoon::Fill() {
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) {
         const bool bSelf = *It == this && !Shown();
         It->Glow->SetLightingChannels(false, false, true);
-        if (bSelf) { It->Glow->SetRelativeLocation(FVector(-4, 0, 22)); It->Glow->SetIntensity(PawLight); continue; } // over his own brow, on his paws and nothing else
+        if (bSelf) { It->Glow->SetRelativeLocation(FVector(-4, 0, 22)); continue; } // over his own brow, on his paws and nothing else
         const FVector At4 = It->GetActorLocation(), Way = (Eye4 - At4).GetSafeNormal2D();
         It->Glow->SetVisibility(!It->IsHidden());
         It->Glow->SetWorldLocation(At4 + Way * 95 + FVector(-Way.Y, Way.X, 0) * 70 + FVector(0, 0, 85));
