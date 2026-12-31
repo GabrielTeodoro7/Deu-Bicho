@@ -45,6 +45,9 @@ static float Outside = -1, TryFear = -1, TryTired = -1, TryHurt = -1; // testing
 static FAutoConsoleVariableRef CVarOutside(TEXT("deu.Fora"), Outside, TEXT("Teste: ve o proprio guaxinim de fora, deste angulo (0 tras, 90 lado, 180 frente)."));
 static int32 Behind = 0;
 static FAutoConsoleVariableRef CVarBehind(TEXT("deu.Terceira"), Behind, TEXT("1: joga em terceira pessoa, por cima do ombro. Tecla O."));
+static float Outline = 1500, Bright = .7f;
+static FAutoConsoleVariableRef CVarOutline(TEXT("deu.Contorno"), Outline, TEXT("Terceira pessoa: luz fria que separa o guaxinim do escuro."));
+static FAutoConsoleVariableRef CVarBright(TEXT("deu.Claro"), Bright, TEXT("Terceira pessoa: exposicao a mais."));
 static bool Shown() { return Outside >= 0 || Behind != 0; } // whoever plays sees his own body
 static int32 Whom = -1, TryFault = -1;
 static FAutoConsoleVariableRef CVarTryFault(TEXT("deu.Falha"), TryFault, TEXT("Teste: a lanterna falha agora: 0 pisca, 1 enfraquece, 2 morre e leva um tapa."));
@@ -1199,7 +1202,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
         const float Shut = bBoth ? .8f : T < ReachEnd ? .12f + .7f * FMath::Square(FMath::Clamp(1 - float(ReachEnd - T) / ReachLong, 0.f, 1.f)) : FMath::Max(.3f + .06f * FMath::Sin(T * 1.7f), .65f * Fear); // open on the way there, closed on the way back
         for (float& C : A->Curl) C = FMath::FInterpTo(C, Shut, Dt, 12);
     }
-    if (Shown() == bool(GetMesh()->bOwnerNoSee)) { GetMesh()->SetOwnerNoSee(!Shown()); Held->SetOwnerNoSee(!Shown()); HeldLens->SetOwnerNoSee(!Shown()); GetMesh()->SetHiddenInGame(false); Camera->SetRelativeLocation(FVector::ZeroVector); ShotLong = 0; }
+    if (Shown() == bool(GetMesh()->bOwnerNoSee)) { GetMesh()->SetOwnerNoSee(!Shown()); Held->SetOwnerNoSee(!Shown()); HeldLens->SetOwnerNoSee(!Shown()); GetMesh()->SetHiddenInGame(false); Glow->SetRelativeLocation(FVector::ZeroVector); Camera->PostProcessSettings.AutoExposureBias = 5.75f; Camera->SetRelativeLocation(FVector::ZeroVector); ShotLong = 0; }
     if (Shown()) Trail(Dt, bCalm);
 }
 
@@ -1225,6 +1228,9 @@ void AMartRaccoon::Trail(float Dt, bool bCalm) {
     ShotLong = ShotLong <= 0 || Room4 < ShotLong ? Room4 : FMath::FInterpTo(ShotLong, Room4, Dt, 3.2f);
     const float T = GetWorld()->GetTimeSeconds(), Live = bCalm ? 0 : .35f + .5f * FMath::Clamp(Speed / 420, 0.f, 1.f) + 3 * Trauma * Trauma; // somebody is holding it
     Camera->SetWorldLocationAndRotation(From - View.Vector() * ShotLong, View + FRotator(FMath::PerlinNoise1D(T * .7f), FMath::PerlinNoise1D(T * .6f + 40), 0) * Live);
+    Glow->SetWorldLocation(ShotAt + FRotator(0, View.Yaw, 0).RotateVector(FVector(-46, -58, 62))); // high behind one shoulder: an edge on his fur, never on the walls
+    Glow->SetIntensity(Outline);
+    Camera->PostProcessSettings.AutoExposureBias = 5.75f + Bright;
     if (On == this) { const bool bNear4 = ShotLong < 46; if (bool(GetMesh()->bHiddenInGame) != bNear4) { GetMesh()->SetHiddenInGame(bNear4); Held->SetHiddenInGame(bNear4, true); } } // against a wall he would fill the picture
     for (USceneComponent* C : {(USceneComponent*)Hands.Get(), (USceneComponent*)Paw.Get()}) C->SetVisibility(false, true);
     Dust->SetVisibility(false);
