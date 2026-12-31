@@ -1555,12 +1555,10 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
         break;
     case EScare::Belt: { // the belt of a till, found from the screen on the same model
         int32 Best = -1;
-        for (int32 i = 0; i < 2 && Best < 0; ++i) {
-            if (Screens.IsEmpty()) WireScreens();
-            for (int32 k = 0; k < Screens.Num(); ++k) {
-                const FVector To = Screens[k].GetLocation() - Eye;
-                if (FMath::Abs(To.Z) < 300 && To.Size2D() < 700 && (To.GetSafeNormal2D() | Way) > .55 && Clear(Screens[k].TransformPositionNoScale(FVector(23, -110, 25))) && (Best < 0 || To.Size2D() < FVector::Dist2D(Screens[Best].GetLocation(), Eye))) Best = k;
-            }
+        if (Screens.IsEmpty()) WireScreens();
+        for (int32 k = 0; k < Screens.Num(); ++k) {
+            const FVector To = Screens[k].GetLocation() - Eye;
+            if (FMath::Abs(To.Z) < 300 && To.Size2D() < 700 && (To.GetSafeNormal2D() | Way) > .55 && Clear(Screens[k].TransformPositionNoScale(FVector(23, -110, 25))) && (Best < 0 || To.Size2D() < FVector::Dist2D(Screens[Best].GetLocation(), Eye))) Best = k;
         }
         if (Best < 0 || !Wardrobe.IsValidIndex(0) || !Wardrobe[0]) return false;
         PrankAt = Screens[Best].TransformPositionNoScale(FVector(23, -178, -9));
