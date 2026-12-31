@@ -1350,6 +1350,8 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     Nod += NodSpeed * FMath::Min(Dt, .03f);
     Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob));
     Glow->SetVisibility(true);
+    Glow->SetLightingChannels(false, true, false); // the moon's: only his own paws and the bar of his cart are on it indoors
+    Glow->SetWorldLocation(Camera->GetComponentLocation() + Camera->GetComponentQuat().RotateVector(FVector(-3, 0, 13)));
     Glow->SetIntensity(PawLight); // a hand's width of it, so that his own fist is never a black hole. At a metre it is nothing
 
     // His own two arms. Centimetres of a raccoon of one metre, from the eyes: forward, right, up.
@@ -1445,6 +1447,7 @@ void AMartRaccoon::Trail(float Dt, bool bCalm) {
     const float T = GetWorld()->GetTimeSeconds(), Live = bCalm ? 0 : .35f + .5f * FMath::Clamp(Speed / 420, 0.f, 1.f) + 3 * Trauma * Trauma; // somebody is holding it
     Camera->SetWorldLocationAndRotation(From - View.Vector() * ShotLong, View + FRotator(FMath::PerlinNoise1D(T * .7f), FMath::PerlinNoise1D(T * .6f + 40), 0) * Live);
     Glow->SetWorldLocation(ShotAt + FRotator(0, View.Yaw, 0).RotateVector(FVector(-46, -58, 62))); // high behind one shoulder: an edge on his fur, never on the walls
+    Glow->SetLightingChannels(false, false, true);
     Glow->SetIntensity(PeltLight);
     Camera->PostProcessSettings.AutoExposureBias = 6.35f + Bright;
     if (On == this) { const bool bNear4 = ShotLong < 46; if (bool(GetMesh()->bHiddenInGame) != bNear4) { GetMesh()->SetHiddenInGame(bNear4); Held->SetHiddenInGame(bNear4, true); } } // against a wall he would fill the picture
@@ -1817,9 +1820,9 @@ void AMartRaccoon::Channels() {
     }
     for (TObjectIterator<ULightComponent> L; L; ++L)
         if (L->GetWorld() == GetWorld() && !Torches.Contains(*L) && L->LightingChannels.bChannel0 && !L->LightingChannels.bChannel2) L->SetLightingChannels(true, L->LightingChannels.bChannel1, true);
-    if (Cart) Cart->ForEachComponent<UPrimitiveComponent>(true, [](UPrimitiveComponent* C) { C->SetLightingChannels(true, false, true); }); // the bar in front of his nose, or a third of the picture is black
+    if (Cart) Cart->ForEachComponent<UPrimitiveComponent>(true, [](UPrimitiveComponent* C) { C->SetLightingChannels(true, true, false); }); // the bar in front of his nose, or a third of the picture is black
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) It->ForEachComponent<UPrimitiveComponent>(true, [](UPrimitiveComponent* C) {
-        if (C->bOnlyOwnerSee) C->SetLightingChannels(true, false, true);
+        if (C->bOnlyOwnerSee) C->SetLightingChannels(true, true, false);
         else if (C->LightingChannels.bChannel0) C->SetLightingChannels(false, C->LightingChannels.bChannel1, true);
     });
 }
@@ -1831,8 +1834,8 @@ void AMartRaccoon::Fill() {
     const FVector Eye4 = PC->PlayerCameraManager->GetCameraLocation();
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) {
         const bool bSelf = *It == this && !Shown();
+        if (bSelf) continue; // see Peer
         It->Glow->SetLightingChannels(false, false, true);
-        if (bSelf) { It->Glow->SetRelativeLocation(FVector(-4, 0, 22)); continue; } // over his own brow, on his paws and nothing else
         const FVector At4 = It->GetActorLocation(), Way = (Eye4 - At4).GetSafeNormal2D();
         It->Glow->SetVisibility(!It->IsHidden());
         It->Glow->SetWorldLocation(At4 + Way * 95 + FVector(-Way.Y, Way.X, 0) * 70 + FVector(0, 0, 85));
