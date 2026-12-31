@@ -762,6 +762,7 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
             if (Act == EFiscalAct::Recover && LastAct != uint8(EFiscalAct::Strike) && !bCaged) A->Once(Clip(TEXT("F_Tropecar")), 1, .08f);
             if (Act == EFiscalAct::Look && V.Hardness == int32(deubicho::EMode::Audit)) Hear(TEXT("ContagemPrateleira"), 0, GuardPos + FVector(0, 0, 150), 1);
             if (Act == EFiscalAct::Look || Act == EFiscalAct::Roam) Idle = FMath::RandBool() ? TEXT("F_Espiar") : TEXT("F_Procurar");
+            if (Act == EFiscalAct::Look && V.Alert == int32(EFiscalState::Search)) { Idle = TEXT("F_Debrucar"); Hear(TEXT("FiscalFareja"), 0, GuardPos + FVector(0, 0, 90), 1); } // where he lost somebody, and at each hiding place: nose to the floor
         }
         const bool bMoving = GuardSpeed > 25 && Act != EFiscalAct::Notice && Act != EFiscalAct::Strike;
         const bool bHauling = Act == EFiscalAct::Drag;
