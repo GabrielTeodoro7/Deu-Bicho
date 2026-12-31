@@ -59,6 +59,9 @@
 #include "VoiceModule.h"
 #include "Interfaces/VoiceCapture.h"
 #include "Styling/CoreStyle.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
 #include "Widgets/SWindow.h"
 #include "TimerManager.h"
 
@@ -2026,7 +2029,7 @@ FString AMartController::Offer(bool& bLadder) const {
         if (M.Status == int32(ECrewStatus::Captured) && M.Cell == V.Cage && Dock::Manhattan(V.Cage, Me.Cell) <= 1) return On(TEXT("F"), V.CardHolder == Slot ? TEXT("abrir a jaula com o cartão") : TEXT("arrombar a jaula   (demora)"));
     }
     if (V.PromoMark == Slot) return On(TEXT("E"), TEXT("provar a amostra. sorria."));
-    if (Me.Locker >= 0) return Me.bFound ? TEXT("ELE SABE.   ") + On(TEXT("E"), TEXT("sair")) : On(TEXT("E"), TEXT("sair"));
+    if (Me.Locker >= 0) return Me.bFound ? TEXT("ELE SABE.      ") + On(TEXT("E"), TEXT("sair")) : On(TEXT("E"), TEXT("sair"));
     if (P->Cart) return P->bRiding ? On(TEXT("W"), TEXT("impulso      ")) + On(TEXT("T"), TEXT("sair")) : On(TEXT("R"), TEXT("soltar o carrinho"));
     const FVector Here = P->Feet();
     const FVector2D At2 = AMartStage::Rules(Here);
@@ -2915,6 +2918,78 @@ void AMartHUD::DrawHUD() {
         Canvas->DrawItem(Item);
     };
     const FLinearColor White(1, .95f, .85f), Red(1, .1f, .06f), Gold(1, .72f, .12f), Mint(.35f, 1, .65f), Ink(.01f, .012f, .018f, .78f);
+    // What the night is written on: black paper cut by hand behind every line, a yellow price tag for every key.
+    // Sizes are in points of a 1080 screen: 18 is 2.2% of its height, 15 is 1.8%. Nothing to be read while playing goes below that.
+    const int32 Spoken = 18 + 6 * FMath::Clamp(PC->Captions, 0, 2);
+    const auto Breadth = [&](const FString& S, int32 Size, const ANSICHAR* Face) { return float(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(S, FCoreStyle::GetDefaultFontStyle(Face, FMath::RoundToInt(Size * K))).X); };
+    const auto Slab = [&](float X, float Y, float Long, float Tall, FLinearColor C) { // the ends are never straight, and the cut is the same every frame
+        static const float Cut[7] = {0, .8f, .25f, 1, .5f, .1f, .7f};
+        const int32 N = FMath::Max(1, FMath::RoundToInt(Tall / (9 * K)));
+        for (int32 i = 0; i < N; ++i) { // whole pixels: two translucent strips over the same row would show
+            const float A = FMath::RoundToFloat(Y + Tall * i / N), B = FMath::RoundToFloat(Y + Tall * (i + 1) / N), L = Cut[i % 7] * 7 * K, R = Cut[(i * 3 + 2) % 7] * 7 * K;
+            DrawRect(C, X - L, A, Long + L + R, B - A);
+        }
+    };
+    const auto Gauge = [&](float X, float Y, float Long, float Tall, float Part, FLinearColor C) {
+        DrawRect(FLinearColor(0, 0, 0, .75f), X - 2 * K, Y - 2 * K, Long + 4 * K, Tall + 4 * K);
+        DrawRect(C, X, Y, Long * FMath::Clamp(Part, 0.f, 1.f), Tall);
+    };
+    const auto Folded = [&](const FString& S, float Room, int32 Size, const ANSICHAR* Face) {
+        TArray<FString> Bits, Rows;
+        S.ParseIntoArray(Bits, TEXT(" "));
+        for (const FString& Bit : Bits) {
+            if (Rows.Num() && Breadth(Rows.Last() + TEXT(" ") + Bit, Size, Face) <= Room) Rows.Last() += TEXT(" ") + Bit;
+            else Rows.Add(Bit);
+        }
+        return Rows;
+    };
+    const auto Caption = [&](const FString& S, float X, float Foot, float Room, FLinearColor C, int32 Size, bool bThin) { // the last line ends at Foot, the others go up. Gives back its top
+        const ANSICHAR* Face = bThin ? "Regular" : "Black";
+        const TArray<FString> Rows = Folded(S, Room, Size, Face);
+        if (!Rows.Num()) return Foot;
+        const float Each = Size * 1.6f * K, Top = Foot - Rows.Num() * Each - 12 * K;
+        float Long = 0;
+        for (const FString& Row : Rows) Long = FMath::Max(Long, Breadth(Row, Size, Face));
+        Slab(X - Long / 2 - 14 * K, Top, Long + 28 * K, Foot - Top, FLinearColor(.006f, .006f, .008f, .84f * C.A));
+        for (int32 i = 0; i < Rows.Num(); ++i) Text(Rows[i], X, Top + 6 * K + i * Each, C, Size, true, bThin);
+        return Top;
+    };
+    const auto Prompt = [&](const FString& S, float Foot, float Room, float A) { // "E   pegar      G   carregar": three spaces after a key, six between two of them
+        struct FCue { FString Button, Does; float Tag = 0, Long = 0; };
+        TArray<FString> Parts;
+        TArray<FCue> Cues;
+        TArray<int32> Firsts; // the cue that opens each row
+        S.ParseIntoArray(Parts, TEXT("      "));
+        float Sum = 0;
+        for (const FString& Part : Parts) {
+            FCue Cue;
+            if (Part.Split(TEXT("   "), &Cue.Button, &Cue.Does)) { Cue.Button = PC->Key(*Cue.Button); Cue.Tag = FMath::Max(Breadth(Cue.Button, 20, "Black") + 18 * K, 38 * K); }
+            else Cue.Does = Part;
+            Cue.Long = Cue.Tag + (Cue.Tag > 0 ? 14 * K : 0.f) + Breadth(Cue.Does, 20, "Black");
+            if (!Cues.Num() || Sum + Cue.Long > Room) { Firsts.Add(Cues.Num()); Sum = 0; }
+            Sum += Cue.Long + 32 * K;
+            Cues.Add(Cue);
+        }
+        const float Each = 50 * K, Top = Foot - Firsts.Num() * Each;
+        for (int32 r = 0; r < Firsts.Num(); ++r) {
+            const int32 End = r + 1 < Firsts.Num() ? Firsts[r + 1] : Cues.Num();
+            const float Y = Top + r * Each;
+            float Long = -32 * K;
+            for (int32 i = Firsts[r]; i < End; ++i) Long += Cues[i].Long + 32 * K;
+            float X = W / 2 - Long / 2;
+            Slab(X - 14 * K, Y, Long + 28 * K, Each - 4 * K, FLinearColor(.006f, .006f, .008f, .84f * A));
+            for (int32 i = Firsts[r]; i < End; ++i) {
+                const FCue& Cue = Cues[i];
+                if (Cue.Tag > 0) {
+                    Slab(X, Y + 6 * K, Cue.Tag, Each - 16 * K, FLinearColor(1, .6f, .015f, A));
+                    Text(Cue.Button, X + Cue.Tag / 2, Y + 7 * K, FLinearColor(.02f, .014f, .008f, A), 20, true);
+                }
+                Text(Cue.Does, X + Cue.Long - Breadth(Cue.Does, 20, "Black"), Y + 7 * K, FLinearColor(1, .95f, .85f, A), 20, false);
+                X += Cue.Long + 32 * K;
+            }
+        }
+        return Top;
+    };
     if (PC->Movie) { // black bars, the line, the cards
         const auto* F = PC->Movie.Get();
         const auto Skip4 = [&] {
@@ -2999,34 +3074,27 @@ void AMartHUD::DrawHUD() {
     }
     if (PC->bHome) { // nothing on screen but what they are looking at
         const float Age = Now - PC->ToldAt;
-        if (Age < 7) Text(PC->Told, W / 2, H * .885f, PC->ToldIn.CopyWithNewOpacity(FMath::Clamp(7 - Age, 0.f, 1.f)), 18 + 6 * FMath::Clamp(PC->Captions, 0, 2), true, true);
-        if (PC->Look4 >= 0) {
-            Text(GThings[PC->Look4].Name, W / 2, H * .755f, Gold, 19, true);
-            Text(GThings[PC->Look4].Verb, W / 2, H * .795f, Mint, 15, true);
-        } else DrawRect(FLinearColor(1, 1, 1, .5f), W / 2 - 1.5f * K, H / 2 - 1.5f * K, 3 * K, 3 * K);
+        float Low = H * .86f;
+        if (Age < 7) Low = FMath::Min(Low, Caption(PC->Told, W / 2, H - 70 * K, W * .7f, PC->ToldIn.CopyWithNewOpacity(FMath::Clamp(7 - Age, 0.f, 1.f)), Spoken, true) - 10 * K);
+        if (PC->Look4 >= 0) Caption(GThings[PC->Look4].Name, W / 2, Prompt(GThings[PC->Look4].Verb, Low, W * .7f, 1) - 4 * K, W * .7f, Gold, 20, false);
+        else DrawRect(FLinearColor(1, 1, 1, .5f), W / 2 - 1.5f * K, H / 2 - 1.5f * K, 3 * K, 3 * K);
         const auto& Level = deubicho::ModeTable[FMath::Clamp(PC->Hardness, 0, deubicho::Modes - 1)];
-        Text(FString::Printf(TEXT("%s     %s     %d parceiro(s)"), *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[FMath::Clamp(PC->Hero, 0, 3)]])), UTF8_TO_TCHAR(Level.name), PC->Buddies), 34 * K, H - 44 * K, FLinearColor(1, .95f, .85f, .5f), 13, false, true);
+        Text(FString::Printf(TEXT("%s     %s     %d parceiro(s)"), *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[FMath::Clamp(PC->Hero, 0, 3)]])), UTF8_TO_TCHAR(Level.name), PC->Buddies), 34 * K, H - 48 * K, FLinearColor(1, .95f, .85f, .8f), 15, false, true);
         return;
     }
     if (PC->bParked) { // the car park: what is in reach, who is ready, what they say
         const auto* Yard = AMartYard::Find(GetWorld());
         const auto* Me = PC->GetPawn<AMartRaccoon>();
         if (!Yard || !Me) return;
-        float Low = H * .88f;
-        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (It->Sit && Now < It->WordsEnd) {
-            Text(FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])) + TEXT(": ") + It->Words, W / 2, Low, White, 18 + 5 * FMath::Clamp(PC->Captions, 0, 2), true, true);
-            Low -= 34 * K;
-        }
-        if (*PC->Verb4) { Text(PC->Before4, W / 2, H * .7f, Gold, 18, true); Text(PC->Verb4, W / 2, H * .735f, Mint, 15, true); }
-        else if (Me->CartNear() && !Me->Cart) Text(PC->Key(TEXT("R")) + TEXT("   empurrar      ") + (PC->bPad ? TEXT("DIRECIONAL BAIXO") : TEXT("T")) + TEXT("   entrar no carrinho"), W / 2, H * .735f, Mint, 15, true);
-        float Y = 30 * K;
-        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (It->Sit) {
-            Text(FString::Printf(TEXT("%s   %s"), *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])).ToUpper(), It->bSet ? TEXT("pronto") : TEXT("...")), 34 * K, Y, It->bSet ? Mint : FLinearColor(1, .95f, .85f, .6f), 15, false);
-            Y += 25 * K;
-        }
-        Text(PC->Key(TEXT("Enter")).ToUpper() + (Me->bSet ? TEXT("   ainda não") : TEXT("   estou pronto")), 34 * K, Y + 6 * K, Me->bSet ? White : Gold, 15, false);
-        const float Stay = Now - PC->ParkedAt;
-        if (Stay < 14) Text(PC->Key(TEXT("1 a 4")) + TEXT("  trocar de guaxinim     ") + PC->Key(TEXT("5 a 0")) + TEXT("  gestos     ") + PC->Key(TEXT("F")) + TEXT("  lanterna"), W / 2, H * .955f, FLinearColor(1, 1, 1, .55f * FMath::Clamp(14 - Stay, 0.f, 1.f)), 14, true, true);
+        float Low = H - 26 * K, Y = 30 * K;
+        if (const float Stay = Now - PC->ParkedAt; Stay < 14) Low = Prompt(PC->Key(TEXT("1 a 4")) + TEXT("   trocar de guaxinim      ") + PC->Key(TEXT("5 a 0")) + TEXT("   gestos      ") + PC->Key(TEXT("F")) + TEXT("   lanterna"), Low, W * .8f, FMath::Clamp(14 - Stay, 0.f, 1.f)) - 8 * K;
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (It->Sit && Now < It->WordsEnd) Low = Caption(FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])) + TEXT(": ") + It->Words, W / 2, Low, W * .7f, White, Spoken, true) - 6 * K;
+        Low = FMath::Min(Low, H * .8f);
+        if (*PC->Verb4) Caption(PC->Before4, W / 2, Prompt(PC->Verb4, Low, W * .8f, 1) - 4 * K, W * .7f, Gold, 20, false);
+        else if (Me->CartNear() && !Me->Cart) Prompt(PC->Key(TEXT("R")) + TEXT("   empurrar      ") + (PC->bPad ? TEXT("DIRECIONAL BAIXO") : TEXT("T")) + TEXT("   entrar no carrinho"), Low, W * .8f, 1);
+        const auto Listing = [&](const FString& S, const FLinearColor& C) { Slab(30 * K, Y, Breadth(S, 18, "Black") + 24 * K, 34 * K, FLinearColor(.006f, .006f, .008f, .8f)); Text(S, 42 * K, Y + 3 * K, C, 18, false); Y += 37 * K; };
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (It->Sit) Listing(FString::Printf(TEXT("%s   %s"), *FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])).ToUpper(), It->bSet ? TEXT("pronto") : TEXT("...")), It->bSet ? Mint : White);
+        Listing(PC->Key(TEXT("Enter")).ToUpper() + (Me->bSet ? TEXT("   ainda não") : TEXT("   estou pronto")), Me->bSet ? White : Gold);
         if (Yard->Countdown > 0) Text(FString::FromInt(FMath::CeilToInt32(Yard->Countdown)), W / 2, H * .36f, Red, 110, true);
         return;
     }
@@ -3220,9 +3288,7 @@ void AMartHUD::DrawHUD() {
         DrawRect(C, 0, O, W, B); DrawRect(C, 0, H - O - B, W, B); DrawRect(C, O, 0, B, H); DrawRect(C, W - O - B, 0, B, H);
     }
     if (const auto* Mine = PC->GetPawn<AMartRaccoon>(); Mine && Mine->bLamp && Me.Charge < .99f) { // the lens running hot
-        const float CW = 120 * K;
-        DrawRect(FLinearColor(0, 0, 0, .5f), W / 2 - CW / 2, H * .56f, CW, 4 * K);
-        DrawRect(Me.Charge > 0 ? FLinearColor(1, .8f, .35f, .85f) : FLinearColor(1, .15f, .08f, .5f + .4f * FMath::Sin(Now * 12)), W / 2 - CW / 2, H * .56f, CW * FMath::Max(Me.Charge, .04f), 4 * K);
+        Gauge(W / 2 - 80 * K, H * .56f, 160 * K, 8 * K, FMath::Max(Me.Charge, .04f), Me.Charge > 0 ? FLinearColor(1, .8f, .35f, .95f) : FLinearColor(1, .15f, .08f, .6f + .4f * FMath::Sin(Now * 12)));
     }
     if (Me.Warmth < 99) for (int32 i = 0; i < 6; ++i) { // ice creeps in from the corners of the eye
         const float B = H * .022f, O = i * B;
@@ -3234,13 +3300,10 @@ void AMartHUD::DrawHUD() {
         for (int32 i = 0; i < V.Crew.Num(); ++i) Away += V.Crew[i].bConnected && !(V.AtDoor >> i & 1);
         const bool bHere = V.AtDoor >> PC->GetSlot() & 1;
         const bool bGo = V.Front != uint8(FMart::EGate::Gather);
-        Text(bGo && !bHere ? FString(TEXT("entra")) : bGo && Away ? (Away == 1 ? FString(TEXT("falta 1 entrar")) : FString::Printf(TEXT("faltam %d entrarem"), Away)) : V.bCounting ? FString::Printf(TEXT("%d"), FMath::CeilToInt32(V.FrontLeft))
-            : !Away ? FString(TEXT("entrando...")) : !bHere ? FString(TEXT("a porta do meio")) : Away == 1 ? FString(TEXT("falta 1")) : FString::Printf(TEXT("faltam %d"), Away), W / 2, H * .8f, FLinearColor(1, .95f, .85f, .7f), 17, true);
-        float Low = H * .885f;
-        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (Now < It->WordsEnd) {
-            Text(FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])) + TEXT(": ") + It->Words, W / 2, Low, White, 18 + 6 * FMath::Clamp(PC->Captions, 0, 2), true, true);
-            Low += 32 * K;
-        }
+        float Low = H - 26 * K;
+        for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (Now < It->WordsEnd) Low = Caption(FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[It->Hero & 3]])) + TEXT(": ") + It->Words, W / 2, Low, W * .7f, White, Spoken, true) - 6 * K;
+        Caption(bGo && !bHere ? FString(TEXT("entra")) : bGo && Away ? (Away == 1 ? FString(TEXT("falta 1 entrar")) : FString::Printf(TEXT("faltam %d entrarem"), Away)) : V.bCounting ? FString::Printf(TEXT("%d"), FMath::CeilToInt32(V.FrontLeft))
+            : !Away ? FString(TEXT("entrando...")) : !bHere ? FString(TEXT("a porta do meio")) : Away == 1 ? FString(TEXT("falta 1")) : FString::Printf(TEXT("faltam %d"), Away), W / 2, FMath::Min(Low, H * .84f), W * .7f, White, 20, false);
         return;
     }
     const float Ill = PC->Stage->Virus, Torn = PC->Stage->Glitch();
@@ -3255,34 +3318,33 @@ void AMartHUD::DrawHUD() {
     using deubicho::EVirus;
     const float IllEnd = PC->Stage->VirusLong;
     if (PC->Stage->Possessed(EVirus::AvisoFalso)) { // the store's own till talks to him: red, cream and a paw, like everything of HappyMart
-        const float In = FMath::SmoothStep(0.f, 1.f, FMath::Min(Ill, IllEnd - Ill) * 4), WW = 430 * K, WH = 190 * K, WX = W - (WW + 36 * K) * In, WY = H * .16f;
+        const float In = FMath::SmoothStep(0.f, 1.f, FMath::Min(Ill, IllEnd - Ill) * 4), WW = 480 * K, WH = 190 * K, WX = W - (WW + 36 * K) * In, WY = H * .18f;
         DrawRect(FLinearColor(.02f, .005f, .005f, .5f), WX + 8 * K, WY + 8 * K, WW, WH);
         DrawRect(FLinearColor(.86f, .78f, .62f), WX, WY, WW, WH);
         DrawRect(FLinearColor(.55f, .02f, .02f), WX, WY, WW, 40 * K);
         if (PC->Stage->MenuIcons.IsValidIndex(0) && PC->Stage->MenuIcons[0]) DrawTexture(PC->Stage->MenuIcons[0], WX + 10 * K, WY + 7 * K, 26 * K, 26 * K, 0, 0, 1, 1, FLinearColor(1, .93f, .8f), BLEND_Translucent);
-        Text(TEXT("HappyMart   CAIXA 07"), WX + 46 * K, WY + 8 * K, FLinearColor(1, .93f, .8f), 15, false);
+        Text(TEXT("HappyMart   CAIXA 07"), WX + 46 * K, WY + 5 * K, FLinearColor(1, .93f, .8f), 17, false);
         const FLinearColor Brown(.05f, .02f, .01f);
-        Text(Ill < 1.8f ? TEXT("Cliente encontrado fora do horário.") : TEXT("Ele já sabe onde você está."), WX + 20 * K, WY + 62 * K, Brown, 15, false);
-        Text(Ill < 1.8f ? TEXT("Deseja um saco para o corpo?") : TEXT("Obrigado pela preferência."), WX + 20 * K, WY + 88 * K, Brown, 15, false, true);
+        Text(Ill < 1.8f ? TEXT("Cliente encontrado fora do horário.") : TEXT("Ele já sabe onde você está."), WX + 20 * K, WY + 58 * K, Brown, 17, false);
+        Text(Ill < 1.8f ? TEXT("Deseja um saco para o corpo?") : TEXT("Obrigado pela preferência."), WX + 20 * K, WY + 90 * K, Brown, 17, false, true);
         DrawRect(FLinearColor(.55f, .02f, .02f), WX + WW - 150 * K, WY + WH - 48 * K, 130 * K, 32 * K);
-        Text(Ill < 1.8f ? TEXT("NÃO") : TEXT("SIM"), WX + WW - 85 * K, WY + WH - 44 * K, FLinearColor(1, .93f, .8f), 14, true);
+        Text(Ill < 1.8f ? TEXT("NÃO") : TEXT("SIM"), WX + WW - 85 * K, WY + WH - 47 * K, FLinearColor(1, .93f, .8f), 16, true);
     }
     if (PC->Stage->Possessed(EVirus::BateriaMente)) if (const auto* Mine = PC->GetPawn<AMartRaccoon>(); Mine && Mine->bLamp) { // a lie: the torch has what it had
         const FLinearColor C = V.VirusLie < 25 ? Red : White;
-        DrawRect(FLinearColor(0, 0, 0, .6f), W / 2 - 60 * K, H * .56f, 120 * K, 4 * K);
-        DrawRect(C, W / 2 - 60 * K, H * .56f, 1.2f * V.VirusLie * K, 4 * K);
-        Text(FString::Printf(TEXT("pilha %d%%"), V.VirusLie), W / 2, H * .57f, C, 13, true);
+        Gauge(W / 2 - 80 * K, H * .56f, 160 * K, 8 * K, V.VirusLie / 100.f, C);
+        Caption(FString::Printf(TEXT("pilha %d%%"), V.VirusLie), W / 2, H * .57f + 46 * K, W * .3f, C, 18, false);
     }
+    const FLinearColor Till(.7f, .66f, .55f), Pen(.02f, .016f, .012f), Stamp(.21f, .005f, .004f), Paint(1, .6f, .015f); // the pen is over 9:1 on the paper, the stamp over 7:1
     if (!V.Entry.IsEmpty()) { // the till prints who has clocked in
-        const float SlipW = 560 * K, SlipH = 84 * K * FMath::Min(1.f, float(Now - PC->Stage->ArrivedAt) * 2.5f), SlipX = W / 2 - SlipW / 2, SlipY = H * .1f;
-        const FLinearColor Pen(.05f, .03f, .02f);
         FString Clock4 = V.Entry, Who4;
         V.Entry.Split(TEXT("  "), &Clock4, &Who4);
-        DrawRect(FLinearColor(.84f, .8f, .7f, .94f), SlipX, SlipY, SlipW, SlipH);
-        if (SlipH > 38 * K) Text(Clock4, W / 2, SlipY + 6 * K, Pen, 22, true);
-        if (SlipH > 76 * K) Text(Who4, W / 2, SlipY + 46 * K, Pen, 14, true, true);
+        const TArray<FString> Rows = Folded(Who4, 520 * K, 18, "Regular");
+        const float SlipW = 560 * K, SlipY = H * .02f, SlipH = (62 + 31 * Rows.Num()) * K * FMath::Min(1.f, float(Now - PC->Stage->ArrivedAt) * 2.5f);
+        Slab(W / 2 - SlipW / 2, SlipY, SlipW, SlipH, Till);
+        if (SlipH > 50 * K) Text(Clock4, W / 2, SlipY + 6 * K, Pen, 26, true);
+        for (int32 i = 0; i < Rows.Num(); ++i) if (SlipH > (81 + 31 * i) * K) Text(Rows[i], W / 2, SlipY + (50 + 31 * i) * K, Pen, 18, true, true);
     }
-    if (Me.Listed > 0) Text(FString::Printf(TEXT("você está na lista   %.0f s"), Me.Listed), W / 2, H * .87f, Red, 14, true, true);
     // One voice at a time, in one place. Whoever matters most gets the line.
     static const FLinearColor Hoods[] = {FLinearColor(1, .32f, .27f), FLinearColor(1, .75f, .2f), FLinearColor(.42f, .9f, .45f), FLinearColor(.75f, .52f, 1)};
     const auto Named = [&](int32 Role4) { return FString(UTF8_TO_TCHAR(deubicho::WhoName[deubicho::Who::Bandit + deubicho::Heroes[Role4 % 4]])); };
@@ -3294,26 +3356,22 @@ void AMartHUD::DrawHUD() {
     const FLinearColor Speaker(1, .8f, .35f), Cold(.6f, .85f, 1);
 
     // What there is to do. The markers only float while the receipt is out.
-    const bool bTab = PC->IsInputKeyDown(EKeys::Tab), bOut = Unroll > .5f; // out of the way of what he sees: it comes up when something changes, or when he asks
-    const auto Pointer = [&](int32 Cell, const TCHAR* Name) {
-        if (!bOut) return;
-        const FVector To = AMartStage::At(Cell) + FVector(0, 0, 190), P = Project(To);
-        const float Metres = FVector::Dist2D(PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : To, To) / 100;
-        const int32 Rise = Dock::Floor(Cell) == Dock::Floor(Me.Cell) ? 0 : Dock::CentreZ(Cell) > Dock::CentreZ(Me.Cell) ? 1 : -1;
-        if (P.Z > 0 && Metres > 3) Text(FString::Printf(TEXT("%s %.0f m%s"), Name, Metres, Rise > 0 ? TEXT("  acima") : Rise < 0 ? TEXT("  abaixo") : TEXT("")), FMath::Clamp(float(P.X), W * .1f, W * .9f), FMath::Clamp(float(P.Y), H * .2f, H * .72f), FLinearColor(1, .72f, .12f, .75f * Unroll), 14, true);
-    };
-    FString Goal;
+    const bool bTab = PC->IsInputKeyDown(EKeys::Tab), bOut = Unroll > .5f; // out of the way of what he sees: they come up when something changes, or when he asks
+    struct FMarker { int32 Cell; const TCHAR* Name; };
+    TArray<FMarker> Markers;
+    const auto Pointer = [&](int32 Cell, const TCHAR* Name) { if (bOut) Markers.Add({Cell, Name}); };
+    FString Goal, Tip; // one line, and what else there is to know about it
     int32 Stage4 = 0;
     if (!V.bPowered && !(V.bEmergency && V.bEvidence)) { Goal = TEXT("ligar o gerador"); Pointer(FMart::Switch, TEXT("GERADOR")); }
     else if (!V.bEvidence) { Stage4 = 1; Goal = TEXT("copiar a fita da segurança"); Pointer(FMart::Security, TEXT("SEGURANÇA")); }
-    else if (V.Delivered < V.Required) { Stage4 = 2; Goal = Me.PackValue > 0 ? TEXT("levar a comida pra porta do meio") : TEXT("roubar comida"); if (Me.PackValue > 0) Pointer(FMart::Drop, TEXT("ENTREGA")); }
+    else if (V.Delivered < V.Required) { Stage4 = 2; Goal = Me.PackValue > 0 ? TEXT("levar comida à porta do meio") : TEXT("roubar comida"); if (Me.PackValue > 0) Pointer(FMart::Drop, TEXT("ENTREGA")); }
     else { Stage4 = 3; Goal = TEXT("todos na van. a porta abriu"); Pointer(FMart::Exit, TEXT("VAN")); }
     const bool bCaged = Me.Status == int32(ECrewStatus::Captured) && Me.Cell == V.Cage;
     int32 Locked = 0;
     for (const auto& M : V.Crew) Locked += M.Status == int32(ECrewStatus::Captured) && M.Cell == V.Cage;
     if (Locked && Me.Status < 2) { // somebody is in there: that comes first
-        if (V.CardHolder >= 0) Goal = TEXT("abrir a jaula: vocês têm o cartão");
-        else { Goal = TEXT("soltar da jaula: cartão, painel ou chave do gerador"); Pointer(FMart::Card, TEXT("CARTÃO")); }
+        if (V.CardHolder >= 0) Goal = TEXT("abrir a jaula com o cartão");
+        else { Goal = TEXT("soltar quem está na jaula"); Tip = TEXT("cartão, painel ou chave do gerador"); Pointer(FMart::Card, TEXT("CARTÃO")); }
         Pointer(V.Cage, TEXT("JAULA"));
         Pointer(FMart::Panel, TEXT("PAINEL"));
         Pointer(FMart::Breaker, TEXT("CHAVE DO GERADOR"));
@@ -3324,77 +3382,110 @@ void AMartHUD::DrawHUD() {
         const FString Lie = PC->Stage->Sick == EVirus::NomeDoJogador ? Named(Me.Hero).ToLower() + TEXT(". eu sei que é você. o resto já está pago") : FString(TEXT("vocês não vão sair daqui. ele também não saiu"));
         const int32 Done = PC->Stage->Sick == EVirus::Possessao ? Lie.Len() : FMath::Min(Lie.Len(), int32(Ill * 14));
         Goal = Lie.Left(Done) + (Done < Lie.Len() ? Goal.Mid(Done) : FString());
+        Tip.Reset();
     }
     const int32 News = Stage4 + V.Delivered * 8 + Locked * 1024 + (V.Event && V.EventPhase == uint8(deubicho::EPhase::Live) ? V.Event : 0) * 8192 + V.Night * 131072;
     if (News != Known) { Known = News; OutUntil = Now + 3.5; }
     Unroll = FMath::FInterpTo(Unroll, bTab || Now < OutUntil || bPrints ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 9);
 
-    // The receipt: it sticks out of the corner, and comes up when something is worth reading.
-    const float PW = 236 * K, PH = 400 * K, PX = 22 * K, PY = H - (PH - 26 * K) * Unroll;
-    if (Unroll < .02f) {} // nothing of it on the screen
-    else if (PC->Stage->Paper) DrawTexture(PC->Stage->Paper, PX, PY, PW, PH, 0, 0, 1, 1, FLinearColor(.8f, .78f, .72f, .93f), BLEND_Translucent);
-    else DrawRect(FLinearColor(.7f, .66f, .56f, .93f), PX, PY, PW, PH);
-    const auto Print = [&](const FString& S, float X, float Y, int32 Size, bool bRight = false, FLinearColor C = FLinearColor(.05f, .045f, .04f)) {
-        FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(S), GEngine->GetLargeFont(), C);
-        Item.SlateFontInfo = FCoreStyle::GetDefaultFontStyle("Mono", FMath::RoundToInt(Size * K));
-        if (bRight) Item.Position.X -= S.Len() * Size * K * .8f; // monospaced: width is arithmetic
+    // The receipt: straight, in the top corner. The hour, the food and what to do are always out; the rest is printed when something changes, or while he asks.
+    const auto Print = [&](const FString& S, float X, float Y, int32 Size, const ANSICHAR* Face, bool bRight, const FLinearColor& C) {
+        FCanvasTextItem Item(FVector2D(bRight ? X - Breadth(S, Size, Face) : X, Y), FText::FromString(S), GEngine->GetLargeFont(), C);
+        Item.SlateFontInfo = FCoreStyle::GetDefaultFontStyle(Face, FMath::RoundToInt(Size * K));
         Canvas->DrawItem(Item);
     };
-    const FLinearColor Stamp(.5f, .02f, .01f);
+    struct FEntry { FString What, Much; bool bLoud; };
+    TArray<FEntry> Lines;
+    const auto Enter = [&](const FString& What, const FString& Much, bool bLoud = false) { Lines.Add({What, Much, bLoud}); };
+    const auto& Shift4 = deubicho::ModeTable[FMath::Clamp(V.Hardness, 0, deubicho::Modes - 1)];
+    Enter(TEXT("noite"), FString::FromInt(V.Night));
+    Enter(TEXT("turno"), FString(UTF8_TO_TCHAR(Shift4.name)).ToLower());
+    if (Me.Tosses > 0) Enter(TEXT("arremessos"), FString::FromInt(Me.Tosses));
+    if (V.Fined > 0) Enter(TEXT("multa"), FString::Printf(TEXT("-%d"), V.Fined), true);
+    if (const auto C = UMartSave::Open(V.Book); C.debt > 0) Enter(TEXT("dívida"), FString::FromInt(C.debt), true);
+    if (V.Event && V.EventPhase == uint8(deubicho::EPhase::Live)) {
+        static const TCHAR* Labels[] = {TEXT(""), TEXT("enchente"), TEXT("visitante"), TEXT("sem luz"), TEXT("oferta"), TEXT("portas"), TEXT("um a mais"), TEXT("doca fechada"), TEXT("tempestade"), TEXT("favor"), TEXT("")};
+        if (const FString Tag = Labels[FMath::Min<int32>(V.Event, 10)]; !Tag.IsEmpty()) Enter(Tag, FString::Printf(TEXT("%.0fs"), V.EventLeft), true);
+    }
+    const float PW = 400 * K, PX = 24 * K, PY = 22 * K, In4 = PX + 20 * K, Out4 = PX + PW - 20 * K;
+    const TArray<FString> Order = Folded(Goal, PW - 60 * K, 18, "Black"), Aside = Folded(Tip, PW - 40 * K, 16, "Regular");
+    const float Head = (120 + 31 * Order.Num()) * K, Rest4 = (52 + 27 * Aside.Num() + 28 * Lines.Num()) * K, PH = Head + Rest4 * Unroll;
+    DrawRect(FLinearColor(0, 0, 0, .45f), PX + 6 * K, PY + 6 * K, PW, PH);
+    DrawRect(Till, PX, PY, PW, PH);
+    for (int32 i = 0; i < 40; ++i) DrawRect(Till, PX + PW * i / 40, PY + PH, PW / 40, (i % 2 ? 7 : 3) * K + 2 * K * FMath::Frac(FMath::Sin(i * 12.9f) * 437.5f)); // torn off by hand
+    DrawRect(FLinearColor(.55f, .02f, .02f), PX, PY, PW, 8 * K);
     const int32 Minute = FMath::FloorToInt(V.Hour * 60);
-    Print(FString::Printf(TEXT("%02d:%02d"), Minute / 60 % 24, Minute % 60 / 10 * 10), PX + 18 * K, PY + 14 * K, 25, false, V.Hour >= 29 ? Stamp : FLinearColor(.05f, .045f, .04f));
-    Print(FString::Printf(TEXT("%d/%d"), V.Delivered, V.Required), PX + PW - 18 * K, PY + 14 * K, 25, true);
-    if (Me.PackValue > 0) Print(FString::Printf(TEXT("+%d na mochila"), Me.PackValue), PX + 18 * K, PY + 54 * K, 11, false, Stamp);
+    Print(FString::Printf(TEXT("%02d:%02d"), Minute / 60 % 24, Minute % 60 / 10 * 10), In4, PY + 10 * K, 40, "Black", false, V.Hour >= 29 ? Stamp : Pen);
+    Print(FString::Printf(TEXT("%d/%d"), V.Delivered, V.Required), Out4, PY + 10 * K, 40, "Black", true, Pen);
+    Print(TEXT("comida"), Out4, PY + 70 * K, 15, "Mono", true, Pen);
+    if (Me.PackValue > 0) Print(FString::Printf(TEXT("+%d na mochila"), Me.PackValue), In4, PY + 68 * K, 18, "Black", false, Stamp);
+    DrawRect(Paint, PX + 12 * K, PY + 103 * K, PW - 24 * K, (31 * Order.Num() + 7) * K);
+    for (int32 i = 0; i < Order.Num(); ++i) Print(Order[i], PX + 24 * K, PY + (106 + 31 * i) * K, 18, "Black", false, Pen);
     if (Unroll > .04f) {
-        const auto& Level = deubicho::ModeTable[FMath::Clamp(V.Hardness, 0, deubicho::Modes - 1)];
-        float Y = PY + 84 * K;
-        const auto Rule = [&] { Print(TEXT("- - - - - - - - - -"), PX + 18 * K, Y, 11); Y += 24 * K; };
-        Rule();
-        TArray<FString> Bits;
-        Goal.ParseIntoArray(Bits, TEXT(" "));
-        FString Line = TEXT(">");
-        for (int32 b = 0; b <= Bits.Num(); ++b) {
-            if (b == Bits.Num() || Line.Len() + Bits[b].Len() >= 17) { Print(Line, PX + 18 * K, Y, 14); Y += 26 * K; Line = TEXT(" "); }
-            if (b < Bits.Num()) Line += TEXT(" ") + Bits[b];
+        float Y = PY + Head + 4 * K;
+        const auto Fits = [&](float Tall) { return Y + Tall <= PY + PH; }; // only what has already come out of the printer
+        for (const FString& Row : Aside) { if (Fits(27 * K)) Print(Row, In4, Y, 16, "Regular", false, Pen); Y += 27 * K; }
+        if (Fits(12 * K)) for (int32 i = 0; i < 24; ++i) DrawRect(Pen, In4 + (PW - 40 * K) * i / 24, Y + 5 * K, 8 * K, 2 * K);
+        Y += 14 * K;
+        for (const auto& L : Lines) {
+            if (Fits(28 * K)) { Print(L.What, In4, Y, 16, "Mono", false, L.bLoud ? Stamp : Pen); Print(L.Much, Out4, Y, 16, "Mono", true, L.bLoud ? Stamp : Pen); }
+            Y += 28 * K;
         }
-        Rule();
-        const auto Item = [&](const TCHAR* What, const FString& Much, bool bLoud = false) { Print(What, PX + 18 * K, Y, 12, false, bLoud ? Stamp : FLinearColor(.05f, .045f, .04f)); Print(Much, PX + PW - 18 * K, Y, 12, true, bLoud ? Stamp : FLinearColor(.05f, .045f, .04f)); Y += 23 * K; };
-        Item(TEXT("noite"), FString::FromInt(V.Night));
-        Item(TEXT("turno"), FString(UTF8_TO_TCHAR(Level.name)).ToLower());
-        if (Me.Tosses > 0) Item(TEXT("arremessos"), FString::FromInt(Me.Tosses));
-        if (V.Fined > 0) Item(TEXT("multa"), FString::Printf(TEXT("-%d"), V.Fined), true);
-        if (const auto C = UMartSave::Open(V.Book); C.debt > 0) Item(TEXT("dívida"), FString::FromInt(C.debt), true);
-        if (V.Event && V.EventPhase == uint8(deubicho::EPhase::Live)) {
-            static const TCHAR* Labels[] = {TEXT(""), TEXT("enchente"), TEXT("visitante"), TEXT("sem luz"), TEXT("oferta"), TEXT("portas"), TEXT("um a mais"), TEXT("doca fechada"), TEXT("tempestade"), TEXT("favor"), TEXT("")};
-            if (const FString Tag = Labels[FMath::Min<int32>(V.Event, 10)]; !Tag.IsEmpty()) Item(*Tag, FString::Printf(TEXT("%.0fs"), V.EventLeft), true);
+        if (Fits(27 * K)) Print(TEXT("sem troca. sem nota."), In4, Y + 2 * K, 15, "Mono", false, Pen);
+    }
+    // The markers: to the right of the paper, under what is shouted, over the prompts, and never two in the same place.
+    TArray<FBox2D> Taken;
+    Taken.Add(FBox2D(FVector2D(W / 2 - 100 * K, H * .55f), FVector2D(W / 2 + 100 * K, H * .57f + 48 * K))); // the lens
+    for (const FMarker& Mark : Markers) {
+        const FVector To = AMartStage::At(Mark.Cell) + FVector(0, 0, 190), P = Project(To);
+        const float Metres = float(FVector::Dist2D(PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : To, To)) / 100;
+        if (P.Z <= 0 || Metres <= 3) continue;
+        const int32 Rise = Dock::Floor(Mark.Cell) == Dock::Floor(Me.Cell) ? 0 : Dock::CentreZ(Mark.Cell) > Dock::CentreZ(Me.Cell) ? 1 : -1;
+        const FString Tag = FString::Printf(TEXT("%s %.0f m%s"), Mark.Name, Metres, Rise > 0 ? TEXT("  acima") : Rise < 0 ? TEXT("  abaixo") : TEXT(""));
+        const float Half = Breadth(Tag, 18, "Black") / 2 + 16 * K, Tall = 34 * K, X = FMath::Clamp(float(P.X), PX + PW + Half + 20 * K, W - Half - 24 * K);
+        float Y = FMath::Clamp(float(P.Y), H * .38f, H * .72f);
+        const bool bDown = Y < H * .55f;
+        for (bool bHit = true; bHit;) { // always the same way, so it ends
+            bHit = false;
+            for (const FBox2D& T : Taken) if (T.Intersect(FBox2D(FVector2D(X - Half, Y), FVector2D(X + Half, Y + Tall)))) { Y = bDown ? float(T.Max.Y) + 6 * K : float(T.Min.Y) - Tall - 6 * K; bHit = true; }
         }
-        Rule();
-        Print(TEXT("sem troca. sem nota."), PX + 18 * K, Y, 10);
+        Taken.Add(FBox2D(FVector2D(X - Half, Y), FVector2D(X + Half, Y + Tall)));
+        Slab(X - Half + 6 * K, Y, 2 * Half - 12 * K, Tall, FLinearColor(.006f, .006f, .008f, .75f * Unroll));
+        Text(Tag, X, Y + 3 * K, Gold.CopyWithNewOpacity(Unroll), 18, true);
     }
 
-    // The crew: four faces in the colour of their hoods. A word only when something happens to one.
+    // The crew, in the other corner: four faces in the colour of their hoods. Words only while something is wrong, one line for each.
     static const TCHAR* Names[] = {TEXT("inteiro"), TEXT("ferido"), TEXT("caído"), TEXT("sangrando"), TEXT("carregado"), TEXT("preso"), TEXT("levantando"), TEXT("morto"), TEXT("tonto"), TEXT("fugiu")};
-    float FX = PX + (PW + 20 * K) * Unroll;
+    const float Base = H - 42 * K;
+    float FX = 24 * K, WordY = Base - 82 * K, CrewTo = 24 * K;
     for (int32 i = 0; i < V.Crew.Num() && i < 4; ++i) {
         const auto& M = V.Crew[i];
         if (Faces[i] != M.Status) { Faces[i] = M.Status; FaceAt[i] = Now; }
-        const bool bMine = i == PC->GetSlot(), bLow = Fallen(M.Status), bJail = M.Status == int32(ECrewStatus::Captured), bGone = M.Status == int32(ECrewStatus::Dead);
-        const float Fresh = FMath::Clamp(1 - float(Now - FaceAt[i]) * 2.5f, 0.f, 1.f), S = (bMine ? 44 : 36) * K * (1 + .5f * Fresh), Beat = bLow ? .55f + .45f * FMath::Sin(Now * 9) : 1;
+        const bool bMine = i == PC->GetSlot(), bLow = Fallen(M.Status), bJail = M.Status == int32(ECrewStatus::Captured), bGone = M.Status == int32(ECrewStatus::Dead), bTired = bMine && M.Stamina < 99;
+        const float Fresh = FMath::Clamp(1 - float(Now - FaceAt[i]) * 2.5f, 0.f, 1.f), S = (bMine ? 62 : 48) * K * (1 + .3f * Fresh), Beat = bLow ? .55f + .45f * FMath::Sin(Now * 9) : 1;
         const FLinearColor Hood = Hoods[M.Hero % 4], C = bGone ? FLinearColor(.2f, .2f, .2f, .5f) : bLow ? FLinearColor(1, .08f, .04f, Beat) : bJail ? FLinearColor(Hood.R * .4f, Hood.G * .4f, Hood.B * .4f, .9f) : FLinearColor(Hood.R, Hood.G, Hood.B, .92f);
-        const float Base = H - 18 * K;
-        if (!bTab && !bLow && !bJail && Now - FaceAt[i] > 5 && !(bMine && (M.Stamina < 99 || M.Warmth < 99))) continue; // a healthy face is no news
+        if (!bTab && !bLow && !bJail && Now - FaceAt[i] > 5 && !(bMine && (M.Stamina < 99 || M.Warmth < 99 || M.Status == int32(ECrewStatus::Wounded)))) continue; // a healthy face is no news
+        const float Bar = bTired || (bMine && M.Warmth < 99) ? 120 * K : S;
         if (PC->Stage->Icons.Num() && PC->Stage->Icons[0]) DrawTexture(PC->Stage->Icons[0], FX, Base - S, S, S, 0, 0, 1, 1, C, BLEND_Translucent);
-        if (bJail) for (int32 g = 0; g < 4; ++g) DrawRect(FLinearColor(.75f, .75f, .75f, .9f), FX + S * (.12f + .24f * g), Base - S * 1.05f, 2.5f * K, S * 1.05f);
-        if (M.Status == int32(ECrewStatus::Wounded)) DrawRect(Red, FX, Base - S - 6 * K, S * .5f, 3 * K); // half a life
-        if (bLow && M.SecondsLeft > 0) Text(FString::Printf(TEXT("%.0f"), M.SecondsLeft), FX + S / 2, Base - S - 24 * K, Red, 14, true);
-        if (bMine && M.Stamina < 99) DrawRect(M.bWinded ? Red : FLinearColor(1, 1, 1, .8f), FX, Base + 4 * K, S * M.Stamina / 100, 3 * K);
-        if (M.Warmth < 99) DrawRect(FLinearColor(.25f, .7f, 1, .9f), FX, Base + 9 * K, S * M.Warmth / 100, 3 * K);
-        if (bTab || (Now - FaceAt[i] < 2.6 && M.Status && PC->Stage->ShiftAge > 3)) Text(bTab ? Named(M.Hero) + TEXT("  ") + Names[FMath::Clamp(M.Status, 0, 9)] : FString(Names[FMath::Clamp(M.Status, 0, 9)]), FX, Base - S - (bTab ? 26 + i * 22 : 24) * K, Hood, 13, false);
-        FX += S + 12 * K;
+        if (bJail) for (int32 g = 0; g < 4; ++g) DrawRect(FLinearColor(.75f, .75f, .75f, .9f), FX + S * (.12f + .24f * g), Base - S * 1.05f, 3 * K, S * 1.05f);
+        if (M.Status == int32(ECrewStatus::Wounded)) Gauge(FX, Base - S - 12 * K, S, 6 * K, .5f, Red); // half a life
+        if (bTired) Gauge(FX, Base + 6 * K, Bar, 9 * K, M.Stamina / 100, M.bWinded ? Red : White);
+        if (M.Warmth < 99) Gauge(FX, Base + 21 * K, Bar, 9 * K, M.Warmth / 100, FLinearColor(.25f, .7f, 1));
+        const bool bCounts = bLow && M.SecondsLeft > 0;
+        if (bTab || bCounts || (bMine && (bLow || bJail || M.Status == int32(ECrewStatus::Wounded))) || (Now - FaceAt[i] < 2.6 && M.Status && PC->Stage->ShiftAge > 3)) {
+            const FString Word = Named(M.Hero) + TEXT("  ") + Names[FMath::Clamp(M.Status, 0, 9)] + (bCounts ? FString::Printf(TEXT("  %.0f s"), M.SecondsLeft) : FString());
+            const float Long = Breadth(Word, 18, "Black") + 20 * K;
+            WordY -= 36 * K;
+            Slab(24 * K, WordY, Long, 34 * K, FLinearColor(.006f, .006f, .008f, .84f));
+            Text(Word, 34 * K, WordY + 3 * K, Hood, 18, false);
+            CrewTo = FMath::Max(CrewTo, 24 * K + Long);
+        }
+        FX += FMath::Max(S, Bar) + 14 * K;
     }
+    CrewTo = FMath::Max(CrewTo, FX + 14 * K); // with the red light of the microphone
 
     // Voices.
-    if (V.Hold > 0) Text(FString::Printf(TEXT("SEGURA!  %.0f%%"), V.Hold * 100), W / 2, H * .2f, Mint, 36, true);
+    if (V.Hold > 0) Caption(FString::Printf(TEXT("SEGURA! %.0f%%"), V.Hold * 100), W / 2, H * .36f, W * .4f, Mint, 32, false);
     if (bCaged && Now - FaceAt[PC->GetSlot()] < 6) Say(6, TEXT("Aqui dentro ninguém te machuca. Mas sair sozinho é outra história."), White);
     if (deubicho::Frost::Cold(Me.Cell) && Me.Warmth > 90) Say(2, TEXT("Aqui ele não te enxerga. Mas o frio morde."), Cold);
     else if (Me.Warmth < deubicho::Frost::Shiver) Say(5, TEXT("Seus dentes estão batendo. Encoste em alguém."), Cold);
@@ -3419,7 +3510,7 @@ void AMartHUD::DrawHUD() {
         else if (PC->Stage->Radio) Say(2, FString(TEXT("Dom Guaxin: ")) + UTF8_TO_TCHAR(PC->Stage->Radio->text), Red);
     }
     const bool bFree = !Fallen(Me.Status) && Me.Status != int32(ECrewStatus::Captured);
-    if (bFree && V.Alert == 2 && PC->Stage->AlertAge < 1.1f) Text(TEXT("CORRE!"), W / 2, H * .13f, FLinearColor(Red.R, Red.G, Red.B, FMath::Clamp((1.1f - PC->Stage->AlertAge) * 3, 0.f, 1.f)), 40 + int32(22 * FMath::Exp(-PC->Stage->AlertAge * 9)), true); // the rest is his footsteps
+    if (bFree && V.Alert == 2 && PC->Stage->AlertAge < 1.1f) Text(TEXT("CORRE!"), W / 2, H * .2f, FLinearColor(Red.R, Red.G, Red.B, FMath::Clamp((1.1f - PC->Stage->AlertAge) * 3, 0.f, 1.f)), 40 + int32(22 * FMath::Exp(-PC->Stage->AlertAge * 9)), true); // the rest is his footsteps
     if ((V.ButcherAct == uint8(EButcherAct::Listen) || V.ButcherAct == uint8(EButcherAct::Go)) && PC->GetPawn() && AMartStage::Apart(AMartStage::World(V.ButcherAt.X, V.ButcherAt.Y), PC->GetPawn()->GetActorLocation()) < 1300) Say(6, TEXT("O assobio parou."), White);
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It)
         if (It->Kind >= 0 && Now < It->WordsEnd && PC->GetPawn() && FVector::Dist(It->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < 1600)
@@ -3433,8 +3524,15 @@ void AMartHUD::DrawHUD() {
         static const TCHAR* Told[] = {TEXT("Façam como acharem melhor."), TEXT("Comigo!"), TEXT("Esperem aqui."), TEXT("Todo mundo se esconde!"), TEXT("Procurem comida."), TEXT("Ajudem quem caiu!"), TEXT("Pra doca, agora!")};
         Say(8, FString(TEXT("Você: ")) + Told[FMath::Clamp(PC->LastOrder, 0, 6)], Mint);
     }
-    if (Rank && !bTab) Text(Heard, W / 2, H * .885f, HeardIn, 18 + 6 * FMath::Clamp(PC->Captions, 0, 2), true, true);
-    if (bCaged && Me.Picking > 0) { DrawRect(FLinearColor(0, 0, 0, .6f), W / 2 - 120 * K, H * .845f, 240 * K, 6 * K); DrawRect(Gold, W / 2 - 120 * K, H * .845f, 240 * K * Me.Picking, 6 * K); }
+    // The bottom of the screen, from the last line up: who speaks, how far it has got, what the keys do. Each one stands on the one below.
+    const float Lane = 2 * FMath::Min(W / 2 - CrewTo - 36 * K, W * .36f);
+    float Low = H * .86f;
+    if (Rank && !bTab) Low = FMath::Min(Low, Caption(Heard, W / 2, H - 26 * K, Lane, HeardIn, Spoken, true) - 10 * K);
+    if (bTab) {
+        Low = FMath::Min(Low, Caption(PC->bPad ? TEXT("todos os comandos: MENU, Comandos") : TEXT("todos os comandos: Esc, Comandos"), W / 2, H - 26 * K, Lane, White, 15, true) - 8 * K);
+        if (V.Crew.ContainsByPredicate([](const FMartMemberView& M) { return M.Bot >= 0; })) Low = Prompt(PC->bPad ? TEXT("DIRECIONAL DIR.   mudar a ordem") : TEXT("1   comigo      2   esperem      3   escondam      4   comida      5   ajudem      6   doca      0   livres"), Low, Lane, 1) - 8 * K;
+    }
+    if (bCaged && Me.Picking > 0) { Gauge(W / 2 - 160 * K, Low - 12 * K, 320 * K, 10 * K, Me.Picking, Gold); Low -= 22 * K; }
     bool bLadder = false;
     FString Hint = PC->Offer(bLadder);
     if (PC->GetPawn() && !Fallen(Me.Status)) for (const auto& L : V.Loot) { // a glint on what is worth stealing
@@ -3444,19 +3542,15 @@ void AMartHUD::DrawHUD() {
         if (P.Z > 0 && D < 620) DrawRect(FLinearColor(1, .8f, .25f, FMath::Clamp(1.2f - D / 620, 0.f, .85f)), P.X - S, P.Y - S, 2 * S, 2 * S);
     }
     if (bDragged) {
-        Text(TEXT("X  X  X   DEBATA-SE!"), W / 2 + 4 * K * FMath::Sin(Now * 31), H * .79f, Red, 30, true);
-        DrawRect(Ink, W / 2 - 220 * K, H * .845f, 440 * K, 8 * K);
-        DrawRect(Gold, W / 2 - 220 * K, H * .845f, 440 * K * FMath::Clamp(V.Wriggle, 0.f, 1.f), 8 * K);
+        Gauge(W / 2 - 220 * K, Low - 14 * K, 440 * K, 12 * K, V.Wriggle, Gold);
+        Low = Caption(TEXT("X X X DEBATA-SE!"), W / 2 + (PC->bCalmCamera ? 0 : 4) * K * FMath::Sin(Now * 31), Low - 24 * K, Lane, Red, 30, false) - 8 * K;
     }
     if (Hint.IsEmpty() && PC->Stage->ShiftAge > 5 && PC->Stage->ShiftAge < 14) Hint = PC->Key(TEXT("Tab")) + TEXT("   ver tudo");
     if (Hint != Hinted) { Hinted = Hint; HintAt = Now; }
     // A key and a word, under the eyes. It goes once read, and comes back when what it says changes.
-    if (const float Show = FMath::Clamp(4 - float(Now - HintAt), 0.f, 1.f); Show > 0 && !Hint.IsEmpty() && !bTab) Text(Hint, W / 2, H * .8f, FLinearColor(Mint.R, Mint.G, Mint.B, Show), 17, true);
-    if (PC->GetPawn<AMartRaccoon>() && PC->GetPawn<AMartRaccoon>()->Voice > 150 && FMath::Frac(Now * 2) < .6f) DrawRect(Red, FMath::Min(FX, W * .6f), H - 34 * K, 9 * K, 9 * K); // recording: he can hear you
-    if (bTab) {
-        if (V.Crew.ContainsByPredicate([](const FMartMemberView& M) { return M.Bot >= 0; })) Text(TEXT("1 comigo    2 esperem    3 escondam    4 comida    5 ajudem    6 doca    0 livres"), W * .6f, H * .82f, Gold, 14, true, true);
-        Text(PC->bPad ? TEXT("todos os comandos: MENU, Comandos") : TEXT("todos os comandos: Esc, Comandos"), W * .6f, H * .86f, FLinearColor(1, 1, 1, .6f), 14, true, true);
-    }
+    if (const float Show = FMath::Clamp(4 - float(Now - HintAt), 0.f, 1.f); Show > 0 && !Hint.IsEmpty() && !bTab) Low = Prompt(Hint, Low, Lane, Show) - 8 * K;
+    if (Me.Listed > 0) Caption(FString::Printf(TEXT("você está na lista %.0f s"), Me.Listed), W / 2, Low, Lane, Red, 18, false);
+    if (PC->GetPawn<AMartRaccoon>() && PC->GetPawn<AMartRaccoon>()->Voice > 150 && FMath::Frac(Now * 2) < .6f) DrawRect(Red, FX, H - 60 * K, 12 * K, 12 * K); // recording: he can hear you
 }
 
 AMartGameMode::AMartGameMode() {
