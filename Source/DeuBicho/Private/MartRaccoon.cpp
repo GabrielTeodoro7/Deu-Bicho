@@ -46,10 +46,10 @@ static float Outside = -1, TryFear = -1, TryTired = -1, TryHurt = -1; // testing
 static FAutoConsoleVariableRef CVarOutside(TEXT("deu.Fora"), Outside, TEXT("Teste: ve o proprio guaxinim de fora, deste angulo (0 tras, 90 lado, 180 frente)."));
 static int32 Behind = 0;
 static FAutoConsoleVariableRef CVarBehind(TEXT("deu.Terceira"), Behind, TEXT("1: joga em terceira pessoa, por cima do ombro. Tecla O."));
-static float Outline = 1500, Bright = .7f, Fur = 5200, Palm = 1500, Lens = 1;
-static FAutoConsoleVariableRef CVarLens(TEXT("deu.Longe"), Lens, TEXT("Teste: quantas vezes mais longe fica a camera de deu.Fora."));
-static FAutoConsoleVariableRef CVarFur(TEXT("deu.Pelo"), Fur, TEXT("Luz que so os guaxinins recebem, do lado de quem olha."));
-static FAutoConsoleVariableRef CVarPalm(TEXT("deu.Palma"), Palm, TEXT("Luz das proprias patas em primeira pessoa."));
+static float Outline = 1500, Bright = .7f, PeltLight = 5200, PawLight = 1500, StepBack = 1;
+static FAutoConsoleVariableRef CVarLens(TEXT("deu.Longe"), StepBack, TEXT("Teste: quantas vezes mais longe fica a camera de deu.Fora."));
+static FAutoConsoleVariableRef CVarFur(TEXT("deu.Pelo"), PeltLight, TEXT("Luz que so os guaxinins recebem, do lado de quem olha."));
+static FAutoConsoleVariableRef CVarPalm(TEXT("deu.Palma"), PawLight, TEXT("Luz das proprias patas em primeira pessoa."));
 static FAutoConsoleVariableRef CVarOutline(TEXT("deu.Contorno"), Outline, TEXT("Terceira pessoa: luz fria que separa o guaxinim do escuro."));
 static FAutoConsoleVariableRef CVarBright(TEXT("deu.Claro"), Bright, TEXT("Terceira pessoa: exposicao a mais."));
 static bool Shown() { return Outside >= 0 || Behind != 0; } // whoever plays sees his own body
@@ -1434,7 +1434,7 @@ void AMartRaccoon::Trail(float Dt, bool bCalm) {
     const FVector Want = On->Feet() + FVector(0, 0, Tall4 + 6);
     ShotAt = ShotLong <= 0 || FVector::DistSquared(ShotAt, Want) > FMath::Square(200.f) ? Want : FMath::VInterpTo(ShotAt, Want, Dt, 14); // his bouncing stays his
     const FVector Shoulder = ShotAt + FRotator(0, View.Yaw, 0).RotateVector(FVector(0, Outside >= 0 ? 0 : 24, 0));
-    const float Far = (On->bIsCrouched ? 118 : FMath::Lerp(138.f, 172.f, FMath::Clamp(Speed / 420, 0.f, 1.f))) * (Outside >= 0 ? Lens : 1);
+    const float Far = (On->bIsCrouched ? 118 : FMath::Lerp(138.f, 172.f, FMath::Clamp(Speed / 420, 0.f, 1.f))) * (Outside >= 0 ? StepBack : 1);
     FCollisionQueryParams Skip(TEXT("Trail"), false, this);
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) Skip.AddIgnoredActor(*It);
     FHitResult Hit;
@@ -1832,11 +1832,11 @@ void AMartRaccoon::Fill() {
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) {
         const bool bSelf = *It == this && !Shown();
         It->Glow->SetLightingChannels(false, false, true);
-        if (bSelf) { It->Glow->SetRelativeLocation(FVector(-4, 0, 22)); It->Glow->SetIntensity(Palm); continue; } // over his own brow, on his paws and nothing else
+        if (bSelf) { It->Glow->SetRelativeLocation(FVector(-4, 0, 22)); It->Glow->SetIntensity(PawLight); continue; } // over his own brow, on his paws and nothing else
         const FVector At4 = It->GetActorLocation(), Way = (Eye4 - At4).GetSafeNormal2D();
         It->Glow->SetVisibility(!It->IsHidden());
         It->Glow->SetWorldLocation(At4 + Way * 95 + FVector(-Way.Y, Way.X, 0) * 70 + FVector(0, 0, 85));
-        It->Glow->SetIntensity(Fur);
+        It->Glow->SetIntensity(PeltLight);
     }
 }
 
