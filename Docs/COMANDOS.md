@@ -35,6 +35,7 @@ Os botões do controle viram teclas em `AMartController::InputKey`; as dicas mud
 | Impulso no carrinho | W | analógico para cima | dentro dele | tocar | sim |
 | Fuga de emergência | B | VOLTAR + cima | na saída, com a fita, a cota e sem luz | tocar | sim |
 | Ordens aos parceiros | 0 a 6 | direcional dir. (VOLTAR volta; VOLTAR + esq. = livres) | com parceiros da máquina | tocar | em ver tudo |
+| Gestos com a pata | Z, depois 1 joinha, 2 aponta, 3 acena, 4 psiu, 5 conta 3-2-1 | ainda não | de pé, sem carrinho nem escada; qualquer outra ação fecha | tocar | rodinha no canto |
 | Ver tudo | Tab | VOLTAR | sempre | segurar | no começo |
 | Microfone | N | VOLTAR + baixo | sempre | tocar | não |
 | Pausa | Esc ou P | MENU | sempre | tocar | não |

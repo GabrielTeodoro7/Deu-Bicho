@@ -20,6 +20,12 @@ Visto no editor da 5.9, sozinho, com filme:
 Não visto: falhas da lanterna (só na `GripHarness`), esconderijo, puxar o amigo da corrente, os outros três guaxinins em primeira pessoa. A pata esquerda ainda é a antiga.
 Falhas antigas de `run.sh`, também em `e975ed8`: Buddy, Events, HappyMart, Mannequin, Cage, NoiseEvents, Rehearsal.
 
+## Patas vivas (31/12/2026): escrito e testado fora da engine, falta compilar e ver
+- `Rules/Paws.h` diz a cada quadro posição, giro e cada dedo das duas patas; `PawsHarness` mede. Andando, o pulso esquerdo mexe 2,7 x 3,3 cm e 11 a 15 graus; o punho da lanterna, 4,1 x 3,6 cm (era 2,6 x 1,8).
+- Atraso na virada, arrancada, freada, pouso, parede, prateleira, quina, pegada por objeto, cinco manias depois de 4 s parado, susto com as patas no rosto, unha roída, cinco gestos (`Z` e 1 a 5).
+- Para filmar: `deu.Mania 1-5`, `deu.Gesto 1-5`, `deu.Tapa 1`, `deu.Medo 1` (agora vale também em primeira pessoa).
+- Não feito: grampo do Sneaky e curativo do Sparky como objeto (só o movimento), gestos no controle, lata que cai ao roçar, pedra-papel-tesoura, toca-aqui.
+
 ## Funciona e foi visto na engine
 - Andar, correr, agachar, pular; primeira pessoa com lanterna; terceira pessoa na captura; armários e esconderijos.
 - Comida na prateleira e na mochila, peso, arremesso, fita, gerador, fusível, porta de serviço, doca, relógio da noite.
