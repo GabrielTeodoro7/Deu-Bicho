@@ -14,7 +14,7 @@ def ler(raiz):
 # nome, andar, celulas, bordas com cortina (celula, 'N' 'S' 'L' 'O'), onde fica o ninho e o giro dele, o que esta escrito na parede
 # ================================================================ TOM: tudo o que clareia ou escurece a loja esta aqui. Mudou um numero, rode py mapa.py: os materiais trocam de nome sozinhos
 # A exposicao, a vinheta e a lanterna sao do jogo (C++). Escureca de um lado so.
-TOM = dict(gasto=4, subsolo=3.2, 
+TOM = dict(gasto=5, subsolo=1.7, 
     luar=2.6,                                           # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
     luar_predio=4.0,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
     luar_patio=1.5, placas=3.4,                        # asfalto; brilho das placas
@@ -29,7 +29,7 @@ MARCOS = {'Planeta Ervilha': (2300, 1050, 1.8), 'Padaria': (3600, 1150, 2.4), 'H
 FACHADA, RUA = 74., 76.6                               # face da loja para o estacionamento; daqui para fora chove
 DOCA = (8.3, 11.7, .85, 3.9)                           # vao no muro norte onde o caminhao encosta de re: x, x, z, z
 FORA = dict(Asfalto=(.014, .015, .018), Testa=(.16, .018, .018), Montante=(.05, .055, .06), Tinta=(.42, .41, .36), Meiofio=(.40, .28, .03), Mureta=(.12, .12, .115))
-MIUDEZA = ('Sacos', 'Cesto', 'CestoFruta', 'Caixotes', 'Guirlanda', 'Presuntos', 'GeloParede', 'Estalactites', 'CanoParede', 'Rolo', 'Presentes', 'Cabos', 'LuzPrateleira', 'Placar', 'Lateral', 'LateralFria', 'Selos0', 'Selos1', 'Folhetos', 'Lixo', 'Farinha', 'Seta', 'Grade', 'Luminaria', 'Guarda', 'Ninho', 'Cortina', 'Rodape', 'CafeMesas', 'PostoPainel', 'PostoChave')      # some de longe
+MIUDEZA = ('Sacos', 'Cesto', 'CestoFruta', 'Caixotes', 'Guirlanda', 'Presuntos', 'GeloParede', 'Estalactites', 'CanoParede', 'Rolo', 'Armarios', 'Ferramentas', 'Disjuntores', 'Paletes', 'Bombonas', 'Extintor', 'Pilastra', 'Pranchetas', 'Presentes', 'Cabos', 'LuzPrateleira', 'Placar', 'Lateral', 'LateralFria', 'Selos0', 'Selos1', 'Folhetos', 'Lixo', 'Farinha', 'Seta', 'Grade', 'Luminaria', 'Guarda', 'Ninho', 'Cortina', 'Rodape', 'CafeMesas', 'PostoPainel', 'PostoChave')      # some de longe
 SEGREDOS = [
     ('Forno', 0, [(1, 15), (1, 16)], [((1, 15), 'N'), ((1, 16), 'S')], (1, 15), 90, 'AQUI É QUENTE.\nELE NÃO SENTE CALOR.'),
     ('Fliperama', 0, [(58, 18), (58, 19)], [((58, 18), 'N'), ((58, 19), 'S')], (58, 19), 90, 'FICHA 1: EU\nFICHA 2: MEU IRMÃO'),
@@ -197,7 +197,12 @@ class Plano:
         s.encher()
     # o que encosta na parede e o que pende do teto, por setor; avisos: indices de AVISOS em Art/mercado/pecas.py
     TEMA = {'Padaria': (('Estante', 'Sacos', 'Estante', 'Cesto', 'Caixotes'), 'Guirlanda', (1, 10, 16)), 'Hortifrúti': (('CestoFruta', 'Caixotes', 'Sacos', 'CestoFruta'), 'Guirlanda', (23, 5, 18)), 'Câmara fria': (('GeloParede', 'GeloParede', 'Caixotes'), 'Estalactites', (22, 7)), 'Açougue': (('Caixotes', 'Rolo'), 'Presuntos', (6, 17)), 'Sala do Fiscal': (('Caixotes', 'Rolo'), 'Cabos', (25, 31, 24)), 'Caixa 07': (('Presentes', 'Caixotes', 'Estante', 'Cesto'), 'Pendura', (12, 13, 0, 11)), 'Mercearia': (('Caixotes', 'Estante', 'Sacos'), 'Pendura', (15, 20, 2, 9)), 'Planeta Ervilha': (('Estante', 'Caixotes', 'Presentes'), 'Guirlanda', (5, 13)), 'Bebidas': (('Caixotes', 'Presentes'), 'Pendura', (16, 3, 19, 21)), 'Fliperama': (('Presentes', 'Rolo'), 'Cabos', (27, 11)), 'Brinquedos': (('Presentes', 'Presentes', 'Caixotes'), 'Guirlanda', (28, 0)), 'Cafeteria': (('Estante', 'Sacos', 'Cesto', 'Caixotes'), 'Guirlanda', (14, 1)), 'Devoluções': (('Caixotes', 'Rolo'), 'Cabos', (26,)), 'Corredor de serviço': (('Rolo', 'Caixotes', 'Sacos'), 'Cabos', (8, 9, 14, 31)), 'Docas': (('Caixotes', 'Sacos', 'Rolo'), 'Cabos', (31, 14)), 'Estoque': (('Caixotes', 'Caixotes', 'Rolo'), 'Cabos', (30, 4))}
-    MEZ, SUB = (('Rolo', 'Caixotes'), 'Cabos', (30, 8, 11, 25)), (('CanoParede', 'CanoParede', 'Rolo'), 'Cabos', (29, 8, 30, 4))
+    # cada sala diz para que serve pelo que esta encostado na parede. A primeira peca volta mais; '' e parede nua, que tambem conta
+    TEMA.update({'Corredor de serviço': (('Pilastra', 'Paletes', 'Extintor', 'Bombonas', '', 'Pilastra', 'Disjuntores'), 'Cabos', (8, 9, 14, 31)), 'Docas': (('Paletes', 'Caixotes', 'Pilastra', 'Extintor', 'Sacos'), 'Cabos', (31, 14)), 'Estoque': (('Caixotes', 'Paletes', 'Pilastra', 'Pranchetas'), 'Cabos', (30, 4)),
+        'Devoluções': (('Caixotes', 'Pranchetas', 'Paletes'), 'Cabos', (26,)), 'Sala do Fiscal': (('Armarios', 'Pranchetas', '', 'Caixotes', 'Pilastra'), 'Cabos', (25, 31, 24)), 'Açougue': (('Caixotes', 'Bombonas', 'Pilastra', ''), 'Presuntos', (6, 17)), 'Fliperama': (('Presentes', '', 'Extintor'), 'Cabos', (27, 11)),
+        'Segurança': (('Armarios', 'Pranchetas', '', 'Extintor'), 'Cabos', (25, 8)), 'Casa de máquinas': (('Disjuntores', 'CanoParede', 'Ferramentas', 'Extintor'), 'Cabos', (30, 31)), 'Dutos': (('CanoParede', 'Pilastra', 'CanoParede', ''), 'Cabos', (8, 30)), 'Passarela oeste': (('Pilastra', '', 'Extintor', 'Rolo'), 'Cabos', (30, 11)), 'Passarela sul': (('Pilastra', 'Caixotes', '', 'Disjuntores'), 'Cabos', (25, 8)), 'Ponte norte': (('Pilastra', '', 'Bombonas', 'Extintor'), 'Cabos', (11, 31)),
+        'Bombas': (('CanoParede', 'Ferramentas', 'CanoParede', 'Extintor'), 'Cabos', (29, 30)), 'Filtros': (('CanoParede', 'Bombonas', 'CanoParede', 'Pilastra'), 'Cabos', (29, 8)), 'Gerador': (('Disjuntores', 'Pilastra', 'Disjuntores', 'Extintor'), 'Cabos', (30, 31)), 'Drenagem': (('CanoParede', 'Pilastra', '', 'Rolo'), 'Cabos', (29,)), 'Cisterna': (('Pilastra', 'CanoParede', '', 'Pilastra', ''), 'Cabos', (29, 4)), 'Esteiras': (('Paletes', 'Ferramentas', 'Pilastra', 'Caixotes', 'Pranchetas'), 'Cabos', (8, 31)), 'Triagem': (('Caixotes', 'Paletes', 'Armarios', 'Pranchetas'), 'Cabos', (26, 4)), 'Galeria central': (('Pilastra', '', 'CanoParede', 'Extintor'), 'Cabos', (8, 30))})
+    MEZ, SUB = (('Pilastra', 'Caixotes'), 'Cabos', (30, 8, 11, 25)), (('CanoParede', 'Pilastra'), 'Cabos', (29, 8, 30, 4))
     def encher(s):
         """nada disto barra: ou encosta (28 cm), ou esta em cima de um movel, ou pende acima dos 2,9 m, onde nem o Fiscal alcanca"""
         s.encostados = 0; reserva = {onde(c) for l in s.d['L'] for c in l[:2]} | {onde(c) for c in s.d['A'].values()} | {(f, *c) for _, f, cel, *_ in SEGREDOS for c in cel} | {(0, 4, 1), (0, 5, 1)}      # a boca da doca
@@ -212,10 +217,10 @@ class Plano:
                             q = (f, x+dx, y+dy)
                             if not (0 <= x+dx < W and 0 <= y+dy < H) or not s.fecha(f, (x, y), (x+dx, y+dy)) or s.tipo(f, min((x, y), q[1:]), max((x, y), q[1:])) != 'parede': continue
                             k += 1; px, py = X+dx*(1-PAREDE-.015), Y+dy*(1-PAREDE-.015)
-                            nome = chao[(k*5+x) % len(chao)] if k % 4 else ''
+                            nome = chao[(k+(k*k*7+i) % 13//5) % len(chao)] if k % 4 else ''
                             if nome: s.peca(nome, px, py, z, g); s.encostados += 1
-                            if k % 3 == 0: s.peca('Aviso%02d' % avisos[k//3 % len(avisos)], px, py, z+(3.05 if nome == 'Estante' else 1.62 if nome else .75), g)
-                            if f == 0 and k % 5 == 2: s.peca('Aviso%02d' % avisos[k//5 % len(avisos)], px, py, z+4.2, g, k=2.4)      # painel enorme la no alto
+                            if k % 7 == 3 and nome != 'Pilastra': s.peca('Aviso%02d' % avisos[k//7 % len(avisos)], px, py, z+(3.05 if nome == 'Estante' else 2.55 if nome in ('Armarios', 'Ferramentas', 'Pranchetas', 'Extintor', 'Disjuntores') else 1.62 if nome else .75), g)
+                            if f == 0 and k % 11 == 2: s.peca('Aviso%02d' % avisos[k//5 % len(avisos)], px, py, z+4.2, g, k=2.4)      # painel enorme la no alto
                     if livre:                              # no chao so o que tem menos de 9 cm: da para pisar
                         h = (x*73+y*151+i*31) % 97; q = next((q for q, l in (('Farinha' if n == 'Padaria' else 'Seta' if n in ('Caixa 07', 'Mercearia', 'Bebidas') else '', 6), ('Folhetos', 3), ('Lixo', 11)) if q and h < l), None)
                         if q: s.peca(q, X, Y, z+.001*(h % 3), 0 if q == 'Seta' else 90*(h % 4))
@@ -330,10 +335,10 @@ float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 
         custom(m, no, '''float2 g = 0; for (int i = 0; i < 2; i++) { float2 p = W.xy/(22. + i*15.) + i*float2(3.7, 9.1); float h = frac(sin(dot(floor(p), float2(127.1, 311.7)) + i*17.)*43758.5453); float a = frac(T*(1.05 - i*.17) + h); float2 d = frac(p) - .5; float l = length(d) + 1e-4, r = a*.33; g += d/l*sin((l - r)*85.)*exp(-abs(l - r)*24.)*(1 - a)*(1 - a)*smoothstep(.5, .36, l); }
 return normalize(float3(g*.22*smoothstep(.45, .60, R), 1));''', 'CMOT_FLOAT3', P.MP_NORMAL, 900, W=(w, ''), T=(t, ''), R=(r, '')); return fecha_(m)
     def vidro():
-        p = '/Game/Materiais/M_ME_Vidro2'
+        p = '/Game/Materiais/M_ME_Vidro3'
         if E.does_asset_exist(p): return E.load_asset(p)
-        m = T.create_asset('M_ME_Vidro2', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); c = no(unreal.MaterialExpressionConstant3Vector, 0); c.set_editor_property('constant', unreal.LinearColor(.02, .035, .04)); ML.connect_material_property(c, '', P.MP_BASE_COLOR)
-        for v, pr, y in ((.12, P.MP_ROUGHNESS, 200), (.15, P.MP_SPECULAR, 400), (.30, P.MP_OPACITY, 300)): k = no(unreal.MaterialExpressionConstant, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', pr)
+        m = T.create_asset('M_ME_Vidro3', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); c = no(unreal.MaterialExpressionConstant3Vector, 0); c.set_editor_property('constant', unreal.LinearColor(.02, .035, .04)); ML.connect_material_property(c, '', P.MP_BASE_COLOR)
+        for v, pr, y in ((.35, P.MP_ROUGHNESS, 200), (0., P.MP_SPECULAR, 400), (.30, P.MP_OPACITY, 300)): k = no(unreal.MaterialExpressionConstant, y); k.set_editor_property('r', v); ML.connect_material_property(k, '', pr)
         m.set_editor_property('used_with_instanced_static_meshes', True); ML.recompile_material(m); E.save_loaded_asset(m); return m
     LADRILHO = '''float3 a = abs(N); float3 c = C.rgb; float z = W.z < -60 ? W.z + 700 : W.z > 790 ? W.z - 850 : W.z; float v;
 if (a.z > .5) {

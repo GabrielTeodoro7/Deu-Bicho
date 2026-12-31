@@ -1651,7 +1651,7 @@ void AMartRaccoon::Shine(float Dt) {
     const float Own4 = bOwn ? Glimmer : 1;
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
     Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left * Own4);
-    Kin->SetIntensity(bCut || !IsLocallyControlled() || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 900), .02f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
+    Kin->SetIntensity(bCut || !IsLocallyControlled() || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 700), .03f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
 }
 
 void AMartRaccoon::Animate(float Dt) {
