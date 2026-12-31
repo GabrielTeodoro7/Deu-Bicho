@@ -4,6 +4,7 @@
 #include "Rules/Scares.h"
 #include "Rules/Shifts.h"
 #include "Rules/Virus.h"
+#include "Rules/Grab.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
@@ -89,6 +90,7 @@ public:
     void Perform(int32 Who); // story scenes: who is speaking, -1 for nobody
     void Scare(); // he has just been caught: the scream
     FVector GuardFace() const;
+    FVector CatchFace(deubicho::ECatch How) const; // the face of whoever catches like that, the Fiscal's if it is not here
 
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<USkeletalMesh> Raccoon;
     UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UObject>> Furs; // strands and their bindings, so the packaged game brings them
@@ -350,6 +352,9 @@ private:
     // The monsters by table: one row in Beasts says how each looks, moves and sounds. A model that is not in the project yet is only a light and its noises.
     void HireBeasts();
     void ShowBeasts(const AHappyMartState& State, float Dt);
+    void ShowCatch(const AHappyMartState& State);
+    uint8 Omened = 0; // the wind-up already heard
+    int32 CatchHeard = -2;
     const UAnimSequence* BeastClip(int32 Kind, int32 Move) const; // 0 Parado to 6 Procurar
     struct FBeastSeen {
         TArray<USkeletalMeshComponent*> Bodies; // of BeastBody. Empty where there is no model

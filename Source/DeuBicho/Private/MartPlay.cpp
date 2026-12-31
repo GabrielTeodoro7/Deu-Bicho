@@ -382,6 +382,45 @@ void AMartStage::ShowBeasts(const AHappyMartState& State, float Dt) {
     } else if (Backlight && Backlight->Intensity > 0) Backlight->SetIntensity(0);
 }
 
+// ---------------------------------------------------------------- being caught
+FVector AMartStage::CatchFace(deubicho::ECatch How) const {
+    using deubicho::ECatch;
+    const USkeletalMeshComponent* Who = How == ECatch::Butcher ? Blind.Get() : How == ECatch::Promoter ? Lady.Get() : How == ECatch::Dangler ? Hang.Get() : How == ECatch::Mannequin ? Doll.Get() : nullptr;
+    if (const int32 k = int32(How) - int32(ECatch::Watchman); k >= 0 && k < Kinds && BeastSeen[k].Bodies.Num()) Who = BeastSeen[k].Bodies[0];
+    return Who && Who->IsVisible() ? Who->GetSocketLocation(TEXT("cabeca")) : GuardFace();
+}
+// His four ways have a sign and a sound each. The others bring their own, see ShowBeasts and the old four.
+void AMartStage::ShowCatch(const AHappyMartState& State) {
+    using deubicho::ECatch;
+    const auto& V = State.View;
+    const FVector Mouth4 = GuardPos + FVector(0, 0, 180);
+    if (V.Coming != Omened) {
+        Omened = V.Coming;
+        switch (ECatch(V.Coming)) {
+        case ECatch::Face: DimAt = GuardPos; DimEnd = GetWorld()->GetTimeSeconds() + .5; Hear(TEXT("ManequimEstala"), 4, Mouth4, 1, .7f); break; // the lamps give and his neck cracks
+        case ECatch::Back: Mute = GetWorld()->GetTimeSeconds() + .6; break; // the steps behind you are gone
+        case ECatch::Locker: Hear(TEXT("ManequimPara"), 0, Mouth4, .8f, .6f); break;
+        case ECatch::Shelf: Hear(TEXT("EscuroLata"), 2, Mouth4, 1); break;
+        default: break;
+        }
+    }
+    if (V.CatchNo == CatchHeard) return;
+    const bool bNews = CatchHeard != -2 && V.CatchNo >= 0;
+    CatchHeard = V.CatchNo;
+    const auto* Prize = bNews ? Body(GetWorld(), V.CatchOf) : nullptr;
+    if (!Prize) return;
+    const FVector There = Prize->GetActorLocation();
+    switch (ECatch(V.Catch)) {
+    case ECatch::Back: Hear(TEXT("FiscalFareja"), 0, There, 1); break;
+    case ECatch::Locker: Hear(TEXT("ArmarioAbre"), 0, There, 1.3f, .7f); break;
+    case ECatch::Shelf: Hear(TEXT("EscuroLata"), 2, There, 1.4f); break;
+    case ECatch::Butcher: Sound(Clang, There, 1.2f, .7f); break;
+    case ECatch::Mannequin: Hear(TEXT("ManequimEstala"), 4, There, 1.3f); break;
+    default: break;
+    }
+    Sound(Thud, There, 1, .7f); // whoever it is, they are heavy
+}
+
 void AMartStage::BeginPlay() {
     Super::BeginPlay();
     // The walls come from the same grid the rules use, so art and gameplay cannot disagree.
@@ -637,6 +676,7 @@ void AMartStage::Tick(float Dt) {
     ShowLady(*State, Dt);
     ShowHang(*State, Dt);
     ShowBeasts(*State, Dt);
+    ShowCatch(*State);
     ShowCurtain(Dt);
     ShowItems(*State, Dt);
     ShowLockers(*State, Dt);
@@ -1228,7 +1268,7 @@ void AMartStage::Trick(const AHappyMartState& State) {
         DecoyLens->SetWorldLocationAndRotation(At, Way + FRotator(0, -90, 0));
     }
     const auto* PC = GetWorld()->GetFirstPlayerController();
-    if (!Acting && V.bPowered && LitAt == T && T > 5 && PC && PC->GetPawn() && PC->PlayerCameraManager && Apart(GuardPos, PC->GetPawn()->GetActorLocation()) > 1100 && FMath::FRand() < .6f) {
+    if (!Acting && V.bPowered && LitAt == T && ShiftAge > AHappyMartState::Opener && PC && PC->GetPawn() && PC->PlayerCameraManager && Apart(GuardPos, PC->GetPawn()->GetActorLocation()) > 1100 && FMath::FRand() < .6f) {
         const FVector From = PC->PlayerCameraManager->GetCameraLocation(), Ahead = PC->PlayerCameraManager->GetCameraRotation().Vector().GetSafeNormal2D();
         FHitResult Hit;
         const float Far = GetWorld()->LineTraceSingleByObjectType(Hit, From, From + Ahead * 1100, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Hit.Distance - 70 : 1000;
@@ -1267,7 +1307,7 @@ void AMartStage::Fright(const AHappyMartState& State, float Dt) {
         if (T > PhantomEnd || V.Alert == int32(EFiscalState::Chase)) { Phantom->SetVisibility(false); Acting = 0; }
     }
     for (int32 i = 0; i < 2; ++i) if (Slit[i]) Slit[i]->SetVisibility(T < SlitEnd && !(SlitEnd - T > .9f && SlitEnd - T < 1.02f)); // it blinks, once
-    if (!Me || V.Outcome || !V.Crew.IsValidIndex(PC->GetSlot())) return;
+    if (!Me || V.Outcome || !V.Crew.IsValidIndex(PC->GetSlot()) || ShiftAge < AHappyMartState::Opener) return;
     if (Unnerved != V.Night) { Unnerved = V.Night; Nerves.Start(uint32(V.Night * 7919 + PC->GetSlot() * 131 + FMath::Rand()), V.Hardness); }
     const auto& Mine = V.Crew[PC->GetSlot()];
     deubicho::FScareNow N;
@@ -1953,6 +1993,14 @@ FString AMartController::Key(const TCHAR* Which) const {
     const FString* Found = Names.Find(FString(Which));
     return Found ? *Found : FString(Which);
 }
+// A friend on the chain, close enough to be pulled off it. -1 for nobody.
+int32 AMartController::Tuggable() const {
+    const auto* State = GetWorld()->GetGameState<AHappyMartState>();
+    const auto* P = GetPawn<AMartRaccoon>();
+    if (!State || !P || State->View.TugLeft <= 0 || !P->Able()) return -1;
+    for (int32 i = 0; i < State->View.Crew.Num(); ++i) if (i != Slot) if (const auto* Friend = Body(GetWorld(), i); Friend && Friend->Dragged() && AMartStage::Apart(P->GetActorLocation(), Friend->GetActorLocation()) < AHappyMartState::Arm) return i;
+    return -1;
+}
 // What can be done where he stands, in the order the rules try it. The hint on the screen and the key read the same answer.
 FString AMartController::Offer(bool& bLadder) const {
     bLadder = false;
@@ -1964,6 +2012,7 @@ FString AMartController::Offer(bool& bLadder) const {
     const auto On = [this](const TCHAR* Which, const TCHAR* Does) { return Key(Which) + TEXT("   ") + Does; };
     if (Fallen(Me.Status)) return Me.bKit ? On(TEXT("X"), TEXT("usar o kit")) : On(TEXT("H"), TEXT("gritar por ajuda"));
     if (Me.HeldBy >= 0) return On(TEXT("X"), TEXT("espernear"));
+    if (Tuggable() >= 0) return On(TEXT("E"), *FString::Printf(TEXT("puxar de volta   %.0f"), FMath::CeilToFloat(V.TugLeft)));
     if (Me.Status == int32(ECrewStatus::Captured)) return P->Dragged() ? FString() : On(TEXT("X"), Me.bCanPick ? TEXT("forçar a fechadura") : TEXT("sacudir as grades"));
     if (Me.Status > int32(ECrewStatus::Wounded) && Me.Status != int32(ECrewStatus::Recovered)) return FString();
     if (P->Climbing()) return Me.Climb > 0 ? FString() : On(TEXT("W / S"), TEXT("subir e descer      ")) + On(TEXT("Espaço"), TEXT("soltar"));
@@ -2567,6 +2616,15 @@ void AMartController::Watch(const FMartMemberView& Self, const FMartView& View) 
         } else if (Self.Status == int32(ECrewStatus::Captured)) { Stage->Scare(); ScareEnds = Now + 1.1; }
         Seen = Self.Status;
     }
+    if (View.CatchNo != CatchSeen) { // whoever has him, he is made to look at it for as long as it wants
+        const bool bMine = CatchSeen != -2 && View.CatchNo >= 0 && View.CatchOf == Slot;
+        CatchSeen = View.CatchNo;
+        if (bMine) {
+            ScareBy = View.Catch;
+            ScareEnds = FMath::Max(ScareEnds, Now + deubicho::CatchTable[FMath::Min(int32(ScareBy), int32(deubicho::ECatch::Count) - 1)].hold);
+            if (R) { R->Shake(.8f); if (!bCalmCamera) R->Jolt(Stage->CatchFace(deubicho::ECatch(ScareBy))); }
+        }
+    }
     if (Self.Locker != Shut) {
         Shut = Self.Locker;
         if (Shut >= 0) SetControlRotation(FRotator(0, FMart::LockerAt[Shut].yaw, 0));
@@ -2722,7 +2780,7 @@ void AMartController::PlayerTick(float Dt) {
     Look.Pitch = FMath::Clamp(Look.Pitch + MY * 2.2f * Sensitivity, -80., 78.);
     if (Shut >= 0) Look.Yaw = FMart::LockerAt[Shut].yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(FMart::LockerAt[Shut].yaw, Look.Yaw), -38., 38.);
     const FVector Mine4 = Mine ? Mine->EyeAt() : FVector::ZeroVector;
-    if (Mine && GetWorld()->GetTimeSeconds() < ScareEnds) Look = FMath::RInterpTo(Look, (Stage->GuardFace() - Mine4).Rotation(), Dt, bCalmCamera ? 5 : 13).GetNormalized(); // caught: he cannot look at anything else
+    if (Mine && GetWorld()->GetTimeSeconds() < ScareEnds) Look = FMath::RInterpTo(Look, (Stage->CatchFace(deubicho::ECatch(ScareBy)) - Mine4).Rotation(), Dt, bCalmCamera ? 5 : 13).GetNormalized(); // caught: he cannot look at anything else
     else if (Mine && Mine->Dragged() && FMath::Abs(MX) + FMath::Abs(MY) < .01f) { // on his back, past his own feet, at who is pulling
         const FRotator Him = (Stage->GuardStands() + FVector(0, 0, 150) - Mine->GetActorLocation()).Rotation();
         Look.Yaw += FMath::FindDeltaAngleDegrees(Look.Yaw, Him.Yaw) * FMath::Min(1.f, Dt * 2.4f);
@@ -2769,7 +2827,12 @@ void AMartController::PlayerTick(float Dt) {
         if (bRobot && R->Climbing()) Stick = Robot(V, bLow);
 #endif
         if (const bool bTight = R->bLamp && IsInputKeyDown(EKeys::RightMouseButton); bTight != R->bNarrow) { R->Look(R->bLamp, bTight); Stage->Hear2D(TEXT("LanternaClique"), 0, .35f); }
-        R->Drive(Stick, IsInputKeyDown(EKeys::LeftShift), bLow, ViewAngle, bCalmCamera, Stage->Fear);
+        float Lens4 = ViewAngle;
+        if (GetWorld()->GetTimeSeconds() < ScareEnds && ScareBy) { // his face comes up against the lens: the eye closes in on it instead of leaving the body
+            const FVector Face4 = Stage->CatchFace(deubicho::ECatch(ScareBy)) - R->EyeAt();
+            Lens4 = FMath::Clamp(2 * FMath::RadiansToDegrees(FMath::Atan2(20 + 2 * float(deubicho::CatchTable[ScareBy].close), float(Face4.Size()))), bCalmCamera ? 60.f : 26.f, ViewAngle);
+        }
+        R->Drive(Stick, IsInputKeyDown(EKeys::LeftShift), bLow, Lens4, bCalmCamera, Stage->Fear);
         if (WasInputKeyJustPressed(EKeys::SpaceBar)) {
             FVector Low, High, Out;
             const double Crown = R->Feet().Z + 94;
@@ -2807,7 +2870,8 @@ void AMartController::PlayerTick(float Dt) {
     if (WasInputKeyJustPressed(EKeys::E)) {
         bool bLadder = false;
         Offer(bLadder);
-        if (R && bLadder) R->Climb(true); // his own machine takes hold, the server works out the same climb
+        if (const int32 Towed4 = Tuggable(); Towed4 >= 0) { ServerDeed(EMartDeed::Tug, Towed4); if (R) R->Stretch(FVector(28, -2, -12), .25f); }
+        else if (R && bLadder) R->Climb(true); // his own machine takes hold, the server works out the same climb
         else { Act(EMartAction::Use, -1); if (R && !R->Climbing()) R->Stretch(FVector(26, -3, -8)); }
     }
     else if (WasInputKeyJustPressed(EKeys::F)) {

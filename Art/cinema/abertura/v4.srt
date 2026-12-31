@@ -1,0 +1,247 @@
+1
+00:00:03,582 --> 00:00:04,807
+Chonky: Não!
+
+2
+00:00:05,022 --> 00:00:10,297
+Sneaky: Calma, calma, pra ver se eu tô entendendo. Você tá chorando por uma ervilha?
+
+3
+00:00:10,472 --> 00:00:12,297
+Chonky: Era tudo que a gente tinha!
+
+4
+00:00:12,732 --> 00:00:14,727
+Bandit: Rapaziada, fiz as contas.
+
+5
+00:00:14,797 --> 00:00:15,282
+Sneaky: E aí?
+
+6
+00:00:15,497 --> 00:00:18,232
+Bandit: Estamos oficialmente... quebrados.
+
+7
+00:00:18,302 --> 00:00:19,387
+Sparky: Deixa eu conferir.
+
+8
+00:00:20,312 --> 00:00:22,572
+Sparky: Até a calculadora desistiu.
+
+9
+00:00:22,642 --> 00:00:24,357
+Chonky: Será que isso compra um pão?
+
+10
+00:00:24,427 --> 00:00:24,932
+Sneaky: Compra.
+
+11
+00:00:25,621 --> 00:00:27,070
+Sneaky: Uma foto de um pão.
+
+12
+00:00:27,927 --> 00:00:29,370
+Chonky: Alguém vai comer essa moeda?
+
+13
+00:00:29,387 --> 00:00:30,902
+Sparky: Não encosta nisso!
+
+14
+00:00:30,972 --> 00:00:32,257
+Chonky: Eu só ia lamber.
+
+15
+00:00:32,428 --> 00:00:33,011
+Bandit: Rapaziada...
+
+16
+00:00:33,028 --> 00:00:33,441
+Sneaky: Não.
+
+17
+00:00:33,458 --> 00:00:34,543
+Bandit: Eu nem falei ainda.
+
+18
+00:00:34,613 --> 00:00:38,878
+Sneaky: Quando você começa com “rapaziada”, normalmente termina com alguém correndo.
+
+19
+00:00:39,043 --> 00:00:39,948
+Bandit: Eu tenho um plano.
+
+20
+00:00:40,332 --> 00:00:45,097
+Bandit: Senhores guaxinins! Apresento a operação mais bem planejada da nossa história!
+
+21
+00:00:45,332 --> 00:00:46,725
+Chonky: Por que eu sou uma bola?
+
+22
+00:00:46,742 --> 00:00:47,647
+Bandit: Foco na missão.
+
+23
+00:00:47,688 --> 00:00:51,493
+Bandit: A gente entra, pega comida suficiente pras nossas famílias e sai.
+
+24
+00:00:52,140 --> 00:00:53,265
+Bandit: Todo mundo com lanterna?
+
+25
+00:00:53,335 --> 00:00:54,690
+Sparky: Equipamento revisado.
+
+26
+00:00:54,825 --> 00:00:56,600
+Sparky: Cem por cento confiável.
+
+27
+00:00:57,185 --> 00:00:58,930
+Sparky: Noventa e oito por cento.
+
+28
+00:00:59,295 --> 00:01:00,080
+Sparky: Setenta.
+
+29
+00:01:00,288 --> 00:01:01,453
+Sparky: Provavelmente.
+
+30
+00:01:02,323 --> 00:01:04,028
+Bandit: Por que você tá levando uma frigideira?
+
+31
+00:01:04,233 --> 00:01:05,218
+Chonky: Emergência.
+
+32
+00:01:05,288 --> 00:01:06,283
+Bandit: Que emergência?
+
+33
+00:01:06,638 --> 00:01:07,333
+Chonky: Fome.
+
+34
+00:01:07,430 --> 00:01:08,373
+Bandit: Plano de emergência?
+
+35
+00:01:08,390 --> 00:01:09,075
+Chonky: Correr!
+
+36
+00:01:09,145 --> 00:01:09,800
+Bandit: Perfeito.
+
+37
+00:01:11,265 --> 00:01:12,140
+Sparky: Conferi a van.
+
+38
+00:01:12,265 --> 00:01:14,200
+Sparky: Três rodas estão ótimas.
+
+39
+00:01:14,355 --> 00:01:15,050
+Bandit: E a quarta?
+
+40
+00:01:15,120 --> 00:01:17,615
+Sparky: Depende do que você considera funcionando.
+
+41
+00:01:17,873 --> 00:01:20,578
+Sparky: Você tem certeza de que esse mercado tá fechado?
+
+42
+00:01:20,648 --> 00:01:22,643
+Sneaky: Melhor ainda. Não tem ninguém.
+
+43
+00:01:22,546 --> 00:01:23,196
+Sneaky: Anda!
+
+44
+00:01:23,276 --> 00:01:25,731
+Sparky: Eu falei que precisava revisar esse motor!
+
+45
+00:01:27,034 --> 00:01:28,449
+Sneaky: Aquela luz tava acesa?
+
+46
+00:01:28,519 --> 00:01:29,324
+Sparky: Estava.
+
+47
+00:01:29,449 --> 00:01:30,724
+Sparky: Vocês viram isso?
+
+48
+00:01:30,794 --> 00:01:32,259
+Sneaky: É propaganda de colchão.
+
+49
+00:01:32,329 --> 00:01:34,064
+Sparky: Isso não me tranquiliza.
+
+50
+00:01:34,134 --> 00:01:35,799
+Bandit: Entrou, pegou, saiu.
+
+51
+00:01:35,924 --> 00:01:36,599
+Bandit: Simples.
+
+52
+00:01:36,957 --> 00:01:38,532
+Chonky: Posso levar um carrinho pra dentro?
+
+53
+00:01:38,602 --> 00:01:40,807
+Sneaky: Pode levar o mercado inteiro se conseguir.
+
+54
+00:01:41,092 --> 00:01:42,087
+Bandit: Plano de emergência?
+
+55
+00:01:42,172 --> 00:01:42,857
+Chonky: Correr!
+
+56
+00:01:46,004 --> 00:01:46,777
+Chonky: Me ajuda!
+
+57
+00:01:46,794 --> 00:01:48,489
+Bandit: Aguenta, tô indo te levantar!
+
+58
+00:01:49,031 --> 00:01:50,056
+Chonky: O carrinho tá bem?
+
+59
+00:01:50,126 --> 00:01:51,251
+Bandit: Ninguém viu isso.
+
+60
+00:01:51,440 --> 00:01:53,304
+Sneaky: Nem a porta quer que a gente entre.
+
+61
+00:01:53,630 --> 00:01:54,502
+Chonky: Tá aberto.
+
+62
+00:01:54,519 --> 00:01:55,965
+Chonky: Finalmente!

@@ -96,6 +96,10 @@ struct FMartBeastView {
     UPROPERTY(BlueprintReadOnly) int32 Mark = -1; // who it is after
 };
 
+// What a raccoon asks of the night besides EMartAction.
+UENUM(BlueprintType)
+enum class EMartDeed : uint8 { Tug, Count }; // Tug: a friend on the Fiscal's chain, back
+
 USTRUCT(BlueprintType)
 struct FMartView {
     GENERATED_BODY()
@@ -124,6 +128,12 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) uint8 PromoAct = 0; // EPromoterAct
     UPROPERTY(BlueprintReadOnly) int32 PromoMark = -1; // who may take the sample now
     UPROPERTY(BlueprintReadOnly) TArray<FMartBeastView> Beasts;
+    // The last time somebody was caught, and the sign that it is about to happen: Rules/Grab.h.
+    UPROPERTY(BlueprintReadOnly) uint8 Catch = 0; // ECatch
+    UPROPERTY(BlueprintReadOnly) uint8 Coming = 0; // ECatch, while he winds up
+    UPROPERTY(BlueprintReadOnly) int32 CatchOf = -1;
+    UPROPERTY(BlueprintReadOnly) int32 CatchNo = -1; // the tick of it: another number, another catch
+    UPROPERTY(BlueprintReadOnly) float TugLeft = 0; // seconds in which friends can still pull him back
     UPROPERTY(BlueprintReadOnly) TArray<int32> Puddles; // cells the Janitor has mopped
     UPROPERTY(BlueprintReadOnly) uint8 ClockedIn = 0; // bits of Roster, and the guest of five o'clock
     UPROPERTY(BlueprintReadOnly) FString Entry; // what the till prints while one of them comes in
@@ -257,6 +267,8 @@ private:
     void Again();
     void Show(uint8 What);
     UFUNCTION(Client, Reliable) void ClientShow(uint8 What); // 0 opening, 1 homecoming, 2 Dom, 3 to 6 endings, 7 on family
+    int32 CatchSeen = -2; // -2: nothing seen yet
+    uint8 ScareBy = 0; // ECatch: whose face he is made to look at until ScareEnds
     double ScareEnds = 0, NextWord = 0, NextShout = 0;
     TSharedPtr<class IVoiceCapture> Mic;
     float Loud = 0;
@@ -280,6 +292,7 @@ public:
     static constexpr int32 Manual = 9; // Manual: the row that shows every command
     bool bPad = false; // the last thing touched was a gamepad
     FString Key(const TCHAR* Which) const; // what that key is called on what he is holding
+    int32 Tuggable() const;
     FString Offer(bool& bLadder) const; // the one thing worth doing here, and whether it is taking hold of a ladder
     bool bSurvey = false;
     int32 Choice = 0; // the line under the cursor at the table, for who has no numbers
@@ -333,6 +346,7 @@ public:
     void Film();
     void Keep(int32 Width, int32 Height, const TArray<FColor>& Shot);
     UFUNCTION(Server, Reliable) void ServerOrder(uint8 What);
+    UFUNCTION(Server, Reliable) void ServerDeed(EMartDeed What, int32 Target);
     UFUNCTION(Server, Reliable) void ServerGesture(uint8 Which); // in the car park
 };
 
@@ -370,6 +384,10 @@ public:
     double Lit = 0, Bored = 0;
     void Trip();
     void Apply(AMartController* Sender, EMartAction Action, int32 Target, uint8 Stance);
+    void Deed(AMartController* Sender, EMartDeed What, int32 Target);
+    static constexpr float Opener = 120; // seconds with no monster about, on the screen either: only the virus
+    static constexpr float Grace = 8; // seconds to pull a friend off the chain
+    static constexpr float Arm = 230; // cm: how far a friend reaches for that
 private:
     UPROPERTY() TObjectPtr<UMartSave> Save; // before the mission: a property more than 64 KB into the object does not fit the engine's tables
     deubicho::HappyMart Mission;
@@ -404,6 +422,9 @@ private:
     deubicho::FDisaster Ledger;
     FVector Trail[4]{};
     double Loud[4]{}; // one shout is one noise
+    double NextTug[4]{};
+    int32 Towed = -1; // who was on the chain last time, and for how long
+    float TowAge = 0;
     void Mark(int32 Index, deubicho::EScar What);
     void Remember();
 };

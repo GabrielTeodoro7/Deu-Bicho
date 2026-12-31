@@ -185,7 +185,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Held; // the torch everybody else sees in his hand
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Hands; // his own two arms, for his own eyes
     FVector EyeWas = FVector::ZeroVector, EyeSlip = FVector::ZeroVector, PawAt[2] = {FVector(14, -13, -27), FVector(21, 11, -13)}, ReachTo = FVector::ZeroVector;
-    double PeerAt = -9, ReachEnd = 0;
+    double PeerAt = -9, ReachEnd = 0, NextBump = 0;
     float ReachLong = .6f;
     float Squeeze = 0;
     int32 Dressed = -1;

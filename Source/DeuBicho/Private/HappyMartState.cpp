@@ -84,7 +84,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     const int32 Total=Players.Num()+FMath::Clamp(Buddies,0,4-Players.Num());
     deubicho::Tuning How4;
     How4.lobby=true; // the night waits for them in the car park
-    How4.opener=120; // the first two minutes only the virus frightens them, no monster about
+    How4.opener=Opener; // the first two minutes only the virus frightens them, no monster about
     How4.lineup=true; // every monster every night, coming the way the mode says (Gabriel, 29/12)
     How4.dawn=28.6; // the front door stays shut until 04:36, so every escape takes 12 to 15 minutes (Gabriel's choice, 29/12)
     Mission.Start(static_cast<unsigned>(Seed),Total,How4,View.Night,deubicho::EMode(Hardness));
@@ -205,6 +205,28 @@ void AHappyMartState::Apply(AMartController* Sender,EMartAction Action,int32 Tar
     }
 }
 
+void AMartController::ServerDeed_Implementation(EMartDeed What,int32 Target) {
+    if (auto* GS=GetWorld()->GetGameState<AHappyMartState>()) GS->Deed(this,What,Target);
+}
+// The client asks, and only that: who, where and when are worked out here.
+void AHappyMartState::Deed(AMartController* Sender,EMartDeed What,int32 Target) {
+    if (!HasAuthority() || !IsValid(Sender) || What>=EMartDeed::Count || !Mission.State().Running() || !Mission.Begun()) return;
+    const int32 i=Sender->Slot;
+    const auto& G=Mission.State();
+    if (!Slots.IsValidIndex(i) || Slots[i].Get()!=Sender || !G.Valid(i) || !G.Crew[i].Standing()) return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if (What==EMartDeed::Tug) {
+        const auto* Mine=Hero(i);
+        const auto* Friend=Hero(Target);
+        if (!Mine || !Friend || Target==i || Target!=Mission.Cargo() || TowAge>Grace || Now<NextTug[i] || AMartStage::Apart(Mine->GetActorLocation(),Friend->GetActorLocation())>Arm) return;
+        NextTug[i]=Now+.25;
+        using Cmd=deubicho::HappyMart::Command;
+        for (int32 n=0;n<2 && Mission.Cargo()==Target;++n) if (!Mission.Do(Target,Cmd::Self)) TowAge=Grace+1; // each pull is worth two kicks. He only slips off that chain once a night
+        if (Now>Loud[i]) { Loud[i]=Now+1; const auto P=Mission.Stands(i); Mission.Clatter(P.x,P.y); } // it costs: the whole aisle hears the tug of war
+        Publish();
+    }
+}
+
 void AHappyMartState::Tick(float DeltaSeconds) {
     Super::Tick(DeltaSeconds);
     if (!HasAuthority() || !Mission.State().Running()) return;
@@ -232,6 +254,9 @@ void AHappyMartState::Tick(float DeltaSeconds) {
         Trail[i]=Now;
     }
     Mission.Tick(DeltaSeconds);
+    if (const auto& N=Mission.Night(); Mission.Age()<Opener && N.phase==deubicho::EPhase::Omen && N.event!=deubicho::EEvent::Virus) Mission.Summon(deubicho::EEvent::Virus); // the director may start at 70 s, and one of its surprises lets a monster in
+    TowAge=Mission.Cargo()==Towed ? TowAge+DeltaSeconds : 0;
+    Towed=Mission.Cargo();
     Shadow(DeltaSeconds);
     int32 Chased=-1;
     if (Mission.Alert()==EFiscalState::Chase) for (int32 i=0;i<Mission.State().Humans;++i) if (Mission.State().Crew[i].Standing()
@@ -440,7 +465,7 @@ void AHappyMartState::Haunt(float Dt) {
             : G.TotalDelivered()<G.Round.LootTarget ? EBuddyOrder::Loot : EBuddyOrder::Leave;
         if (Errand!=Next) { Errand=Next; Minds[0].Order(Next); } // asking again would only start the reaction time over
     }
-    if (Mission.Alert()==EFiscalState::Chase || (NextOmen-=Dt)>0) return;
+    if (Mission.Age()<Opener || Mission.Alert()==EFiscalState::Chase || (NextOmen-=Dt)>0) return;
     NextOmen=FMath::FRandRange(32.f,75.f)-FMath::Min(View.Night,10)*2;
     Portend(FMath::RandRange(0,View.Night>1 ? 4 : 3));
 }
@@ -777,7 +802,13 @@ void AHappyMartState::Publish() {
     View.PromoYaw=float(FMath::RadiansToDegrees(Lady.heading));
     View.PromoAct=uint8(Lady.act);
     View.PromoMark=Lady.act==EPromoterAct::Offer && Lady.gap<deubicho::Promoter::Taste ? Lady.mark : -1;
+    if (Mission.Age()<Opener) View.ButcherAct=View.PromoAct=View.HangAct=View.DollAct=0; // the hardest mode has them in the store from the start, asleep: not on the screen either
     View.Burp=Mission.Burping();
+    View.Catch=uint8(Mission.Caught().how);
+    View.CatchOf=Mission.Caught().victim;
+    View.CatchNo=Mission.Caught().tick;
+    View.Coming=uint8(Mission.Coming());
+    View.TugLeft=Mission.Cargo()>=0 ? FMath::Max(0.f,Grace-TowAge) : 0;
     if (Parading<=0) {
         View.Beasts.Reset();
         for (int32 k=0;k<deubicho::Beasts;++k) if (const auto& B4=Mission.Of(k); B4.Here()) {

@@ -24,6 +24,7 @@ Os botões do controle viram teclas em `AMartController::InputKey`; as dicas mud
 | Usar o kit | X | X | caído, com kit | tocar | sim |
 | Debater-se | X | X | arrastado | tocar várias vezes | DEBATA-SE |
 | Forçar ou sacudir a jaula | X | X | preso | tocar várias vezes | sim |
+| Puxar de volta | E | X | a 2,3 m de um amigo na corrente do Fiscal, nos primeiros 8 s; faz barulho | tocar várias vezes | sim, com os segundos |
 | Espernear | X | X | nos dentes do Carrinho | tocar várias vezes | sim |
 | Gritar por ajuda | H | R3 | sempre | tocar | caído sem kit |
 | Largar | Q | LB | com amigo ou comida | tocar | não |

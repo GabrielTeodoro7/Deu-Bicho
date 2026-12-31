@@ -1189,7 +1189,16 @@ void AMartRaccoon::Pull(float Dt) {
     auto* M = GetMesh();
     Dt = FMath::Min(Dt, .033f);
     if (!bPulled) { bPulled = true; Grab = 0; Head = M->GetSocketLocation(TEXT("cabeca")); Foot = M->GetSocketLocation(TEXT("peD")); HeadSpeed = FootSpeed = FVector::ZeroVector; }
-    Weigh(Foot, FootSpeed, Stage->Grip(), Leash, Dt);
+    // Along the floor: he pulls from low behind him, never from the height of his fist, or the foot would hang in the air. Up a ladder there is no other way.
+    FVector Fist = Stage->Grip();
+    if (const double Tiles = AMartStage::Ground(Foot); Fist.Z - Tiles < 260) Fist.Z = FMath::Min(Fist.Z, Tiles + 30);
+    if (const double Now = GetWorld()->GetTimeSeconds(); Now > NextBump && FootSpeed.Size2D() > 60) { // every join of the tiles is a bump for his back
+        NextBump = Now + FMath::FRandRange(.35, .8);
+        HeadSpeed.Z += FMath::FRandRange(110., 170.);
+        Stage->Hear(TEXT("ImpSaco"), 2, Head, .5f, FMath::FRandRange(.9f, 1.15f));
+        Trauma = FMath::Min(1.f, Trauma + .18f);
+    }
+    Weigh(Foot, FootSpeed, Fist, Leash, Dt);
     Weigh(Head, HeadSpeed, Foot, 64, Dt);
     const FVector Body = (Head - Foot).GetSafeNormal(), Belly = FMath::Abs(Body.Z) > .95f ? FRotator(0, Stage->GuardFacing(), 0).Vector() : -FVector::UpVector;
     const FQuat Turn = FRotationMatrix::MakeFromZY(Body, Belly).ToQuat();
