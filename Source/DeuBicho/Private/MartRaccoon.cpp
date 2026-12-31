@@ -2075,7 +2075,7 @@ void AMartProp::OnRep_Kind() {
     if (!Stage || Kind < Carton || (Kind >= 0 && Stage->Food.IsEmpty())) return;
     UStaticMesh* Mesh = Kind == Cart ? Stage->Cart.Get() : Kind == Carton ? Stage->Carton.Get() : Stage->Food[Kind % Stage->Food.Num()].Get();
     if (!Mesh) return;
-    const float Scale = Kind >= 0 ? 1.9f : Kind == Cart ? .85f : 1; // the bar at the height of his eyes: any higher and none of the four reaches it with his feet on the floor
+    const float Scale = Kind >= 0 ? 1.9f : Kind == Cart ? .72f : 1; // the bar at his chin: at his eyes it hid a third of the picture
     const FBoxSphereBounds B = Mesh->GetBounds();
     Look->SetStaticMesh(Mesh);
     Look->SetRelativeScale3D(FVector(Scale));
