@@ -5,7 +5,7 @@
 namespace deubicho {
 struct Frost {
   // Warmth per second: 25 s alone until it bites, 100 s side by side.
-  static constexpr double Alone=4,Huddled=1,Thaw=12,Oven=40,Shiver=50,Numb=15,Again=40,Close=150;
+  static constexpr double Alone=4,Huddled=1,Thaw=12,Oven=40,Shiver=50,Numb=15,Again=40,Close=150,Bare=1.5; // Bare: without his sweatshirt, left on the bars of the cage
   static constexpr int Shelf=Dock::At(0,31,5),Room=Dock::Named("Câmara fria"),Bakery=Dock::Named("Padaria");
   static_assert(Dock::In(Room,Shelf));
   double warmth=100;
@@ -14,9 +14,9 @@ struct Frost {
   static constexpr bool Warm(int c) { return Dock::In(Bakery,c); } // the bakery ovens never cooled down
   static constexpr bool Veiled(int a,int b) { return Cold(a)!=Cold(b); }
   enum Bite { None, Chatter, Loud, Wound };
-  Bite Tick(int cell,bool friendNear) {
+  Bite Tick(int cell,bool friendNear,bool bare=false) {
     if (!Cold(cell)) { warmth=std::min(100.,warmth+(Warm(cell) ? Oven : Thaw)*Walker::Step); teeth=0; return None; }
-    warmth-=(friendNear ? Huddled : Alone)*Walker::Step;
+    warmth-=(friendNear ? Huddled : Alone)*(bare ? Bare : 1)*Walker::Step;
     if (warmth<=0) { warmth=Again; return Wound; }
     if (warmth>=Shiver) { teeth=0; return None; }
     if (--teeth>0) return None;

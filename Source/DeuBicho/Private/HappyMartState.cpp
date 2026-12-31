@@ -213,7 +213,9 @@ void AHappyMartState::Deed(AMartController* Sender,EMartDeed What,int32 Target) 
     if (!HasAuthority() || !IsValid(Sender) || What>=EMartDeed::Count || !Mission.State().Running() || !Mission.Begun()) return;
     const int32 i=Sender->Slot;
     const auto& G=Mission.State();
-    if (!Slots.IsValidIndex(i) || Slots[i].Get()!=Sender || !G.Valid(i) || !G.Crew[i].Standing()) return;
+    if (!Slots.IsValidIndex(i) || Slots[i].Get()!=Sender || !G.Valid(i)) return;
+    if (What==EMartDeed::Trick) { if (Mission.Do(i,deubicho::HappyMart::Command::Trick,Target)) Publish(); return; } // from inside the cage: the rules check the rest
+    if (!G.Crew[i].Standing()) return;
     const double Now=GetWorld()->GetTimeSeconds();
     if (What==EMartDeed::Tug) {
         const auto* Mine=Hero(i);
@@ -749,6 +751,14 @@ void AHappyMartState::Publish() {
         V.Charge=float(Mission.Charge(i));
         V.Picking=float(Mission.Picking(i));
         V.bCanPick=Mission.CanPick(i);
+        const auto& Cage4=Mission.Tricks();
+        V.Trick=uint8(Cage4.Of(i).trick);
+        V.TrickStep=Cage4.Of(i).step;
+        V.TrickErrors=Cage4.Of(i).errors;
+        V.bWedged=Cage4.Wedge(i);
+        V.bChained=Cage4.Chained(i);
+        V.bBare=Cage4.Bare(i);
+        V.bHooded=Cage4.Hooded(i);
         V.bConnected=M.online;
         V.bKit=M.kit;
         V.bPick=M.pick;
@@ -871,5 +881,8 @@ void AHappyMartState::Publish() {
     if (View.bWaiting) for (int32 i=0;i<G.Humans;++i) if (Mission.Gate()==deubicho::HappyMart::EGate::Gather ? Mission.AtDoor(i) : !Dock::Outside(G.Crew[i].cell)) View.AtDoor|=1<<i;
     View.LockWays=uint8(Mission.LockWays());
     View.CardHolder=Mission.CardHolder();
+    View.TricksUsed=Mission.Tricks().UsedBits();
+    View.KeyErrors=Mission.Tricks().Errors();
+    View.KeySwing=float(Mission.Tricks().Swing());
     View.bHatchOpen=Mission.HatchOpen();
 }

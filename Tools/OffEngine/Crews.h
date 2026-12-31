@@ -38,7 +38,7 @@ struct Player : Chased {
     const Dock::FFloor f=m.Map();
     const auto route=[&](int c) -> const Dock::FRoute& { return f.Route(c); };
     if (m.Climbing(0)>0) return;
-    if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8)) m.Do(0,A::Self); // with friends about he keeps quiet in there
+    if (me.Fallen()) m.Do(0,A::Self); else Escape(m); // with friends about he keeps quiet in there
     // A creature that has picked him counts as danger too, and that is who he runs from.
     const deubicho::Beast* beast=nullptr;
     for (int k=0;k<deubicho::Beasts;++k) if (const auto& b=m.Of(k); b.Hunting() && b.mark==0 && f.Clear(b.guard,me.cell)) beast=&b;

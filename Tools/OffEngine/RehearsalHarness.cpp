@@ -24,7 +24,7 @@ static Night play(unsigned seed,bool flees,int night=1) {
     const auto& g=m.State();
     const auto& me=g.Crew[0];
     const Dock::FFloor f=m.Map();
-    if (me.Fallen() || (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8)) m.Do(0,A::Self); // his steps have to fade first
+    if (me.Fallen()) m.Do(0,A::Self); else human.Escape(m);
     int goal=g.Bags[0].Carried || m.Gate()!=M::EGate::Leave ? M::Drop : M::Exit;
     // Light only when it is needed: for the tape, and to open the dock once the food is in.
     const bool dark=!g.Power.powered(M::C::Lights);

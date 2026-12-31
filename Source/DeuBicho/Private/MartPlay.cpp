@@ -2007,6 +2007,18 @@ int32 AMartController::Tuggable() const {
     for (int32 i = 0; i < State->View.Crew.Num(); ++i) if (i != Slot) if (const auto* Friend = Body(GetWorld(), i); Friend && Friend->Dragged() && AMartStage::Apart(P->GetActorLocation(), Friend->GetActorLocation()) < AHappyMartState::Arm) return i;
     return -1;
 }
+// Behind the bars: the tricks that are left tonight, or the one he is at.
+FString AMartController::Caged(const FMartView& V, const FMartMemberView& Me) const {
+    if (Me.bChained) return TEXT("na corrente: só um amigo solta      ") + Key(TEXT("X")) + TEXT("   sacudir as grades");
+    if (!Me.bCanPick) return Key(TEXT("X")) + TEXT("   sacudir as grades");
+    if (CagePick == int32(ECageTrick::Key)) return Me.Trick == uint8(ECageTrick::Key) && Me.TrickStep > 0 ? Key(TEXT("X")) + FString::Printf(TEXT("   puxar quando passar no meio   (%d de 3 erros)"), V.KeyErrors) : TEXT("A / D   mirar      ") + Key(TEXT("X")) + FString::Printf(TEXT("   jogar o laço   (%d de 3 erros)"), V.KeyErrors);
+    if (CagePick == int32(ECageTrick::Squeeze)) return Me.bWedged ? TEXT("entalado! respira...") : TEXT("A  D  A  D   no ritmo da respiração   (o saque fica)");
+    if (CagePick == int32(ECageTrick::Hinge)) return Key(TEXT("X")) + FString::Printf(TEXT("   girar com calma   (parafuso %d de 4)"), FMath::Min(Me.TrickStep + 1, 4));
+    static const TCHAR* Names[] = {TEXT("1   pescar a chave      "), TEXT("2   se espremer      "), TEXT("3   soltar a dobradiça")};
+    FString Left;
+    for (int32 i = 0; i < 3; ++i) if (!(V.TricksUsed >> (i + 1) & 1)) Left += Names[i];
+    return Left;
+}
 // What can be done where he stands, in the order the rules try it. The hint on the screen and the key read the same answer.
 FString AMartController::Offer(bool& bLadder) const {
     bLadder = false;
@@ -2019,7 +2031,7 @@ FString AMartController::Offer(bool& bLadder) const {
     if (Fallen(Me.Status)) return Me.bKit ? On(TEXT("X"), TEXT("usar o kit")) : On(TEXT("H"), TEXT("gritar por ajuda"));
     if (Me.HeldBy >= 0) return On(TEXT("X"), TEXT("espernear"));
     if (Tuggable() >= 0) return On(TEXT("E"), *FString::Printf(TEXT("puxar de volta   %.0f"), FMath::CeilToFloat(V.TugLeft)));
-    if (Me.Status == int32(ECrewStatus::Captured)) return P->Dragged() ? FString() : On(TEXT("X"), Me.bCanPick ? TEXT("forçar a fechadura") : TEXT("sacudir as grades"));
+    if (Me.Status == int32(ECrewStatus::Captured)) return P->Dragged() ? FString() : Caged(V, Me);
     if (Me.Status > int32(ECrewStatus::Wounded) && Me.Status != int32(ECrewStatus::Recovered)) return FString();
     if (P->Climbing()) return Me.Climb > 0 ? FString() : On(TEXT("W / S"), TEXT("subir e descer      ")) + On(TEXT("Espaço"), TEXT("soltar"));
     for (int32 i = 0; i < V.Crew.Num(); ++i) if (const auto& M = V.Crew[i]; i != Slot) {
@@ -2868,6 +2880,24 @@ void AMartController::PlayerTick(float Dt) {
         if (R && R->bRiding && (WasInputKeyJustPressed(EKeys::W) || WasInputKeyJustPressed(EKeys::Gamepad_LeftStick_Up))) R->ServerKick();
         return;
     }
+    if (!V.Crew[Slot].bCanPick) CagePick = 0;
+    else { // nobody is coming: 1, 2 and 3 (up on the pad) choose a trick, X and A / D work it. The orders wait
+        static const FKey Choices[] = {EKeys::One, EKeys::Two, EKeys::Three};
+        const auto Open4 = [&](int32 Which) { return !(V.TricksUsed >> Which & 1); };
+        const int32 Had = CagePick;
+        for (int32 i = 0; i < 3; ++i) if (WasInputKeyJustPressed(Choices[i])) CagePick = i + 1;
+        if (WasInputKeyJustPressed(EKeys::Up)) for (int32 i = 0; i < 3; ++i) if (Open4((Had + i) % 3 + 1)) { CagePick = (Had + i) % 3 + 1; break; }
+        if (CagePick && !Open4(CagePick)) CagePick = 0;
+        if (CagePick != Had) CageAim = 0;
+        const bool bLeft = WasInputKeyJustPressed(EKeys::A) || WasInputKeyJustPressed(EKeys::Left), bRight = WasInputKeyJustPressed(EKeys::D) || WasInputKeyJustPressed(EKeys::Right);
+        CageAim = FMath::Clamp(CageAim + (int32(IsInputKeyDown(EKeys::D) || IsInputKeyDown(EKeys::Right)) - int32(IsInputKeyDown(EKeys::A) || IsInputKeyDown(EKeys::Left))) * 1.5f * Dt, -1.f, 1.f);
+        const int32 Push = CagePick == int32(ECageTrick::Squeeze) ? (bLeft ? 0 : bRight ? 1 : -1) : CagePick && WasInputKeyJustPressed(EKeys::X) ? 0 : -1;
+        if (Push >= 0) {
+            ServerDeed(EMartDeed::Trick, deubicho::CageTricks::Pack(ECageTrick(CagePick), Push, CageAim));
+            if (R) R->Stretch(FVector(27, Push ? 4 : -4, -6), .35f);
+        }
+        if (CagePick && !WasInputKeyJustPressed(EKeys::H)) return;
+    }
     static const FKey Orders[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six}; // EBuddyOrder
     // The pad has no letters: its cross, alone or with Tab (the back button) held, does the rest. Tab and down is the microphone, see Listen.
     const bool bAlt = IsInputKeyDown(EKeys::Tab);
@@ -3532,6 +3562,13 @@ void AMartHUD::DrawHUD() {
         if (V.Crew.ContainsByPredicate([](const FMartMemberView& M) { return M.Bot >= 0; })) Low = Prompt(PC->bPad ? TEXT("DIRECIONAL DIR.   mudar a ordem") : TEXT("1   comigo      2   esperem      3   escondam      4   comida      5   ajudem      6   doca      0   livres"), Low, Lane, 1) - 8 * K;
     }
     if (bCaged && Me.Picking > 0) { Gauge(W / 2 - 160 * K, Low - 12 * K, 320 * K, 10 * K, Me.Picking, Gold); Low -= 22 * K; }
+    if (bCaged && PC->CagePick == int32(ECageTrick::Key)) { // the keys swing in gold, his aim is the pale mark
+        const bool bPull = Me.Trick == uint8(ECageTrick::Key) && Me.TrickStep > 0;
+        Gauge(W / 2 - 160 * K, Low - 14 * K, 320 * K, 12 * K, 0, Gold);
+        DrawRect(White, W / 2 + (bPull ? 0 : PC->CageAim) * 150 * K - 3 * K, Low - 20 * K, 6 * K, 24 * K);
+        DrawRect(Gold, W / 2 + V.KeySwing * 150 * K - 6 * K, Low - 16 * K, 12 * K, 16 * K);
+        Low -= 30 * K;
+    }
     bool bLadder = false;
     FString Hint = PC->Offer(bLadder);
     if (PC->GetPawn() && !Fallen(Me.Status)) for (const auto& L : V.Loot) { // a glint on what is worth stealing

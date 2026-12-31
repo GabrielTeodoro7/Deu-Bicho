@@ -38,6 +38,12 @@ struct Chased {
       }
     }
   }
+  // In the cage with nobody coming: the tricks, once his steps have faded.
+  void Escape(M& m) {
+    if (!m.CanPick(0) || Dock::Manhattan(m.Guard(),m.Cage())<=8) return;
+    Roll();
+    if (const int push=m.Tricks().Next(0,luck>>8); push>=0) m.Do(0,M::Command::Trick,push);
+  }
   EStealthMove Pace(const M& m) const {
     const double gap=deubicho::Walker::Gap(m.Stands(0),m.Body());
     if (refuge>=0 && !chase) return EStealthMove::Crouch;

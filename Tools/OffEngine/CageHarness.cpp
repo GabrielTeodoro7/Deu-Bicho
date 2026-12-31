@@ -40,7 +40,7 @@ static void visits() {
     auto& g=session(m);
     g.OnDowned(0);
     g.Connect(1,false);
-    bool was=false;
+    bool was=false,roomed=false;
     auto act=m.Act();
     double before=0;
     int idle=0;
@@ -52,13 +52,15 @@ static void visits() {
       if (in && !was) { ++(m.Swept(0) ? swept : towed); assert(m.Swept(0)==!drag); }
       if (in) {
         assert(g.Crew[0].state==S::Captured && !g.Crew[0].Fallen());
-        if (m.CanPick(0) && Dock::Manhattan(m.Guard(),m.Cage())>8) m.Do(0,A::Self);
-        if (Dock::FFloor::Den(m.Guard())) assert(!m.Do(0,A::Self));
-        if (m.Act()==EFiscalAct::Slam && act!=EFiscalAct::Slam) { ++slams; assert(m.Picking(0)<before || before==0); }
+        if (const int push=m.Tricks().Next(0,seed*31u+unsigned(t)*7919u); push>=0 && Dock::Manhattan(m.Guard(),m.Cage())>8) m.Do(0,A::Trick,push);
+        if (Dock::FFloor::Den(m.Guard())) assert(!m.Do(0,A::Self) && !m.Do(0,A::Trick,deubicho::CageTricks::Pack(ECageTrick::Hinge)));
+        if (m.Act()==EFiscalAct::Slam && act!=EFiscalAct::Slam) ++slams;
+        if (Dock::FFloor::Den(m.Guard()) && !roomed) assert(m.Picking(0)<=before/2+1e-9); // paws off, half of it gone
         if (m.Act()==EFiscalAct::Taunt || m.Act()==EFiscalAct::Slam) assert(m.Guard()==Dock::Neighbor(m.Cage(),Dock::Down));
         if (m.Act()==EFiscalAct::Taunt && act!=EFiscalAct::Taunt) { ++taunts; }
       }
       before=m.Picking(0);
+      roomed=Dock::FFloor::Den(m.Guard());
       if (was && !in && m.State().Running()) { // out, and left alone for the way to the door
         const int blows=int(g.Crew[0].state);
         for (int k=0;k<20*8 && Dock::FFloor::Den(g.Crew[0].cell);++k) { m.Tick(.05); assert(!g.Crew[0].Fallen() && !m.State().Caged(0) && m.Cargo()!=0); }
