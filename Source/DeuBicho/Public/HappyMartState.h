@@ -213,7 +213,7 @@ public:
     UFUNCTION(Exec) void Noite(int32 Night);
     UFUNCTION(Exec) void Ir(int32 X, int32 Y);
     UFUNCTION(Exec) void Evento(int32 Which); // 1 to 10, see EEvent
-    UFUNCTION(Exec) void Susto(int32 Which); // 1 to 14, see EScare
+    UFUNCTION(Exec) void Susto(int32 Which); // 1 to 30, see EScare. 0 writes the list in the log
     UFUNCTION(Exec) void Isca(); // stand in front of the Fiscal
     UFUNCTION(Exec) void Olhar(float Pitch, float Yaw);
     UFUNCTION(Exec) void Filmar(); // testing: 15 pictures a second into Saved/Filme.mjpeg

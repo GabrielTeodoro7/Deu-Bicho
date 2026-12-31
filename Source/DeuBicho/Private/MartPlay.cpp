@@ -2778,6 +2778,7 @@ void AMartController::Evento(int32 Which) {
 }
 void AMartController::Susto(int32 Which) {
 #if !UE_BUILD_SHIPPING
+    if (Which == 0) for (int32 i = 1; i < int32(deubicho::EScare::Count); ++i) UE_LOG(LogTemp, Display, TEXT("SUSTO %d = %s"), i, UTF8_TO_TCHAR(deubicho::ScareTable[i].name));
     if (auto* State = GetWorld()->GetGameState<AHappyMartState>(); State && Stage && Which > 0 && Which < int32(deubicho::EScare::Count)) UE_LOG(LogTemp, Display, TEXT("SUSTO %d %s"), Which, Stage->Frighten(static_cast<deubicho::EScare>(Which), *State) ? TEXT("sim") : TEXT("sem lugar"));
 #endif
 }
