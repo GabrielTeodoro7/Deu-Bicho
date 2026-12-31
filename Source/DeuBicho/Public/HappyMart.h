@@ -503,6 +503,7 @@ private:
   static constexpr int Count=100;
   int fined=0,since[4]={},rattle[4]={},cast[4]={-1,-1,-1,-1};
   CageTricks tricks;
+  int hopeless=0;     // ticks with everybody inside and nobody able to do anything about it
   bool crashed=false; // the door is on the floor, and he is coming to see
   bool jailed[4]={},dragged[4]={},caught[4]={},safe[4]={}; // caught: with his paws at a trick. safe: on the way out of the room
   int away=0,visit=0,idle=0; // his own room: until when he stays out of it, when he next looks in; when he last got anywhere
@@ -1355,14 +1356,16 @@ private:
         Sound(t.cell);
       } else if (t.helper>=0 && game.Caged(i) && t.helper!=game.Card && ticks%40==0) Sound(t.cell); // forced, it screams the whole time
     }
-    bool over=true;
+    bool over=true,dropped=false; // dropped: only somebody without a connection could still get out
     for (int i=0;i<game.Humans;++i) {
       Pick(i);
       const auto& a=game.Crew[i];
       over&=a.state==S::Dead || (game.Caged(i) && !(a.online && tricks.Hope(i)));
+      dropped|=game.Caged(i) && !a.online && tricks.Hope(i);
     }
     if (crashed) { crashed=false; away=0; noise=cage; } // after Freed has sent him off
-    if (over) { game.ExpireMission(EEscape::Defeat); return; } // all of them inside, nobody left to come, and no trick left to try
+    hopeless=over ? hopeless+1 : 0;
+    if (over && (!dropped || hopeless>=Alone)) { game.ExpireMission(EEscape::Defeat); return; } // all of them inside, nobody left to come, and no trick left to try
     unsigned pressed=0;
     for (int i=0;i<game.Humans;++i) pressed|=unsigned(Pressed(game.Crew[i].cell))<<i;
     game.Step(Step,Danger(),pressed);

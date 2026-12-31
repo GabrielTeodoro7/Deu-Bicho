@@ -167,6 +167,20 @@ static void chain() {
     assert(!m.Tricks().Chained(0)); // a friend let him out: the grudge is settled
   }
 }
+// A connection that drops does not end the night on the spot, and one that never comes back does not hang it either.
+static void dropout() {
+  M m=night(5,2);
+  lock(m,0);
+  assert(work(m,0,T::Squeeze)>=M::Alone*.05-1); // a friend is on his feet: 45 s first
+  for (int i=0;i<60 && !m.State().Crew[0].Standing();++i) m.Tick(.0500001);
+  lock(m,0);
+  assert(m.Tricks().Chained(0));
+  lock(m,1);
+  m.Connect(1,false);
+  int t=0;
+  for (;m.State().Running() && t<4000;++t) m.Tick(.0500001);
+  assert(t>=M::Alone-3 && t<=M::Alone+3 && m.State().Outcome==EEscape::Defeat);
+}
 static void he() {
   // The door hits the floor and he comes to see. And whoever waits in there is not beaten.
   int came=0,runs=0;
@@ -200,6 +214,6 @@ static void bots() {
 int main() {
   using namespace deubicho;
   std::setvbuf(stdout,nullptr,_IONBF,0);
-  key(); squeeze(); hinge(); refusals(); bots(); inside(); chain(); he();
+  key(); squeeze(); hinge(); refusals(); bots(); inside(); chain(); dropout(); he();
   std::puts("cage tricks ok");
 }
