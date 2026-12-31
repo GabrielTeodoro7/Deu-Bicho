@@ -154,6 +154,8 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) float DoubleYaw = 0;
     UPROPERTY(BlueprintReadOnly) bool bHumming = false; // the trainee, wherever he walks
     UPROPERTY(BlueprintReadOnly) bool bFading = false; // the generator is about to give up
+    UPROPERTY(BlueprintReadOnly) int32 GloomAt = -1; // where the Fiscal lost somebody, -1: no aisle going dark
+    UPROPERTY(BlueprintReadOnly) float Gloom = 0; // 0 to 1, only rises while he hunts there
     UPROPERTY() TArray<int32> Book; // the campaign, see UMartSave
     UPROPERTY() TArray<int32> Scars; // from earlier nights, see UMartSave
     UPROPERTY(BlueprintReadOnly) int32 Supper = 0; // ESupper

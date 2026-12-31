@@ -12,6 +12,22 @@ Cada um tem **uma regra só**. O jogador aprende na pele e conta para os amigos.
 | **O Pendurado** (no jogo, noite 5+) | Tímido, não gosta de ser visto | Mora no teto e quer quem estiver mais sozinho. Sacode e derruba a comida | A sombra desce pela prateleira por 3,5 s, junta estalando | Sair de baixo ou apontar a lanterna para ele |
 | **O Cliente das 23h** | Educado e triste | Procura um item da lista | Lê a lista em voz baixa | Achar o item para ele |
 
+## Os que batem o ponto
+Cada um entra numa hora da noite, e o alto-falante avisa. Valores tirados de Rules/Shifts.h e dos arquivos de cada monstro; ainda falta ver todos na Unreal.
+
+| Monstro | Forma | Poder | Aviso | Como escapar | Entra |
+|---|---|---|---|---|---|
+| **O Carrinho** | Um carrinho de compras igual aos outros | Morde quem encosta e arrasta por 5 s. Só anda quando ninguém olha | A roda treme parada por 1,3 s | Afastar quando a roda treme; um amigo puxa você | Já está no mercado desde o começo |
+| **A Ninhada** | Ovos no depósito e dezenas de bichinhos | Barulho choca os ovos: os bichinhos correm 12 s, roubam comida e gritam | Casca trincando por 2 s | Não fazer barulho perto; lanterna neles por meio segundo | Já está no mercado desde o começo |
+| **O Vigia** | Uniforme vazio com uma lanterna no lugar da cabeça | Só vê o que o facho toca. 1,2 s no facho e ele apita: chama o Fiscal e corre atrás por 8 s | Chaves e botas arrastadas; o facho girando | Sair do facho ou se esconder | 01:00 "VIGIA bateu o ponto. A cabeça veio acesa." |
+| **A Caixa** | Mulher de avental com um braço de leitor muito comprido | Quem ela bipa fica marcado e atrai todos por 20 s | Bipes lentos que aceleram; ponto vermelho por 1,1 s | Quebrar a linha de visão; água limpa a marca | 02:00 "CAIXA 07 reaberta. Próximo cliente, por favor." |
+| **O Faxineiro** | Corcunda de macacão que só olha para o chão | Segue pegadas (duram 25 s) e comida caída. Vira você de cabeça para baixo e a comida cai. Deixa o chão escorregadio | Balde rangendo, pano molhado, esfregão no alto por 1,1 s | Andar agachado não deixa rastro; subir uma escada | 03:00 "LIMPEZA no corredor em que vocês estão." |
+| **O Repositor** | Gigante lento disfarçado de gôndola, rótulos virados para trás | Abre os braços e acerta quem está a 2,5 m. Só muda de lugar quando ninguém olha | Madeira estalando por 1,6 s | Sair de perto em 1,6 s; reparar nos rótulos | 04:00 "REPOSIÇÃO: chegou uma prateleira que ninguém pediu." |
+
+Às 05:00 entra mais um dos quatro antigos que ainda não estiver na noite ("Hora extra liberada para mais um colaborador."). No máximo 2 monstros vão atrás do mesmo guaxinim, e depois que alguém passa por um susto ninguém novo vai atrás dele por 12 s.
+
+Decidido em 25/12: o Vigia é o segurança que entra junto com o Fiscal. Não vem outro monstro para esse papel.
+
 ## Quando cada um aparece
 Noite 1: o Fiscal. Noite 2: o Manequim. Noite 3: o Açougueiro. Noite 4: a Promotora. Noite 5: o Pendurado, sem o Manequim. Da noite 6 em diante, todos juntos, com menos lâmpadas acesas e mais neblina a cada noite.
 

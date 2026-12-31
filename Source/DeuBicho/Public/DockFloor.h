@@ -58,6 +58,10 @@ constexpr bool Middle(int p) { return p % Width >= 28 && p % Width <= 31; }
 enum class EFront : unsigned char { Open, Shut, Middle }; // Middle: only that one is open
 static_assert(Outside(Planta::Van) && !Outside(Drop) && Drop >= 0);
 
+// Carton piles stacked against the racks every night (AMartGameMode::OpenShift spawns them here). The Fiscal walks round them.
+constexpr int Piles[] = {At(0, 14, 4), At(0, 19, 4), At(0, 26, 4), At(0, 44, 4), At(0, 3, 21), At(0, 18, 29), At(0, 41, 21), At(0, 51, 20), At(0, 25, 24), At(0, 53, 34)};
+constexpr bool Pile(int p) { for (int c : Piles) if (c == p) return p >= 0; return false; }
+
 // World centimetres, for the engine. Nobody else converts.
 constexpr int FloorAt(float Z) { return Z >= 700 ? 1 : Z < -150 ? 2 : 0; }
 constexpr int CellAt(float X, float Y, float Z) {
@@ -110,7 +114,8 @@ struct FFloor {
     int Climb(int p) const { const int to = bHatchShut && Hatch(p) ? -1 : LinkOf(p); return Open(to) ? to : -1; }
     bool bTables = false; // O Fiscal walks around the counters, the crew crawls under them
     char Tile(int p) const { return p >= 0 && p < Count ? Planta::Tiles[p / Width][p % Width] : '#'; }
-    bool Open(int p) const { return Tile(p) != '#' && p != ClosedDoor && !(bTables && Tile(p) == 'H'); }
+    bool bPiles = false;  // the cartons count as furniture: only for his big body
+    bool Open(int p) const { return Tile(p) != '#' && p != ClosedDoor && !(bTables && Tile(p) == 'H') && !(bPiles && Pile(p)); }
 
     // Which side of a cell has goods facing it: a rack's open face or the cabinets along the wall. -1 means floor.
     int Shelf(int p) const {
@@ -129,7 +134,7 @@ struct FFloor {
         static thread_local std::vector<FRoute> kept(64);
         static thread_local int keys[64] = {}; // apart from the routes, to be searched quickly. No key is 0
         static thread_local unsigned used[64] = {}, clock = 0;
-        const int key = ((goal + 2) * (Count + 1) + ClosedDoor + 1) * 12 + int(Doors) * 4 + int(bTables) * 2 + int(bHatchShut);
+        const int key = ((goal + 2) * (Count + 1) + ClosedDoor + 1) * 24 + int(bPiles) * 12 + int(Doors) * 4 + int(bTables) * 2 + int(bHatchShut); // below 1.6e9
         int old = 0;
         for (int k = 0; k < 64; ++k) {
             if (keys[k] == key) { used[k] = ++clock; return kept[k]; }
@@ -157,7 +162,7 @@ struct FFloor {
         }();
         return all[p];
     }
-    bool Step(int p, int n) const { return n != ClosedDoor && !(bTables && Ways(n).low) && !(Doors != EFront::Open && Ways(n).front && Barred(p, n)) && !(bHatchShut && Ladder(p, n) && Hatch(n)); } // n out of Ways(p)
+    bool Step(int p, int n) const { return n != ClosedDoor && !(bTables && Ways(n).low) && !(bPiles && Pile(n)) && !(Doors != EFront::Open && Ways(n).front && Barred(p, n)) && !(bHatchShut && Ladder(p, n) && Hatch(n)); } // n out of Ways(p)
     static constexpr bool Ladder(int p, int n) { return AbsDelta(n - p) > Width; } // the same, and it changes floor
     FRoute Flood(int goal) const {
         FRoute r;

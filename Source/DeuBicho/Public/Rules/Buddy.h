@@ -444,7 +444,7 @@ private:
     return std::min({plan.Route(c).Distance[from]+24,plan.Route(HappyMart::Panel).Distance[from]+Loud,plan.Route(HappyMart::Breaker).Distance[from]+Loud});
   }
   bool First(const FHeistSession& g,int c) const {
-    const int mine=Errand(cell,c);
+    const int mine=Errand(cell,c)-(task==EBuddyTask::Unlock ? 2 : 0); // already on the way: two side by side must not keep handing it back and forth
     for (int k=0;k<g.Humans;++k) if (k!=self && k!=leader && g.Crew[k].Standing())
       if (const int his=Errand(g.Crew[k].cell,c); his<mine || (his==mine && k<self)) return false;
     return true;
@@ -505,7 +505,13 @@ private:
   // A place of its own, 1.4 to 3.2 m from the player and in sight of them.
   void Escort(const HappyMart& m,const Dock::FFloor& floor) {
     const auto& g=m.State();
-    if (!Led(g)) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : Reach(HappyMart::Drop) ? HappyMart::Drop : cell); return; }
+    if (!Led(g)) {
+      if (Reach(HappyMart::Exit) || Reach(HappyMart::Drop)) { Set(EBuddyTask::Follow,Reach(HappyMart::Exit) ? HappyMart::Exit : HappyMart::Drop); return; }
+      // No way out and nothing to fetch: wait out of sight by the cage, ready to open it, rather than standing still.
+      if (const int locked=Locked(g); locked>=0) if (const int c=Lurk(floor,locked); c>=0) { Set(EBuddyTask::Follow,c); return; }
+      if (Burrow(m)) return;
+      Set(EBuddyTask::Follow,cell); return;
+    }
     const int friendly=g.Crew[leader].cell;
     const Point them=m.Stands(leader);
     int best=-1,least=0;
@@ -537,6 +543,7 @@ private:
     const auto& bag=g.Bags[self];
     const bool cowering=task==EBuddyTask::Hide || task==EBuddyTask::Evade || task==EBuddyTask::Flee;
     out.stance=Stance(m);
+    if (m.Lurking() && m.Hidden(self)) return; // he only pretends to leave: a friend waits him out
     if (m.Locker(self)>=0) { if (!cowering) Ask(out,Cmd::Use); return; }
     if (goal<0 || (task==EBuddyTask::Freeze && cell==goal)) return;
     if (now<pause && task!=EBuddyTask::Flee) return;
@@ -575,7 +582,7 @@ private:
     if (Aware(blind,200) && Walker::Gap(here,blind.at)<700) return EStealthMove::Crouch;
     if (him && gap<(Trait().sneaks ? 900 : 500)) return EStealthMove::Crouch;
     if (task==EBuddyTask::Evade) return cell==goal ? EStealthMove::Crouch : EStealthMove::Walk;
-    if ((task==EBuddyTask::Rescue || task==EBuddyTask::Unlock) && !Aware(fiscal,120) && !winded && g.Crew[self].stamina.energy()>15 && Dock::Manhattan(cell,goal)>3) return EStealthMove::Run; // out of his hearing, every second counts
+    if ((task==EBuddyTask::Rescue || task==EBuddyTask::Unlock) && !Aware(fiscal,120) && !winded && g.Crew[self].stamina.energy()>15 && Dock::Manhattan(cell,goal)>3) return EStealthMove::Run; // out of his hearing, every second counts, also on the way to the panel or breaker
     if (Aware(fiscal,300) || winded || g.Crew[self].stamina.energy()<40) return EStealthMove::Walk;
     // At his own pace nobody makes up for a ladder or a corner: a short run, until it is beside him again.
     if (task==EBuddyTask::Follow && Led(g) && way.Distance[goal]>1) return EStealthMove::Run;

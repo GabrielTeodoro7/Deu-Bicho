@@ -84,6 +84,9 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
     const int32 Total=Players.Num()+FMath::Clamp(Buddies,0,4-Players.Num());
     deubicho::Tuning How4;
     How4.lobby=true; // the night waits for them in the car park
+    How4.opener=120; // the first two minutes only the virus frightens them, no monster about
+    How4.lineup=true; // every monster every night, coming the way the mode says (Gabriel, 29/12)
+    How4.dawn=28.6; // the front door stays shut until 04:36, so every escape takes 12 to 15 minutes (Gabriel's choice, 29/12)
     Mission.Start(static_cast<unsigned>(Seed),Total,How4,View.Night,deubicho::EMode(Hardness));
     View.Hardness=int32(Mission.Mode());
     View.Scars=Save->Scars;
@@ -122,6 +125,15 @@ void AHappyMartState::Leave(AMartController* Player) {
     if (!HasAuthority() || !Player) return;
     for (int32 i=0;i<Slots.Num();++i) if (Slots[i].Get()==Player) {
         Slots[i].Reset();
+        if (!Mission.Begun() && Mission.State().Crew[i].online && !Bots[i].IsValid()) { // dropped in the car park: a computer raccoon stands in until they are back (Gabriel, 26/12)
+            const int32 Kind=deubicho::Heroes[Roles[i]];
+            Minds[i].Start(i,static_cast<EBuddyKind>(Kind),Talk.seed+unsigned(i));
+            const auto P=Mission.Stands(i);
+            FActorSpawnParameters How;
+            How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            Bots[i]=GetWorld()->SpawnActor<AMartRaccoon>(AMartStage::World(P.x,P.y)+FVector(0,0,50),FRotator::ZeroRotator,How);
+            if (Bots[i].IsValid()) { Bots[i]->Enlist(Kind); Publish(); return; }
+        }
         Mission.Connect(i,false);
         Publish();
         return;
@@ -141,7 +153,11 @@ bool AHappyMartState::Rejoin(AMartController* Player) {
         if (APawn* Left=Old->GetPawn()) Left->Destroy();
     }
     if (Index==INDEX_NONE) Index=Slots.IndexOfByPredicate([](const TWeakObjectPtr<AMartController>& P) { return !P.IsValid(); }); // somebody's empty place before a computer's
-    if (const int32 Seat=Slots.Num(); Index==INDEX_NONE && Seat<Mission.State().Humans && Bots[Seat].IsValid()) { // a friend arrives late: the computer hands over its raccoon
+    if (Slots.IsValidIndex(Index) && Bots[Index].IsValid()) { // back from the car park: the stand-in hands the raccoon over
+        Bots[Index]->Destroy();
+        Bots[Index]=nullptr;
+        Ids[Index]=Id;
+    } else if (const int32 Seat=Slots.Num(); Index==INDEX_NONE && Seat<Mission.State().Humans && Bots[Seat].IsValid()) { // a friend arrives late: the computer hands over its raccoon
         Bots[Seat]->Destroy();
         Bots[Seat]=nullptr;
         Index=Slots.Emplace();
@@ -193,7 +209,7 @@ void AHappyMartState::Tick(float DeltaSeconds) {
     Super::Tick(DeltaSeconds);
     if (!HasAuthority() || !Mission.State().Running()) return;
     for (int32 i=0;i<Slots.Num();++i)
-        if (!Slots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
+        if (!Slots[i].IsValid() && !Bots[i].IsValid() && Mission.State().Crew[i].online) Mission.Connect(i,false);
     if (Parading>0) { // the rehearsal of Bicho
         Parading-=DeltaSeconds; // while it lasts Publish leaves the others out
         if (View.Beasts.Num()) View.Beasts[0].Act=Parading>0 ? uint8(FMath::Clamp(1+int32((20-Parading)/4),1,5)) : 0;
@@ -375,8 +391,8 @@ void AHappyMartState::HandCan() {
 }
 
 AMartRaccoon* AHappyMartState::Hero(int32 Index) const {
-    if (Slots.IsValidIndex(Index)) return Slots[Index].IsValid() ? Slots[Index]->GetPawn<AMartRaccoon>() : nullptr;
-    return Index>=0 && Index<4 ? Bots[Index].Get() : nullptr;
+    if (Slots.IsValidIndex(Index) && Slots[Index].IsValid()) return Slots[Index]->GetPawn<AMartRaccoon>();
+    return Index>=0 && Index<4 ? Bots[Index].Get() : nullptr; // a computer's raccoon, or the stand-in of somebody who dropped in the car park
 }
 
 // A computer raccoon decides once per rules tick and asks for things like anybody else.
@@ -810,6 +826,8 @@ void AHappyMartState::Publish() {
     View.bDead=Mission.Dead();
     View.bHumming=Mission.Humming();
     View.bFading=Mission.Fading();
+    View.GloomAt=Mission.GloomAt();
+    View.Gloom=float(Mission.GloomLevel());
     View.bCameras=G.Power.powered(deubicho::PowerGrid::Circuit::Cameras);
     View.bFuse=G.Fuse;
     View.bWaiting=!Mission.Begun();

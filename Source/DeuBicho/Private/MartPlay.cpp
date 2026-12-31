@@ -774,6 +774,9 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
     }
     // Lights fail around him: the first sign he is near.
     const float T = GetWorld()->GetTimeSeconds(), Pulse = Soft() ? .1f : 1; // few flashes: they go out and come back slowly
+    int32 Players[4] = {-1, -1, -1, -1};
+    for (int32 i = 0; i < V.Crew.Num() && i < 4; ++i) Players[i] = V.Crew[i].Cell;
+    const float GloomZ = V.GloomAt >= 0 ? float(At(V.GloomAt).Z) : 0;
     for (int32 i = 0; i < Mains.Num(); ++i) {
         if (!Mains[i]) continue;
         const FVector Lamp = Mains[i]->GetActorLocation();
@@ -781,7 +784,10 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         const float Mine = FMath::Frac(FMath::Abs(Mains[i]->GetActorLocation().X * .0137f + Mains[i]->GetActorLocation().Y * .0071f)); // tubes wake one by one, blinking
         const bool bWaking = T < LitAt + .3f + Mine * 1.6f, bDying = V.bFading && FMath::PerlinNoise1D(T * 13 * Pulse + Mine * 90) > -.05f;
         const bool bOff = !V.bPowered || V.bDip || bDying || (bWaking && (T < LitAt + Mine * 1.6f || (!Soft() && FMath::Frac(T * 11) < .5f))) || (T < DimEnd && FVector::DistSquared2D(Mains[i]->GetActorLocation(), DimAt) < FMath::Square(760)) || (bNear && FMath::PerlinNoise1D(T * 9 * Pulse + FMath::RoundToInt(Mains[i]->GetActorLocation().X) * .37f) > .08f);
-        if (Mains[i]->IsHidden() != bOff) Mains[i]->SetActorHiddenInGame(bOff);
+        // Where he lost somebody the aisle goes dark one tube after another, each once: the rules only ever raise Gloom while he hunts.
+        const int32 Over = V.GloomAt >= 0 && Lamp.Z > GloomZ - 50 && Lamp.Z < GloomZ + 840 ? Dock::CellAt(float(Lamp.X), float(Lamp.Y), GloomZ + 20) : -1;
+        const bool bGloom = Over >= 0 && deubicho::HappyMart::Gloom(Over, V.GloomAt, V.Gloom, Players, 4) > .2f + .7f * Mine;
+        if (Mains[i]->IsHidden() != (bOff || bGloom)) Mains[i]->SetActorHiddenInGame(bOff || bGloom);
     }
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (PC && PC->GetPawn()) Fear = FMath::FInterpTo(Fear, FMath::Clamp(1.1f - float(Apart(GuardPos, PC->GetPawn()->GetActorLocation())) / 900, 0.f, 1.f), Dt, 2.5f);
@@ -1375,6 +1381,10 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
         Enter(1, Pane, -90, TEXT("F_Grade"), 3.2f);
         break;
     }
+    case EScare::Tv: Hear(TEXT("TvLiga"), 0, Here + Way * 600 + FVector(0, 0, 220), .7f); break;
+    case EScare::Speaker: Hear2D(TEXT("ChamadaErrada"), 0, .6f); Whisper(TEXT("Atenção, clientes: tem um guaxinim na loja. Repito: um guaxinim.")); break;
+    case EScare::Psst: Hear(TEXT("Psiu"), 0, Here + Side * (FMath::RandBool() ? 320 : -320), .8f); break;
+    case EScare::Neck: Hear(TEXT("ManequimEstala"), 4, Eye - Way * 90, .7f); Shock = .3f; break;
     default: return false;
     }
     if (Shock > 0) {
@@ -3009,6 +3019,7 @@ void AMartHUD::DrawHUD() {
             Text(UTF8_TO_TCHAR(Level.rule1), Mid, H * .722f, White, 16, true, true);
             Text(UTF8_TO_TCHAR(Level.rule2), Mid, H * .754f, White, 16, true, true);
             Text(UTF8_TO_TCHAR(Level.rule3), Mid, H * .786f, White, 16, true, true);
+            Text(UTF8_TO_TCHAR(deubicho::Lineup[FMath::Clamp(PC->Hardness, 0, deubicho::Modes - 1)].how), Mid, H * .818f, Mint, 16, true, true);
         }
         if (bLooks) {
             for (int32 i = 0; i < 4; ++i) if (const auto* Star = PC->Stage->Stars[i].Get()) {
@@ -3421,8 +3432,7 @@ void AMartGameMode::OpenShift() {
     for (int32 i = 0; i < UE_ARRAY_COUNT(Carts); ++i)
         if (Parked.IsValidIndex(i)) AMartProp::Spawn(GetWorld(), AMartProp::Cart, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), Parked[i]));
         else Put(AMartProp::Cart, Carts[i].X, Carts[i].Y, FVector(FMath::FRandRange(-30.f, 30.f), 45, 56), FMath::FRandRange(0.f, 360.f));
-    const FIntPoint Piles[] = {{14, 4}, {19, 4}, {26, 4}, {44, 4}, {3, 21}, {18, 29}, {41, 21}, {51, 20}, {25, 24}, {53, 34}}; // each with a rack at its back
-    for (const auto& C : Piles) for (int32 i = 0; i < 3; ++i) Put(AMartProp::Carton, C.X, C.Y, FVector(i < 2 ? i * 50 - 60 : -35, -62, i < 2 ? 23 : 68), FMath::FRandRange(-8.f, 8.f));
+    for (const int32 C : Dock::Piles) for (int32 i = 0; i < 3; ++i) Put(AMartProp::Carton, C % Dock::Width, Dock::Row(C), FVector(i < 2 ? i * 50 - 60 : -35, -62, i < 2 ? 23 : 68), FMath::FRandRange(-8.f, 8.f)); // each with a rack at its back; the rules route him round them
     const bool bOpen = GetGameState<AHappyMartState>()->BeginShift(Players, Seed, Players.Num() ? Players[0]->Buddies : 0, Players.Num() ? Players[0]->Hardness : 1);
     UE_LOG(LogTemp, Display, TEXT("DEU BICHO!: turno %s, %d jogador(es), semente %d"), bOpen ? TEXT("aberto") : TEXT("recusado"), Players.Num(), Seed);
 }
