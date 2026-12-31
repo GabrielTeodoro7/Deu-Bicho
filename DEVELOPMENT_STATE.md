@@ -8,6 +8,17 @@ Atualizado em 24/12/2026. Etapa: protótipo funcional a caminho da vertical slic
 
 "Visto" vem do registro de cada commit e das fotos do jogo.
 
+## Lanterna em primeira pessoa e abertura sem monstro (31/12/2026)
+Visto no editor da 5.9, sozinho, com filme:
+- `5de9e53` compila; `mapa.py` precisa de `Modelos/Oco.glb` e `OcoFiguras_*.png` (`python3 Art/guaxinim/oco.py Oco.glb`), que faltavam no PC.
+- Filme de abertura do começo ao fim com legenda (`Cinema 8`); captura com rosto, arrasto e jaula; primeira aparição do Fiscal 120 s depois de as portas travarem.
+- O Fiscal dormia na loja **visível** durante a abertura. Agora `View.bAlone` esconde ele e zera o medo.
+- Mão nova com a lanterna (`Art/guaxinim/mao.py`), física em `Rules/Grip.h` (`GripHarness`), luz saindo da lente, reflexo na mão, poeira no facho. Vistos: andar, correr, agachar, pular, vidro, prateleira, apagar, acender, golpe e prisão.
+- Ajuste ao vivo: `deu.MaoX`, `deu.MaoY`, `deu.MaoZ`, `deu.Reflexo`, `deu.Facho`.
+
+Não visto: falhas da lanterna (só na `GripHarness`), esconderijo, puxar o amigo da corrente, os outros três guaxinins em primeira pessoa. A pata esquerda ainda é a antiga.
+Falhas antigas de `run.sh`, também em `e975ed8`: Buddy, Events, HappyMart, Mannequin, Cage, NoiseEvents, Rehearsal.
+
 ## Funciona e foi visto na engine
 - Andar, correr, agachar, pular; primeira pessoa com lanterna; terceira pessoa na captura; armários e esconderijos.
 - Comida na prateleira e na mochila, peso, arremesso, fita, gerador, fusível, porta de serviço, doca, relógio da noite.

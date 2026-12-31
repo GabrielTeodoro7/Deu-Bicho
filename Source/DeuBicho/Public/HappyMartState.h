@@ -160,6 +160,7 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) uint8 Flashes = 0; // lightning so far
     UPROPERTY(BlueprintReadOnly) bool bDip = false;
     UPROPERTY(BlueprintReadOnly) bool bDead = false; // no torch works
+    UPROPERTY(BlueprintReadOnly) bool bAlone = false; // the opener: the Fiscal sleeps in the store and is not on the screen either
     UPROPERTY(BlueprintReadOnly) FVector DoubleAt = FVector::ZeroVector; // the impostor, zero when there is none
     UPROPERTY(BlueprintReadOnly) float DoubleYaw = 0;
     UPROPERTY(BlueprintReadOnly) bool bHumming = false; // the trainee, wherever he walks

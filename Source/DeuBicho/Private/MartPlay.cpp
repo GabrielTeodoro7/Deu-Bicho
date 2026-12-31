@@ -722,6 +722,8 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
     const auto& V = State.View;
     const FVector Goal = World(V.GuardAt.X, V.GuardAt.Y);
     if (!bPlaced) { GuardPos = Goal; GuardYaw = V.GuardYaw; bPlaced = true; Guard->SetVisibility(true); }
+    bNobody = V.bAlone;
+    if (Guard->bHiddenInGame != bNobody) Guard->SetHiddenInGame(bNobody, true); // what he wears and carries goes with him
     const FVector Before = GuardPos;
     GuardPos = Haul(GuardPos, Goal, Dt, 11);
     GuardYaw += FMath::FindDeltaAngleDegrees(GuardYaw, V.GuardYaw) * FMath::Min(1.f, Dt * 9);
@@ -830,7 +832,7 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         if (Mains[i]->IsHidden() != (bOff || bGloom)) Mains[i]->SetActorHiddenInGame(bOff || bGloom);
     }
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-    if (PC && PC->GetPawn()) Fear = FMath::FInterpTo(Fear, FMath::Clamp(1.1f - float(Apart(GuardPos, PC->GetPawn()->GetActorLocation())) / 900, 0.f, 1.f), Dt, 2.5f);
+    if (PC && PC->GetPawn()) Fear = FMath::FInterpTo(Fear, bNobody ? 0.f : FMath::Clamp(1.1f - float(Apart(GuardPos, PC->GetPawn()->GetActorLocation())) / 900, 0.f, 1.f), Dt, 2.5f); // nobody is afraid of a Fiscal who is not there yet
 }
 
 void AMartStage::ShowButcher(const AHappyMartState& State, float Dt) {

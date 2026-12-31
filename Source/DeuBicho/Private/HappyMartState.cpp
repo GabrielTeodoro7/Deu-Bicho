@@ -802,7 +802,8 @@ void AHappyMartState::Publish() {
     View.PromoYaw=float(FMath::RadiansToDegrees(Lady.heading));
     View.PromoAct=uint8(Lady.act);
     View.PromoMark=Lady.act==EPromoterAct::Offer && Lady.gap<deubicho::Promoter::Taste ? Lady.mark : -1;
-    if (Mission.Age()<Opener) View.ButcherAct=View.PromoAct=View.HangAct=View.DollAct=0; // the hardest mode has them in the store from the start, asleep: not on the screen either
+    View.bAlone=Mission.Age()<Opener;
+    if (View.bAlone) View.ButcherAct=View.PromoAct=View.HangAct=View.DollAct=0; // the hardest mode has them in the store from the start, asleep: not on the screen either
     View.Burp=Mission.Burping();
     View.Catch=uint8(Mission.Caught().how);
     View.CatchOf=Mission.Caught().victim;

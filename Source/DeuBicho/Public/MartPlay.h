@@ -55,7 +55,9 @@ public:
     float AlertAge = 0; // seconds since his mood changed
     float GuardFacing() const { return GuardYaw; }
     FVector GuardStands() const { return GuardPos; }
+    bool bNobody = false; // the opener: he is not in the store yet, and nothing may give away where he sleeps
     float Dread(const FVector& Where) const {
+        if (bNobody) return 0;
         const double Near2D = FMath::Min(Apart(GuardPos, Where), bButcher ? Apart(ButcherPos, Where) : 1.e9);
         return bPlaced ? FMath::Clamp(1.1f - float(Near2D) / 900, 0.f, 1.f) : 0;
     }
@@ -136,6 +138,7 @@ public:
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Cloud; // breath
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UMaterialInterface> Mist;
 
+    UPROPERTY(EditAnywhere, Category="HappyMart") TArray<TObjectPtr<UStaticMesh>> Grips; // mao.py: torch, button, lens, speck, four fists, four thumbs
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Lantern; // the torch alone, for other people's hands
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> ChainLink;
     UPROPERTY(EditAnywhere, Category="HappyMart") TObjectPtr<UStaticMesh> Shackle;

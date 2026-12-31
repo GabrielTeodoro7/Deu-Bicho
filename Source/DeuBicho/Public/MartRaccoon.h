@@ -5,6 +5,8 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "MartFace.h"
+#include "Rules/Grip.h"
+#include "Templates/PimplPtr.h"
 #include "MartRaccoon.generated.h"
 
 class AMartStage;
@@ -57,6 +59,7 @@ public:
     int32 Build = INDEX_NONE; // which of the measured bodies in Rules/Bodies.h: his arms do not go through it
     FName Head = TEXT("cabeca"); // the bone that follows Look
     bool bPaws = false; // only two arms in front of somebody's own eyes, see AMartRaccoon::Peer
+    bool bLone = false; // no right arm on this copy: the fist with the torch is there instead
     FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector}; // where the wrists go, in the space of the model: 0 the left one, 1 the right
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
@@ -181,7 +184,20 @@ private:
     FQuat Sway = FQuat::Identity;
     UPROPERTY() TObjectPtr<USpotLightComponent> Torch; // the hot middle
     UPROPERTY() TObjectPtr<USpotLightComponent> Spill; // and the weak edge around it
-    UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Paw; // the torch in his own hand. Everything of the fist hangs from it
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> FistMesh;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Thumb;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Knob;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LensMesh;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldLens; // and the lens of the one the others see
+    UPROPERTY() TObjectPtr<UPointLightComponent> Leak; // what the head of the torch throws back on his fingers
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Dust; // solid specks with no light of their own: only the beam shows them
+    TPimplPtr<deubicho::Grip> Hold;
+    FRotator Wobble = FRotator::ZeroRotator, LookWas = FRotator::ZeroRotator;
+    FVector LensAt = FVector::ZeroVector;
+    float Glimmer = 1, Winded4 = 0;
+    void Carry(float Dt, bool bCalm, float Fear, float Room, bool bAway, bool bFlat); // the fist, for his own eyes
+    void Motes(bool bOn);
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Held; // the torch everybody else sees in his hand
     UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Hands; // his own two arms, for his own eyes
     FVector EyeWas = FVector::ZeroVector, EyeSlip = FVector::ZeroVector, PawAt[2] = {FVector(14, -13, -27), FVector(21, 11, -13)}, ReachTo = FVector::ZeroVector;

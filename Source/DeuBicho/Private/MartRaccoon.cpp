@@ -18,6 +18,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -38,6 +39,12 @@ using FMart = deubicho::HappyMart;
 using EStatus = ECrewStatus;
 static float Beam = 1000000;
 static FAutoConsoleVariableRef CVarBeam(TEXT("deu.Facho"), Beam, TEXT("Força da lanterna."));
+static float Bounce = 5000;
+static FAutoConsoleVariableRef CVarBounce(TEXT("deu.Reflexo"), Bounce, TEXT("Luz da lanterna que volta para a propria mao."));
+static float GripX = 18, GripY = 11.5f, GripZ = -10.5f; // where the middle of the fist rests: centimetres from the eyes, forward, right, up
+static FAutoConsoleVariableRef CVarGripX(TEXT("deu.MaoX"), GripX, TEXT("Mao da lanterna, para a frente (cm)."));
+static FAutoConsoleVariableRef CVarGripY(TEXT("deu.MaoY"), GripY, TEXT("Mao da lanterna, para a direita (cm)."));
+static FAutoConsoleVariableRef CVarGripZ(TEXT("deu.MaoZ"), GripZ, TEXT("Mao da lanterna, para cima (cm)."));
 static bool Down(int32 S) { return S == int32(EStatus::Downed) || S == int32(EStatus::Bleeding); }
 static bool Upright(int32 S) { return S == int32(EStatus::Healthy) || S == int32(EStatus::Wounded) || S == int32(EStatus::Recovered); }
 
@@ -211,8 +218,9 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         }
         Settle(Out, World, Now, Was, Arm);
         Out.Pose[FCompactPoseBoneIndex(Joint[Head])].SetScale3D(FVector::ZeroVector);
+        if (bLone) Out.Pose[FCompactPoseBoneIndex(Joint[UpperE + 3])].SetScale3D(FVector::ZeroVector);
     }
-    bool bPaws = false;
+    bool bPaws = false, bLone = false;
     FName Head4;
     FVector Paws[2] = {FVector::ZeroVector, FVector::ZeroVector};
     // Bends a bone around an axis of the whole body, whatever the bone's own axes are.
@@ -241,6 +249,7 @@ struct FMartAnimProxy : public FAnimInstanceProxy {
         ArmsMix = A->ArmsMix;
         Touch = A->Touch;
         bPaws = A->bPaws;
+        bLone = A->bLone;
         Head4 = A->Head;
         Paws[0] = A->Paws[0];
         Paws[1] = A->Paws[1];
@@ -627,7 +636,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Torch->SetAttenuationRadius(2400);
     Torch->SetInnerConeAngle(11);
     Torch->SetOuterConeAngle(17);
-    Torch->SetLightColor(FLinearColor(1, .8f, .54f));
+    Torch->SetLightColor(FLinearColor(1, .74f, .43f));
     Torch->SetSourceRadius(2);
     Torch->SetVolumetricScatteringIntensity(1.5f);
     Torch->SetVisibility(false);
@@ -636,7 +645,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Spill->SetAttenuationRadius(1700);
     Spill->SetInnerConeAngle(14);
     Spill->SetOuterConeAngle(44);
-    Spill->SetLightColor(FLinearColor(1, .76f, .5f));
+    Spill->SetLightColor(FLinearColor(1, .7f, .4f));
     Spill->SetCastShadows(false);
     Spill->SetVisibility(false);
     Paw = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Paw"));
@@ -649,17 +658,56 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Hands->SetAnimInstanceClass(UMartAnim::StaticClass());
     Hands->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     Hands->BoundsScale = 4; // the arms leave the pose the bounds were made for
-    Paw->SetupAttachment(Hands, TEXT("maoD"));
+    Paw->SetupAttachment(Camera);
     Paw->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Paw->SetCastShadow(false);
     Paw->SetOnlyOwnerSee(true);
     Paw->SetVisibility(false);
+    const auto Part = [this](const TCHAR* Name) {
+        auto* M = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+        M->SetupAttachment(Paw);
+        M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        M->SetCastShadow(false);
+        M->SetOnlyOwnerSee(true);
+        M->SetVisibility(false);
+        return M;
+    };
+    FistMesh = Part(TEXT("Fist"));
+    Thumb = Part(TEXT("Thumb"));
+    Knob = Part(TEXT("Knob"));
+    LensMesh = Part(TEXT("Lens"));
+    Thumb->SetRelativeLocation(FVector(-1.9, -3.4, 2.4)); // JUNTA and BOTAO of mao.py, whose front is -Y
+    Knob->SetRelativeLocation(FVector(0, 5, 2.15));
+    Leak = CreateDefaultSubobject<UPointLightComponent>(TEXT("Leak"));
+    Leak->SetupAttachment(Paw);
+    Leak->SetRelativeLocation(FVector(9, 21, 12)); // ahead and above, on the side of the eyes: it rims the fur
+    Leak->SetAttenuationRadius(75);
+    Leak->SetLightColor(FLinearColor(1, .72f, .42f));
+    Leak->SetCastShadows(false);
+    Leak->SetSourceRadius(3);
+    Leak->SetVolumetricScatteringIntensity(0);
+    Leak->SetVisibility(false);
+    Dust = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Dust"));
+    Dust->SetupAttachment(GetCapsuleComponent());
+    Dust->SetUsingAbsoluteLocation(true);
+    Dust->SetUsingAbsoluteRotation(true);
+    Dust->SetUsingAbsoluteScale(true);
+    Dust->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Dust->SetCastShadow(false);
+    Dust->SetOnlyOwnerSee(true);
+    Dust->SetVisibility(false);
     Held = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Held"));
     Held->SetupAttachment(GetMesh(), TEXT("maoD"));
     Held->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Held->SetCastShadow(false);
     Held->SetOwnerNoSee(true);
     Held->SetVisibility(false);
+    HeldLens = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldLens"));
+    HeldLens->SetupAttachment(Held);
+    HeldLens->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HeldLens->SetCastShadow(false);
+    HeldLens->SetOwnerNoSee(true);
+    HeldLens->SetVisibility(false);
 }
 
 void AMartRaccoon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
@@ -682,8 +730,14 @@ void AMartRaccoon::BeginPlay() {
     if (!Stage) return;
     GetMesh()->SetSkeletalMesh(Stage->Raccoon);
     GetMesh()->bCastHiddenShadow = true; // his own shadow stays when his body is hidden from him
-    Paw->SetStaticMesh(Stage->Lantern);
-    Held->SetStaticMesh(Stage->Lantern);
+    const auto Piece4 = [this](int32 i) { return Stage->Grips.IsValidIndex(i) ? Stage->Grips[i].Get() : nullptr; };
+    Paw->SetStaticMesh(Piece4(0) ? Piece4(0) : Stage->Lantern.Get());
+    Held->SetStaticMesh(Piece4(0) ? Piece4(0) : Stage->Lantern.Get());
+    Knob->SetStaticMesh(Piece4(1));
+    LensMesh->SetStaticMesh(Piece4(2));
+    HeldLens->SetStaticMesh(Piece4(2));
+    Dust->SetStaticMesh(Piece4(3));
+    Hold = MakePimpl<deubicho::Grip>(GetTypeHash(GetFName()) + FPlatformTime::Cycles());
     GetMesh()->SetAnimInstanceClass(UMartAnim::StaticClass());
     if (Stage->Skin) for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i) GetMesh()->SetMaterial(i, Stage->Coat ? Stage->Coat : Stage->Skin);
 }
@@ -875,6 +929,7 @@ void AMartRaccoon::Jolt(const FVector& From) {
     RollSpeed += (Side >= 0 ? -1 : 1) * 260;
     NodSpeed -= 190;
     Trauma = 1;
+    if (Hold) Hold->Hit(1, Side >= 0 ? 1 : -1);
     Aim += FRotator(-35, Side >= 0 ? -70 : 70, 0); // the light flies off with the hand
 }
 
@@ -931,17 +986,17 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     Nod += NodSpeed * FMath::Min(Dt, .03f);
     Camera->AddLocalRotation(FRotator(bCalm ? 0 : Nod, 0, (bCalm ? 0 : Roll) + FMath::Sin(Stride) * .45f * Bob));
     Glow->SetVisibility(true);
-    Glow->SetIntensity(70);
+    Glow->SetIntensity(230); // a hand's width of it, so that his own fist is never a black hole. At a metre it is nothing
 
     // His own two arms. Centimetres of a raccoon of one metre, from the eyes: forward, right, up.
     const bool bArms = Hands->GetSkeletalMeshAsset() && Hands->GetBoneIndex(TEXT("bracoE")) != INDEX_NONE;
     if (Hands->IsVisible() != bArms) Hands->SetVisibility(bArms);
-    if (!bArms) { Paw->SetVisibility(false); return; }
+    if (!bArms) { Paw->SetVisibility(false, true); Leak->SetVisibility(false); return; }
     const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
     const bool bHeavy = Me && Tonight->View.Loot.ContainsByPredicate([this](const FMartLootView& L) { return L.bHeavy && L.Owner == Slot && !L.bDelivered; });
     const bool bBoth = bUp || bTowed || bHeavy || (Cart && !bRiding) || Sit == 2;
     const bool bBusy = Me && ((Me->Status == int32(EStatus::Captured) && Me->Picking > 0 && !bTowed) || Tonight->View.Crew.ContainsByPredicate([this](const FMartMemberView& M) { return M.Helper == Slot; }));
-    FVector Left(14, -13, -27), Right = bLamp ? FVector(21, 13, -13) : FVector(15, 13, -25);
+    FVector Left(14, -13, -27), Right(15, 13, -25);
     if (bUp) { const float Hand = float(Feet().Z) / 26; Left = FVector(24, -9, -3 + 9 * FMath::Sin(Hand)); Right = FVector(24, 9, -3 - 9 * FMath::Sin(Hand)); }
     else if (bTowed) { Left = FVector(20, -12, -6 + 7 * FMath::Sin(T * 9)); Right = FVector(20, 12, -6 + 7 * FMath::Cos(T * 8)); }
     else if (bBoth) { Left = FVector(24, -11, -14); Right = FVector(24, 11, -14); }
@@ -964,8 +1019,75 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     Sway = FQuat::Slerp(Sway, Now, FMath::Min(1.f, Dt * 13));
     const FQuat Turn = (bCalm ? FQuat::Identity : Now.Inverse() * Sway) * FRotator(0, -90, 0).Quaternion(); // the model looks along +Y
     Hands->SetRelativeLocationAndRotation(-Turn.RotateVector(Neck) * Hands->GetRelativeScale3D().Z, Turn);
-    Paw->SetVisibility(bLamp && !bBoth && (!Me || Me->Status != int32(EStatus::Captured)));
-    Paw->SetWorldRotation(Aim + FRotator(0, -90, 0));
+    Carry(Dt, bCalm, Fear, Room, bBoth || (Me && Me->Status == int32(EStatus::Captured)) || Stage->bFilming, bFlat);
+    if (A) A->bLone = Paw->IsVisible();
+}
+
+void AMartRaccoon::Carry(float Dt, bool bCalm, float Fear, float Room, bool bAway, bool bFlat) {
+    if (!Hold || !FistMesh->GetStaticMesh()) return;
+    const auto* Me = Self();
+    const FRotator Eyes = GetViewRotation(), Turned = (Eyes - LookWas).GetNormalized();
+    LookWas = Eyes;
+    Winded4 = Fear > .6f ? 1 : FMath::Max(0.f, Winded4 - Dt / 6); // six seconds to get his breath back
+    deubicho::FGripIn In;
+    In.dt = Dt;
+    In.speed = GetVelocity().Size2D();
+    In.stride = Stride;
+    if (Dt > 0 && FMath::Abs(Turned.Yaw) < 90) { In.yawRate = Turned.Yaw / Dt; In.pitchRate = Turned.Pitch / Dt; } // a jump that long is a teleport
+    In.fear = Fear;
+    In.room = Room;
+    In.relief = Fear > .6f ? 0 : Winded4;
+    In.run = IsRunning();
+    In.crouch = bIsCrouched;
+    In.air = GetCharacterMovement()->IsFalling();
+    In.flat = bFlat;
+    In.hidden = Me && Me->Locker >= 0;
+    In.away = bAway;
+    In.on = bLamp;
+    In.calm = bCalm;
+    In.fewFlashes = Stage->Soft();
+    const deubicho::FGripOut Out = Hold->Tick(In);
+    if (Out.knock) Stage->Hear2D(TEXT("LanternaBate"), 0, .7f);
+    const FQuat Lag = Camera->GetComponentQuat().Inverse() * Aim.Quaternion(); // it points where the light goes
+    FRotator Off = Lag.Rotator();
+    Off.Pitch = FMath::Clamp(Off.Pitch, -30., 30.);
+    Off.Yaw = FMath::Clamp(Off.Yaw, -30., 30.);
+    Off.Roll = 0;
+    Paw->SetRelativeLocationAndRotation(FVector(GripX + Out.pos[0], GripY + Out.pos[1], GripZ + Out.pos[2]), Off.Quaternion() * FRotator(Out.rot[0], Out.rot[1], Out.rot[2]).Quaternion() * FRotator(0, -90, 0).Quaternion());
+    Thumb->SetRelativeRotation(FRotator(0, 0, Out.thumb));
+    Knob->SetRelativeLocation(FVector(0, 5, 2.15 - .17 * Out.button));
+    const bool bSeen = !Out.gone;
+    for (UStaticMeshComponent* M : {Paw.Get(), FistMesh.Get(), Thumb.Get(), Knob.Get()}) if (M->IsVisible() != bSeen) M->SetVisibility(bSeen);
+    const bool bBright = bSeen && Torch->IsVisible() && Out.light > .08f;
+    if (LensMesh->IsVisible() != bBright) LensMesh->SetVisibility(bBright);
+    if (Leak->IsVisible() != bBright) Leak->SetVisibility(bBright);
+    Leak->SetIntensity(Bounce * Out.light);
+    Glimmer = Out.light;
+    Wobble = FRotator(Out.beam[0], Out.beam[1], 0);
+    LensAt = Paw->GetComponentTransform().TransformPosition(FVector(0, 15, 0));
+    Motes(bBright && !bAway);
+}
+
+// Each speck has a place of its own in the store and falls slowly through it; the box of them goes along with him.
+void AMartRaccoon::Motes(bool bOn) {
+    static constexpr int32 Many = 110;
+    static constexpr double Wide = 300;
+    if (!Dust->GetStaticMesh()) return;
+    if (Dust->IsVisible() != bOn) Dust->SetVisibility(bOn);
+    if (!bOn) return;
+    const FVector Middle = EyeWas + Aim.Vector() * 170;
+    const double T = GetWorld()->GetTimeSeconds();
+    TArray<FTransform> All;
+    All.Reserve(Many);
+    for (int32 i = 0; i < Many; ++i) {
+        const double A = FMath::Frac(i * .7548776662), B = FMath::Frac(i * .5698402910), C = FMath::Frac(i * .4301597090);
+        const FVector Own(A * Wide + 9 * FMath::Sin(T * .21 + i) + T * 1.3, B * Wide + 9 * FMath::Cos(T * .17 + i * 2.), C * Wide - T * (1.1 + A));
+        FVector P;
+        for (int32 k = 0; k < 3; ++k) P[k] = Middle[k] + (FMath::Frac((Own[k] - Middle[k]) / Wide) - .5) * Wide;
+        All.Emplace(FRotator(i * 40, i * 75 + T * 20, 0), P, FVector(.7 + 1.1 * B));
+    }
+    if (Dust->GetInstanceCount() != Many) { Dust->ClearInstances(); Dust->AddInstances(All, false, true); }
+    else Dust->BatchUpdateInstancesTransforms(0, All, true, true, true);
 }
 
 void AMartRaccoon::ShowOnce_Implementation(uint8 Move) {
@@ -1067,13 +1189,16 @@ void AMartRaccoon::Tick(float Dt) {
         Hands->SetRelativeScale3D(FVector(GetMesh()->GetRelativeScale3D().Z));
         Hands->SetForcedLOD(1);
         Hands->EmptyOverrideMaterials();
+        const int32 h4 = FMath::Clamp(Hero, 0, 3);
+        FistMesh->SetStaticMesh(Stage->Grips.IsValidIndex(4 + h4) ? Stage->Grips[4 + h4].Get() : nullptr);
+        Thumb->SetStaticMesh(Stage->Grips.IsValidIndex(8 + h4) ? Stage->Grips[8 + h4].Get() : nullptr);
         if (!Own) for (int32 i = 0; i < Hands->GetNumMaterials(); ++i) Hands->SetMaterial(i, GetMesh()->GetMaterial(i));
         if (const auto* Asset = GetMesh()->GetSkeletalMeshAsset()) {
             const bool bOwnEyes = GetMesh()->GetBoneIndex(TEXT("olhoE")) != INDEX_NONE;
             EyeTall = FMath::Clamp(float(Asset->GetComposedRefPoseMatrix(bOwnEyes ? TEXT("olhoE") : TEXT("cabeca")).GetOrigin().Z + (bOwnEyes ? 0 : 17)) * float(GetMesh()->GetRelativeScale3D().Z), 40.f, 86.f); // a capsule is 92
         }
     }
-    if (Hands->IsVisible() && GetWorld()->GetTimeSeconds() - PeerAt > .2) { Hands->SetVisibility(false); Paw->SetVisibility(false); Glow->SetVisibility(false); } // nobody is in this head now
+    if (Hands->IsVisible() && GetWorld()->GetTimeSeconds() - PeerAt > .2) { Hands->SetVisibility(false); Paw->SetVisibility(false, true); Dust->SetVisibility(false); Glow->SetVisibility(false); } // nobody is in this head now
     for (auto& W : Worn) if (W) { W->SetOwnerNoSee(true); W->SetCastHiddenShadow(true); W->SetHiddenInGame(GetMesh()->bHiddenInGame); }
     for (USceneComponent* C : GetMesh()->GetAttachChildren()) if (auto* Strands = Cast<UGroomComponent>(C)) { Strands->SetOwnerNoSee(true); Strands->SetCastHiddenShadow(true); Strands->SetHiddenInGame(GetMesh()->bHiddenInGame); }
     if (Sit > 1) if (const auto* Y = AMartYard::Find(GetWorld())) { // both machines put him in the seat
@@ -1227,19 +1352,24 @@ void AMartRaccoon::Shine(float Dt) {
     const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
     const bool bOn = bLamp && (Me ? !(Tonight && Tonight->View.bDead) && (Upright(Me->Status) || Down(Me->Status)) : Sit == 1) && !IsHidden() && !Stage->bFilming;
     if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn, true);
-    Held->SetVisibility(bOn && !Climbing() && !IsHidden());
+    Held->SetVisibility(bOn && !Climbing() && !IsHidden(), true);
     if (!bOn) { Squeeze = 0; return; }
     // The beam lives in the hand: it arrives after the eyes, and it shakes when he is close.
     const float Scared = Stage->Dread(GetActorLocation()), Clock = GetWorld()->GetTimeSeconds() + GetUniqueID() % 31;
     Squeeze = FMath::FInterpTo(Squeeze, bNarrow && (!Me || Me->Charge > 0) ? 1.f : 0.f, Dt, 9);
     const FRotator Want = GetViewRotation();
     Aim = FMath::RInterpTo(Aim, Want + FRotator(FMath::PerlinNoise1D(Clock * 2.6f), FMath::PerlinNoise1D(Clock * 2.1f + 50), 0) * (.8f + 5 * Scared) * (1 - .6f * Squeeze), Dt, 10);
-    Held->SetWorldRotation(Aim + FRotator(0, -90, 0)); // the model points along +Y
+    if (GetMesh()->GetBoneIndex(TEXT("antebracoD")) != INDEX_NONE && FistMesh->GetStaticMesh()) { // the model points along +Y and its middle belongs in the palm, not at the wrist
+        const FVector Wrist4 = GetMesh()->GetSocketLocation(TEXT("maoD"));
+        Held->SetWorldLocationAndRotation(Wrist4 + (Wrist4 - GetMesh()->GetSocketLocation(TEXT("antebracoD"))).GetSafeNormal() * 6 * GetMesh()->GetRelativeScale3D().Z, Aim + FRotator(0, -90, 0));
+    } else Held->SetWorldRotation(Aim + FRotator(0, -90, 0));
     Torch->SetInnerConeAngle(FMath::Lerp(3.f, 2.f, Squeeze));
     Torch->SetOuterConeAngle(FMath::Lerp(21.f, 8.f, Squeeze));
     Torch->SetAttenuationRadius(FMath::Lerp(2000.f, 4000.f, Squeeze));
     const bool bFlat = Me && Down(Me->Status);
-    Torch->SetWorldLocationAndRotation(Feet() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? 22 : EyeTall * (bIsCrouched ? .6f : 1.f) - 5)) + Aim.Vector() * 26, Aim); // from in front of the lens, or his own paw burns white
+    const bool bOwn = FistMesh->GetStaticMesh() && Paw->IsVisible() && GetWorld()->GetTimeSeconds() - PeerAt < .2; // seen from inside: the light comes out of the lens he is holding
+    if (bOwn) Torch->SetWorldLocationAndRotation(LensAt + Aim.Vector() * 3, Aim + Wobble);
+    else Torch->SetWorldLocationAndRotation(Feet() + FRotator(0, Want.Yaw, 0).RotateVector(FVector(20, 9, bFlat ? 22 : EyeTall * (bIsCrouched ? .6f : 1.f) - 5)) + Aim.Vector() * 26, Aim); // from in front of the lens, or his own paw burns white
     // It fails when he is close, the same way the ceiling lights do.
     const float N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11), Clock2 = GetWorld()->GetTimeSeconds();
     const bool bCut = IsLocallyControlled() && IsPlayerControlled() && ((Clock2 > Stage->BlindFrom && Clock2 < Stage->BlindEnd) || (Clock2 > Stage->BlindEnd + .35 && Clock2 < Stage->BlindEnd + .6)); // dark, him, dark, nothing
@@ -1248,9 +1378,11 @@ void AMartRaccoon::Shine(float Dt) {
     const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
     float Gap = bNear ? Wall.Distance : 520;
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) Gap = FMath::Min(Gap, FMath::Max(270.f, float(To.Size2D()))); // and so does a friend's back
     const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(.26f, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
-    Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left);
-    Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left);
+    const float Own4 = bOwn ? Glimmer : 1;
+    Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
+    Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left * Own4);
 }
 
 void AMartRaccoon::Animate(float Dt) {
