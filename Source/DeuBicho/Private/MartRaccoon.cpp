@@ -46,11 +46,10 @@ static float Outside = -1, TryFear = -1, TryTired = -1, TryHurt = -1; // testing
 static FAutoConsoleVariableRef CVarOutside(TEXT("deu.Fora"), Outside, TEXT("Teste: ve o proprio guaxinim de fora, deste angulo (0 tras, 90 lado, 180 frente)."));
 static int32 Behind = 0;
 static FAutoConsoleVariableRef CVarBehind(TEXT("deu.Terceira"), Behind, TEXT("1: joga em terceira pessoa, por cima do ombro. Tecla O."));
-static float Outline = 1500, Bright = .7f, PeltLight = 5200, PawLight = 1500, StepBack = 1;
+static float Bright = .7f, PeltLight = 5200, PawLight = 1500, StepBack = 1;
 static FAutoConsoleVariableRef CVarLens(TEXT("deu.Longe"), StepBack, TEXT("Teste: quantas vezes mais longe fica a camera de deu.Fora."));
 static FAutoConsoleVariableRef CVarFur(TEXT("deu.Pelo"), PeltLight, TEXT("Luz que so os guaxinins recebem, do lado de quem olha."));
 static FAutoConsoleVariableRef CVarPalm(TEXT("deu.Palma"), PawLight, TEXT("Luz das proprias patas em primeira pessoa."));
-static FAutoConsoleVariableRef CVarOutline(TEXT("deu.Contorno"), Outline, TEXT("Terceira pessoa: luz fria que separa o guaxinim do escuro."));
 static FAutoConsoleVariableRef CVarBright(TEXT("deu.Claro"), Bright, TEXT("Terceira pessoa: exposicao a mais."));
 static bool Shown() { return Outside >= 0 || Behind != 0; } // whoever plays sees his own body
 static int32 Whom = -1, TryFault = -1;
@@ -1446,7 +1445,7 @@ void AMartRaccoon::Trail(float Dt, bool bCalm) {
     const float T = GetWorld()->GetTimeSeconds(), Live = bCalm ? 0 : .35f + .5f * FMath::Clamp(Speed / 420, 0.f, 1.f) + 3 * Trauma * Trauma; // somebody is holding it
     Camera->SetWorldLocationAndRotation(From - View.Vector() * ShotLong, View + FRotator(FMath::PerlinNoise1D(T * .7f), FMath::PerlinNoise1D(T * .6f + 40), 0) * Live);
     Glow->SetWorldLocation(ShotAt + FRotator(0, View.Yaw, 0).RotateVector(FVector(-46, -58, 62))); // high behind one shoulder: an edge on his fur, never on the walls
-    Glow->SetIntensity(Outline);
+    Glow->SetIntensity(PeltLight);
     Camera->PostProcessSettings.AutoExposureBias = 6.35f + Bright;
     if (On == this) { const bool bNear4 = ShotLong < 46; if (bool(GetMesh()->bHiddenInGame) != bNear4) { GetMesh()->SetHiddenInGame(bNear4); Held->SetHiddenInGame(bNear4, true); } } // against a wall he would fill the picture
     for (USceneComponent* C : {(USceneComponent*)Hands.Get(), (USceneComponent*)Paw.Get()}) C->SetVisibility(false, true);
@@ -1818,6 +1817,7 @@ void AMartRaccoon::Channels() {
     }
     for (TObjectIterator<ULightComponent> L; L; ++L)
         if (L->GetWorld() == GetWorld() && !Torches.Contains(*L) && L->LightingChannels.bChannel0 && !L->LightingChannels.bChannel2) L->SetLightingChannels(true, L->LightingChannels.bChannel1, true);
+    if (Cart) Cart->ForEachComponent<UPrimitiveComponent>(true, [](UPrimitiveComponent* C) { C->SetLightingChannels(true, false, true); }); // the bar in front of his nose, or a third of the picture is black
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) It->ForEachComponent<UPrimitiveComponent>(true, [](UPrimitiveComponent* C) {
         if (C->bOnlyOwnerSee) C->SetLightingChannels(true, false, true);
         else if (C->LightingChannels.bChannel0) C->SetLightingChannels(false, C->LightingChannels.bChannel1, true);
