@@ -119,6 +119,9 @@ public:
     virtual bool CanAttemptJump() const override;
     virtual void UpdateFromCompressedFlags(uint8 Flags) override;
     virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
+private:
+    float Pinned = 0; // seconds he has wanted to go and has not
+    void Unstick();
 };
 
 UCLASS()
@@ -307,6 +310,7 @@ private:
     void Crash(float Lost);
     UPROPERTY() TObjectPtr<class UAudioComponent> Rattle;
     UFUNCTION() void OnRep_Kind();
+    UFUNCTION() void OnKick(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, int32 Body, bool bSweep, const FHitResult& Hit);
     UFUNCTION() void OnBump(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, FVector Push, const FHitResult& Hit);
     UFUNCTION(NetMulticast, Unreliable) void Bang(FVector_NetQuantize Where, float Loud);
 };
