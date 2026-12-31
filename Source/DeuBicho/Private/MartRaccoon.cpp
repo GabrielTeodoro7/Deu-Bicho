@@ -56,6 +56,10 @@ static FAutoConsoleVariableRef CVarWhom(TEXT("deu.Quem"), Whom, TEXT("Teste: com
 static FAutoConsoleVariableRef CVarTryFear(TEXT("deu.Medo"), TryFear, TEXT("Teste: medo de 0 a 1."));
 static FAutoConsoleVariableRef CVarTryTired(TEXT("deu.Cansaco"), TryTired, TEXT("Teste: cansaco de 0 a 1."));
 static FAutoConsoleVariableRef CVarTryHurt(TEXT("deu.Ferido"), TryHurt, TEXT("Teste: manca de 0 a 1."));
+static int32 TryMania = 0, TrySign = 0, TryFright = 0; // testing, 0 is off; each goes back to 0 once it has been done
+static FAutoConsoleVariableRef CVarTryMania(TEXT("deu.Mania"), TryMania, TEXT("Teste: mania agora: 1 lava as patas, 2 conta e erra, 3 tamborila na lanterna, 4 arruma o bone, 5 a do personagem."));
+static FAutoConsoleVariableRef CVarTrySign(TEXT("deu.Gesto"), TrySign, TEXT("Teste: gesto agora, pelo servidor: 1 joinha, 2 aponta, 3 acena, 4 psiu, 5 conta 3-2-1."));
+static FAutoConsoleVariableRef CVarTryFright(TEXT("deu.Tapa"), TryFright, TEXT("Teste: 1: o susto das patas no rosto."));
 static float GripX = 22, GripY = 13, GripZ = -12; // where the middle of the fist rests: centimetres from the eyes, forward, right, up
 static FAutoConsoleVariableRef CVarGripX(TEXT("deu.MaoX"), GripX, TEXT("Mao da lanterna, para a frente (cm)."));
 static FAutoConsoleVariableRef CVarGripY(TEXT("deu.MaoY"), GripY, TEXT("Mao da lanterna, para a direita (cm)."));
@@ -1209,6 +1213,10 @@ void AMartRaccoon::Beside(deubicho::FPawsIn& In, const FVector& From, float Yaw,
 
 void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     if (TryFear >= 0) Fear = TryFear;
+    if (TryMania > 0) Fidget(deubicho::EPaw(FMath::Min(TryMania, deubicho::PawManias)));
+    if (TrySign > 0) ServerSign(uint8(FMath::Min(TrySign, deubicho::PawSigns) - 1));
+    if (TryFright > 0) Fidget(deubicho::EPaw::Fright);
+    TryMania = TrySign = TryFright = 0;
     FearNow = Fear;
     const float Rush = IsRunning() ? 1 : 0;
     Trauma = FMath::Max(0.f, Trauma - Dt * 1.6f);
