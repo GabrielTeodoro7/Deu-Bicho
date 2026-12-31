@@ -3,10 +3,13 @@
 Em ordem. Pedidos do autor, provas e conflitos: [PEDIDOS.md](PEDIDOS.md). Cada item só fecha com: testes fora da engine passando, compilação, visto na engine (foto ou filme), commit no remoto, CI verde e `DEVELOPMENT_STATE.md` atualizado.
 
 ## Até a demonstração jogável
-### 0. Lanterna, o que falta
-- [ ] Pata esquerda no mesmo padrão da direita (`mao.py`).
-- [ ] Ver em jogo: falha e tapa na lanterna, armário, resgate da corrente, Chonky, Sneaky e Sparky em primeira pessoa.
-- [ ] As sete suítes que falham desde antes de `5de9e53`.
+### 0. Fechar a rodada de 31/12
+- [ ] Decidir com o Gabriel: turno curto demais para 2 e 3 bots (a cota fica pronta e o tempo acaba) e se sozinho a corrente deve existir.
+- [ ] Buddy e Cage verdes; refazer ou apagar `Prototypes/Doca/check.sh` e `mutations.py`.
+- [ ] Ver na engine: os três truques da jaula com teclas e HUD, sustos 23 a 25 e 30, conversas, lata chutada, anti-trava.
+- [ ] Carrinho: patinete, espiar com Q e E, arremesso com parábola, fila de carrinhos, catapulta da carona, som do tênis.
+- [ ] Sustos grandes: carrinho-monstro, freezer, fila de carrinhos na rampa.
+- [ ] Capuz e moletom visíveis depois da fuga; punho direito com ossos em vez da malha parada.
 
 ### 1. Base compilada (`compilacao`, com a sessão principal)
 - [ ] Rodada de 24/12 integrada; `run.sh` inteiro passa.

@@ -1,6 +1,6 @@
 # Estado real do desenvolvimento
 
-Atualizado em 24/12/2026. Etapa: protótipo funcional a caminho da vertical slice.
+Atualizado em 31/12/2026. Etapa: protótipo funcional a caminho da vertical slice.
 **Último commit no remoto:** `d17ad6f` em `claude/happymart-evacuacao-arte` (PR #27, rascunho). O anterior, `23e08d2`, tem CI verde.
 **Compilação na 5.9:** `d17ad6f` registra compilação e o pelo em fios visto num mapa de teste. Falta confirmar se os filmes e as regras de `2b0eea7` e `23e08d2` foram juntos.
 **Última medição:** `a4ea489`, autoteste de 150 s, média 70 FPS, mínimo 49 (RTX 3060, 1280x720).
@@ -20,11 +20,24 @@ Visto no editor da 5.9, sozinho, com filme:
 Não visto: falhas da lanterna (só na `GripHarness`), esconderijo, puxar o amigo da corrente, os outros três guaxinins em primeira pessoa. A pata esquerda ainda é a antiga.
 Falhas antigas de `run.sh`, também em `e975ed8`: Buddy, Events, HappyMart, Mannequin, Cage, NoiseEvents, Rehearsal.
 
-## Patas vivas (31/12/2026): escrito e testado fora da engine, falta compilar e ver
-- `Rules/Paws.h` diz a cada quadro posição, giro e cada dedo das duas patas; `PawsHarness` mede. Andando, o pulso esquerdo mexe 2,7 x 3,3 cm e 11 a 15 graus; o punho da lanterna, 4,1 x 3,6 cm (era 2,6 x 1,8).
-- Atraso na virada, arrancada, freada, pouso, parede, prateleira, quina, pegada por objeto, cinco manias depois de 4 s parado, susto com as patas no rosto, unha roída, cinco gestos (`Z` e 1 a 5).
-- Para filmar: `deu.Mania 1-5`, `deu.Gesto 1-5`, `deu.Tapa 1`, `deu.Medo 1` (agora vale também em primeira pessoa).
-- Não feito: grampo do Sneaky e curativo do Sparky como objeto (só o movimento), gestos no controle, lata que cai ao roçar, pedra-papel-tesoura, toca-aqui.
+## Rodada de gameplay (31/12/2026): patas, carrinho, jaula, sustos, luz e cenário
+Pedidos em `Docs/BRIEFING_GAMEPLAY_31-12.md` e `Docs/BRIEFING_CARRINHO_MAOS_JAULA_SUSTOS.txt`. Compila na 5.9. Filmado com `Roteiro patas|carro|sustos|jaula` (lê `Saved/<nome>.txt`, uma linha por comando: segundos e comando).
+
+**Visto no jogo:**
+- `Rules/Gait.h`: pés presos ao chão, quatro jeitos de andar. `Rules/Paws.h`: dedos um a um, manias, gestos (`Z`), susto com as patas no rosto, em primeira e terceira pessoa.
+- `Rules/Trolley.h`: carrinho por força, vazio e cheio, em dupla, rodas que giram, produtos que caem, "Ninguém viu, né?". Barra na altura do queixo (escala .72).
+- Terceira pessoa que não atravessa parede (tecla O).
+- Luz: lanterna própria não ilumina amigo (canal 2 e `Kin`), patas com luz só delas (canal 1), vidro sem disco branco, mínimo de luz nos corredores. Sem o texto "CORRE!".
+- Loja: desgaste e sujeira nos materiais, piso sem espelho, 80% menos papel, oito peças de parede novas, cada setor com a sua cara, menos placas repetidas.
+- Sustos 1, 4, 19 a 22 e 26 a 29 rodaram. Captura, arrasto, jaula e resgate por um parceiro.
+
+**Só escrito ou testado fora da engine:**
+- `Rules/CageTricks.h`: os três truques da jaula (tela e teclas nunca vistas). Capuz e moletom não mudam no modelo.
+- Sustos 23 a 25 e 30, conversas entre guaxinins (só duas vistas), física de lata chutada e anti-trava, faro do Fiscal.
+
+**Vermelho:** `run.sh` para em Buddy (bot parado 13,8 s, limite 12; vitórias com 2 e 3 bots abaixo de 102 de 128). Cage falha com o jogador parado (34,1 s e 62,1 s, limites 26 e 60). `Prototypes/Doca/check.sh` e `mutations.py` apontam para código que não existe mais desde antes desta rodada.
+
+**Não feito do briefing:** patinete, espiar com Q e E, arremesso com parábola, fila de carrinhos, catapulta da carona, pedra-papel-tesoura, toca-aqui, os três sustos grandes, garrafa que quebra.
 
 ## Funciona e foi visto na engine
 - Andar, correr, agachar, pular; primeira pessoa com lanterna; terceira pessoa na captura; armários e esconderijos.
