@@ -104,6 +104,8 @@ private:
   int commandAt=0,pause=0,quiet=0,hush[int(EBuddySay::Count)]={};
   int still=0,fails=0,tries=0,calmAt=0;
   int stoodAt=0,spill=-1; // spill: food lying off its shelf, the last one seen
+  int arm=0;        // ticks he has been seen winding up
+  bool tired=false;
   Point here,anchor,stood;
   FThreat fiscal,blind;
   Dock::FRoute way; // cost from here, and the cell before each one
@@ -136,6 +138,8 @@ private:
       return now==t.wake;
     };
     if (notice(fiscal,m.Guard(),m.Body(),Steps,m.Alert()==EFiscalState::Chase)) { plan=0; if (fiscal.sight) Say(EBuddySay::SawHim); }
+    arm=fiscal.age==0 && fiscal.sight && m.Act()==EFiscalAct::Strike ? arm+1 : 0;
+    if (const double breath=m.State().Crew[self].stamina.energy(); breath<15) tired=true; else if (breath>40) tired=false;
     const auto& b=m.Blind();
     if (b.Here() && notice(blind,b.guard,b.body,b.Whistles() ? Whistle : Steps,!b.Whistles())) { plan=0; Say(EBuddySay::Butcher); }
     if (now%10==self) Look(m,floor,range);
@@ -282,7 +286,7 @@ private:
     }
     if (chased || spotted) calmAt=now+(Locked(g)>=0 ? std::min(Trait().nerve,40) : Trait().nerve); // somebody is waiting for them
     else if (!running || now>=calmAt) return false;
-    if (now-stoodAt>(m.Hidden(self) ? 400 : 180) && !chased) return false; // 9 s behind a shelf is long enough, 20 in a locker
+    if (now-stoodAt>(m.Hidden(self) ? 400 : 180) && !(chased && fiscal.sight && gap<600)) return false; // 9 s behind a shelf is long enough, 20 in a locker
     if (m.Locker(self)>=0) { Set(EBuddyTask::Evade,cell); return true; }
     if (m.Hidden(self) && !chased) { Set(EBuddyTask::Evade,cell); return true; }
     if (running && !chased && !spotted && goal>=0 && Reach(goal)) return true; // on the way to a hiding place
@@ -333,8 +337,8 @@ private:
       if (const int c=Key(m,g,locked); c!=locked) { patient=-1; Set(EBuddyTask::Unlock,c); Say(EBuddySay::Helping); return; }
     // Still on the Fiscal's chain: the drag takes longer than the walk, so somebody is by the panel or the breaker when the door shuts.
     // Only the two who think ahead: with all six doing it the cage was open again in 8 s, half of the time.
-    if (locked<0 && patient<0 && (kind==EBuddyKind::Smart || kind==EBuddyKind::Careful) && order!=EBuddyOrder::Wait && order!=EBuddyOrder::Hide && Towed(g) && First(g,Dock::Planta::Cage))
-      if (const int c=Key(m,g,Dock::Planta::Cage); c==HappyMart::Panel || c==HappyMart::Breaker) { Set(EBuddyTask::Unlock,c); Say(EBuddySay::Helping); return; }
+    if (locked<0 && patient<0 && (kind==EBuddyKind::Smart || kind==EBuddyKind::Careful) && order!=EBuddyOrder::Wait && order!=EBuddyOrder::Hide && Towed(g)>=0 && First(g,Dock::Planta::Cage))
+      if (const int c=Key(m,g,Dock::Planta::Cage); (c==HappyMart::Panel || c==HappyMart::Breaker) && m.Map().Route(Dock::Planta::Cage).Distance[Towed(g)]<=way.Distance[c]+10) { Set(EBuddyTask::Unlock,c); Say(EBuddySay::Helping); return; } // in time, not to stand there
     lure=locked>=0 && patient<0 && Aware(fiscal,60) && !fiscal.angry && m.Tosses(self)>0 && Dock::Manhattan(fiscal.cell,locked)<=4 ? Decoy(floor,locked) : -1;
     // The cage does not kill. What he has on his back gets home first, unless the way there is the long one.
     if (locked>=0 && (patient<0 || g.Crew[patient].state==S::Captured) && g.Bags[self].Carried>0 && Reach(HappyMart::Drop) &&
@@ -427,7 +431,7 @@ private:
     }
     return best;
   }
-  bool Towed(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Crew[i].online && g.Crew[i].state==S::Captured && !g.Caged(i)) return true; return false; }
+  int Towed(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Crew[i].online && g.Crew[i].state==S::Captured && !g.Caged(i)) return g.Crew[i].cell; return -1; }
   int Locked(const FHeistSession& g) const { for (int i=0;i<g.Humans;++i) if (i!=self && g.Caged(i) && g.Crew[i].online) return g.Crew[i].cell; return -1; }
   // As close to the room as it can be without him seeing it: the moment he leaves, it is there.
   int Lurk(const Dock::FFloor& floor,int room) const {
@@ -478,8 +482,8 @@ private:
     const auto& bag=g.Bags[self];
     int held=g.TotalDelivered();
     for (int i=0;i<g.Humans;++i) held+=g.Bags[i].Carried;
-    // They fetch half until the tape is copied, and leave the last of it to the player: he sets the pace of the robbery.
-    const bool enough=leashed && held>=g.Round.LootTarget*(!Led(g) ? 1 : g.Evidence ? .8 : .5),full=bag.bCarryingHeavy || bag.Carried>=Trait().bag;
+    // They fetch half until the tape is copied: he sets the pace of the robbery. After that all of it, because every capture takes some back.
+    const bool enough=leashed && held>=g.Round.LootTarget*(!Led(g) || g.Evidence ? 1 : .5),full=bag.bCarryingHeavy || bag.Carried>=Trait().bag;
     const bool lead=Led(g);
     const int centre=lead ? g.Crew[leader].cell : cell;
     int best=-1,least=0;
@@ -581,7 +585,8 @@ private:
     const auto& g=m.State();
     const bool him=Aware(fiscal,120),winded=m.Winded(self);
     const double gap=Walker::Gap(here,fiscal.at);
-    if (task==EBuddyTask::Flee && cell!=goal) return winded ? EStealthMove::Walk : EStealthMove::Run;
+    // His arm goes up: that is when to run. The rest of the way keeps enough breath for it. He was waiting for it, so half the usual time to react.
+    if (task==EBuddyTask::Flee && cell!=goal) return winded || (arm ? gap<300 && arm<=Trait().react/2 : tired) ? EStealthMove::Walk : EStealthMove::Run;
     if (task==EBuddyTask::Freeze || task==EBuddyTask::Hide || task==EBuddyTask::Flee) {
       return task==EBuddyTask::Hide && cell!=goal && !him ? EStealthMove::Walk : EStealthMove::Crouch;
     }
