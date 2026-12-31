@@ -186,7 +186,8 @@ private:
     if (now<commandAt) return;
     const bool caged=me.state==S::Captured && me.cell==me.prison;
     if (m.Cargo()==self) { out.command=int(Cmd::Self); commandAt=now+4+int(Next()%4); }
-    else if ((me.Fallen() && me.kit) || (caged && me.pick)) { out.command=int(Cmd::Self); commandAt=now+20; }
+    else if (caged && me.pick) { if (const int push=m.Tricks().Next(self,Next()); push>=0 && !Dock::FFloor::Den(m.Guard())) { out.command=int(Cmd::Trick); out.target=push; } } // he is in the same room: the raccoon sees him
+    else if (me.Fallen() && me.kit) { out.command=int(Cmd::Self); commandAt=now+20; }
     else if (me.Fallen() || caged) { out.command=int(Cmd::Help); commandAt=now+160; }
   }
 
@@ -543,7 +544,7 @@ private:
     const auto& bag=g.Bags[self];
     const bool cowering=task==EBuddyTask::Hide || task==EBuddyTask::Evade || task==EBuddyTask::Flee;
     out.stance=Stance(m);
-    if (m.Lurking() && m.Hidden(self)) return; // he only pretends to leave: a friend waits him out
+    if (m.Hidden(self) && Aware(fiscal,200) && now-stoodAt<400) return; // he may only pretend to leave, and nobody can tell: ten seconds without his steps first
     if (m.Locker(self)>=0) { if (!cowering) Ask(out,Cmd::Use); return; }
     if (goal<0 || (task==EBuddyTask::Freeze && cell==goal)) return;
     if (now<pause && task!=EBuddyTask::Flee) return;

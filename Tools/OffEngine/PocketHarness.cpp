@@ -80,9 +80,18 @@ static void Others() {
   assert(m.Footsteps(3) && !m.Footsteps(0) && !m.Footsteps(1) && !m.Footsteps(2));
   for (int i = 0; i < 4; ++i) m.game.Crew[i].cell = m.guard;
   for (int i = 0; i < 4; ++i) assert(m.Footsteps(i)); // close by, everybody does
-  // Hairpin: Sneaky's lock takes 70% of the time.
-  assert(m.Lock(2) < m.Lock(0) * .71 && m.Lock(2) > m.Lock(0) * .69);
-  assert(m.Lock(1) == m.Lock(0) && m.Lock(3) == m.Lock(0));
+  // Hairpin: Sneaky's screws take 70% of the pushes. The lock it used to open is gone, see Rules/CageTricks.h.
+  int pushes[4] = {};
+  for (int i = 0; i < 4; ++i) {
+    M c;
+    Begin(c, 3, 4);
+    c.Cast(i, i);
+    c.guard = Dock::At(0, 6, 31);
+    for (int k = 0; k < 4; ++k) { c.game.OnCaught(k, c.cage); c.game.Jail(k); c.Pick(k); } // everybody inside: nobody to wait for
+    while (c.Tricks().UsedBits() == 0) { c.tricks.Tick(); pushes[i] += c.Do(i, M::Command::Trick, CageTricks::Pack(ECageTrick::Hinge)); assert(pushes[i] < 200); }
+  }
+  assert(pushes[2] >= pushes[0] * .69 && pushes[2] <= pushes[0] * .76); // whole pushes: 12 a screw for 16
+  assert(pushes[1] == pushes[0] && pushes[3] == pushes[0]);
   // Spare battery: Bandit only, once, back to full even when flat.
   m.charge[0] = 0;
   m.spent[0] = true;
@@ -92,7 +101,7 @@ static void Others() {
   m.charge[0] = 0;
   assert(!m.Spare(0));
   assert(!m.Used(2) && !m.Used(3)); // the hairpin and the headphones never run out
-  std::printf("pocket others ok: headphones hear him at 12 cells (others need 8), hairpin x0.7 on the lock, spare battery once\n");
+  std::printf("pocket others ok: headphones hear him at 12 cells (others need 8), hairpin x0.7 on the screws, spare battery once\n");
 }
 
 static void Run() { Biscuit(); Others(); }

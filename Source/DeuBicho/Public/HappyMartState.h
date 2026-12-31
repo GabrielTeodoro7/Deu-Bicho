@@ -53,7 +53,14 @@ struct FMartMemberView {
     UPROPERTY(BlueprintReadOnly) float AidSeconds = 0;
     UPROPERTY(BlueprintReadOnly) float Stamina = 0;
     UPROPERTY(BlueprintReadOnly) float Picking = 0; // the cage lock from the inside, 0 to 1
-    UPROPERTY(BlueprintReadOnly) bool bCanPick = false; // nobody else is coming
+    UPROPERTY(BlueprintReadOnly) bool bCanPick = false; // nobody else is coming, and a trick is left. See Rules/CageTricks.h
+    UPROPERTY(BlueprintReadOnly) uint8 Trick = 0; // ECageTrick he is at
+    UPROPERTY(BlueprintReadOnly) int32 TrickStep = 0; // pulls, breaths or screws done
+    UPROPERTY(BlueprintReadOnly) int32 TrickErrors = 0; // his own, in this try
+    UPROPERTY(BlueprintReadOnly) bool bWedged = false; // Chonky between two bars
+    UPROPERTY(BlueprintReadOnly) bool bChained = false; // no trick works: a friend, the card, the panel or the breaker
+    UPROPERTY(BlueprintReadOnly) bool bBare = false; // his sweatshirt stayed on the bars
+    UPROPERTY(BlueprintReadOnly) bool bHooded = false; // no string in his hood
     UPROPERTY(BlueprintReadOnly) float Charge = 1; // of the narrow beam, 0 until it cools down
     UPROPERTY(BlueprintReadOnly) float Warmth = 100; // below 50 the teeth chatter
     UPROPERTY(BlueprintReadOnly) bool bConnected = false;
@@ -98,7 +105,7 @@ struct FMartBeastView {
 
 // What a raccoon asks of the night besides EMartAction.
 UENUM(BlueprintType)
-enum class EMartDeed : uint8 { Tug, Count }; // Tug: a friend on the Fiscal's chain, back
+enum class EMartDeed : uint8 { Tug, Trick, Count }; // Tug: a friend on the Fiscal's chain, back. Trick: out of the cage alone, Target is CageTricks::Pack
 
 USTRUCT(BlueprintType)
 struct FMartView {
@@ -194,6 +201,9 @@ struct FMartView {
     UPROPERTY(BlueprintReadOnly) float FrontLeft = 0; // countdown, or how long they wait for the last one
     UPROPERTY(BlueprintReadOnly) bool bCounting = false;
     UPROPERTY(BlueprintReadOnly) uint8 LockWays = 0;
+    UPROPERTY(BlueprintReadOnly) int32 TricksUsed = 0; // bits of ECageTrick, gone for tonight
+    UPROPERTY(BlueprintReadOnly) int32 KeyErrors = 0; // of the whole crew, the third loses the keys
+    UPROPERTY(BlueprintReadOnly) float KeySwing = 0; // where the keys hang now, -1 to 1
     UPROPERTY(BlueprintReadOnly) int32 CardHolder = -1; // -1: the card is still in the cold room
     UPROPERTY(BlueprintReadOnly) bool bHatchOpen = false; // the panel's shortcut into his office
 };
@@ -296,6 +306,7 @@ public:
     FString Key(const TCHAR* Which) const; // what that key is called on what he is holding
     int32 Tuggable() const;
     FString Offer(bool& bLadder) const; // the one thing worth doing here, and whether it is taking hold of a ladder
+    FString Caged(const FMartView& V, const FMartMemberView& Me) const; // the same, from inside the cage
     bool bSurvey = false;
     bool bSigns = false; // the little wheel of gestures is out, in the corner
     double SignsAt = 0;
@@ -342,6 +353,8 @@ public:
     FLinearColor ToldIn = FLinearColor::White;
     double ToldAt = -99;
     int32 LastOrder = 0, Cut = 0; // what goes to Dom Guaxin
+    int32 CagePick = 0; // ECageTrick he has chosen, and where he aims the string: -1 to 1
+    float CageAim = 0;
     static TArray<deubicho::EChoice> Options(const deubicho::Campaign& C);
     void Table(const struct FMartView& View);
     double OrderAt = -99, FilmAt = 0;

@@ -13,6 +13,7 @@
 #include "Rules/Memory.h"
 #include "Rules/Mode.h"
 #include "Rules/Grab.h"
+#include "Rules/CageTricks.h"
 #include "Rules/Director.h"
 #include "Rules/Shifts.h"
 #include "Rules/Virus.h"
@@ -51,7 +52,7 @@ public:
   // What has been used on the cage since it last shut. One is enough, in any order. Bits, so they replicate as one byte.
   enum EWay : int { WayCard=1, WayPanel=2, WayBreaker=4 };
   enum class Command : uint8 {
-    Right, Down, Left, Up, Use, Aid, Carry, Release, Self, Return, Help, Emergency, Cancel, Throw, Climb
+    Right, Down, Left, Up, Use, Aid, Carry, Release, Self, Return, Help, Emergency, Cancel, Throw, Climb, Trick // Trick: target is CageTricks::Pack
   };
 
   const FHeistSession& State() const { return game; }
@@ -81,7 +82,7 @@ public:
   static constexpr double Burden(int carried) { return carried<=2 ? 1 : carried>=12 ? .7 : 1-.03*(carried-2); }
   static constexpr double CrawlPace=70,CarryPace=140;
   static constexpr int Rewire=1200; // ticks: 1 min. With ten monsters in, the cage fills more than twice a night
-  static constexpr int Alone=900; // 45 s for a friend to open the cage before he may work the lock himself
+  static constexpr int Alone=900; // 45 s for a friend to open the cage before he may try to get out by himself
   static constexpr int Up=40,Laden=70; // ticks on a ladder, and with arms or pack full
   // Real movement. The server owns the pawn and reports where it stands.
   bool AtDoor(int m) const { const int c=game.Crew[m].cell; return Dock::Outside(c) && Dock::Middle(c) && Dock::Row(c)<=Dock::Front+1; } // four metres
@@ -216,14 +217,15 @@ public:
   int Burping() const { return ticks<gasEnds ? gas : -1; }
   void Watch(bool seen) { watched=seen; } // whether anybody has the doll in sight, only the engine can tell
   int Tosses(int m) const { return distractions[m]; }
-  // Nobody left outside to open the cage, or they are taking their time: after 8 s whoever is inside may work the lock, a bit at a time.
+  // Nobody left on his feet outside, or they have taken 45 s already: whoever is inside may try one of the tricks that are left, see Rules/CageTricks.h.
   bool CanPick(int m) const {
-    if (!game.Caged(m) || !game.Crew[m].online) return false;
+    if (!game.Caged(m) || !game.Crew[m].online || !tricks.Hope(m)) return false;
     if (jailed[m] && ticks-since[m]>=Alone) return true;
     for (int i=0;i<game.Humans;++i) if (const auto& a=game.Crew[i]; i!=m && a.online && (a.Standing() || a.state==S::Recovering || a.state==S::Carried)) return false;
     return true;
   }
-  double Picking(int m) const { return game.Caged(m) ? std::min(1.,picked[m]*Step/Lock(m)) : 0; }
+  double Picking(int m) const { return game.Caged(m) ? tricks.Progress(m) : 0; } // how far his trick has got
+  const CageTricks& Tricks() const { return tricks; }
   // What the director is doing to the night. The engine shows it; its effect on the rules is in Direct.
   const Director& Night() const { return director; }
   bool Dead() const { return director.On(EEvent::TorchesOut); } // every torch, wide or narrow
@@ -295,6 +297,7 @@ public:
     creatures=tuning.creatures;
     if (tuning.Valid()) { Calm=int(tuning.opener/Step+.5); dawn=tuning.dawn; } else { Calm=400; dawn=0; }
     fate=seed*747796405u+9973u;
+    tricks.Start(seed);
     virus.Start(seed);
     events=tuning.events;
     for (int i=0;i<4;++i) { charge[i]=rules().battery; distractions[i]=rules().tosses; pocket[i]=false; }
@@ -371,6 +374,7 @@ public:
         immunity[m]=50;
         Sound(a.cell);
         return true;
+      case Command::Trick: return Trick(m,target);
       case Command::Aid: return !Pressed(a.cell) && game.Rescue(m,target);
       case Command::Carry: return game.Carry(m,target);
       case Command::Release: {
@@ -474,7 +478,7 @@ private:
   Print crumbs[Trail];
   // The pockets. Ticks are 0.05 s.
   static constexpr int SnackLife=400,SnackSmell=20,Munch=80,PhonesReach=16,EarsReach=8; // 20 s on the floor; cells; 4 s eating; cells
-  static constexpr double Hairpin=.7;
+  static constexpr double Hairpin=.7; // of the pushes a screw takes
   bool pocket[4]={};
   int snack=-1,snackEnds=0,munchEnds=0;
   int crumbAt=0,crumbStep[4]={},crumbRead=-1; // ring position, steps since each one's last crumb, tick of the newest he has swept
@@ -497,8 +501,10 @@ private:
   Point trail; // which way the quarry was going
   // Inventory: five seconds after a shelf loses something, he comes to count it.
   static constexpr int Count=100;
-  int fined=0,since[4]={},picked[4]={},rattle[4]={},cast[4]={-1,-1,-1,-1};
-  bool picking[4]={},jailed[4]={},dragged[4]={},caught[4]={},safe[4]={}; // caught: with his hands on the lock. safe: on the way out of the room
+  int fined=0,since[4]={},rattle[4]={},cast[4]={-1,-1,-1,-1};
+  CageTricks tricks;
+  bool crashed=false; // the door is on the floor, and he is coming to see
+  bool jailed[4]={},dragged[4]={},caught[4]={},safe[4]={}; // caught: with his paws at a trick. safe: on the way out of the room
   int away=0,visit=0,idle=0; // his own room: until when he stays out of it, when he next looks in; when he last got anywhere
   static constexpr int Stuck=20; // ticks without 30 cm before he steps aside (was 120: six seconds against a door)
   int detour=-1,jams=0,walked=-9; // the cell he sidesteps to, sidesteps since he last arrived, last tick he walked
@@ -531,6 +537,7 @@ private:
   // Ticks of 50 ms: 1 s of warning, .55 s of wind-up, 3 s to run after a blow. Calm: asleep after the doors lock, Tuning::opener.
   int Calm=400;
   double dawn=0;
+  static constexpr double Arm=140,Lunge=220; // cm; cm per second
   static constexpr int Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14,Order=50;
   FHeistSession game;
   Dock::FFloor floor;
@@ -1000,7 +1007,6 @@ private:
     immunity[victim]=Stagger;
     Begin(EFiscalAct::Recover,Stagger);
   }
-  double Lock(int m) const { return rules().pick*game.Crew[m].Lock()*(cast[m]==2 ? Hairpin : 1); } // Sneaky's hairpin
   bool Inside(bool online=false) const { for (int i=0;i<game.Humans;++i) if (game.Caged(i) && (!online || game.Crew[i].online)) return true; return false; }
   bool ByRoom(int cell) const { return Dock::FFloor::Den(cell) || Dock::Manhattan(cell,cage)<=8; }
   // Where he goes when nothing calls him. With somebody locked up his room has visits of its own.
@@ -1057,33 +1063,39 @@ private:
   // From inside the cage. With friends outside, rattling the bars calls him to his own room and away from them.
   bool Bars(int m) {
     if (ticks<rattle[m] || Dock::FFloor::Den(guard)) return false;
-    if (CanPick(m)) {
-      if (picking[m]) return false;
-      picking[m]=true;
-      Sound(cage,EStealthMove::Walk,false);
-    } else { noise=cage; away=0; } // a call he does not refuse
+    noise=cage; away=0; // a call he does not refuse
     rattle[m]=ticks+60;
+    return true;
+  }
+  // One push of the button. Everything he does in there can be heard, some of it from very far.
+  bool Trick(int m,int packed) {
+    if (!CanPick(m) || Dock::FFloor::Den(guard)) return false;
+    const auto what=ECageTrick(packed>=0 ? packed%4 : 0);
+    const auto cue=tricks.Push(m,packed,rules().pick,cast[m]==2 ? 1/Hairpin : 1,cast[m]==1); // Sneaky's hairpin, Chonky's belly
+    if (cue==ECageCue::None) return false;
+    if (cue==ECageCue::Clink || cue==ECageCue::Bad) Sound(cage,EStealthMove::Walk,false);
+    if (cue==ECageCue::Jingle || cue==ECageCue::Lost) Sound(cage);
+    if (cue==ECageCue::Heard) { noise=cage; away=0; }
+    if (cue!=ECageCue::Out && cue!=ECageCue::Crash) return true;
+    if (cue==ECageCue::Crash) { crashed=true; Stir(cage,8); }
+    game.Drop(m); // what he took stays locked up in there
+    game.Escape(m);
+    if (what!=ECageTrick::Squeeze) for (int i=0;i<game.Humans;++i) if (game.Caged(i) && game.Crew[i].online && !tricks.Chained(i)) game.Escape(i); // the door is open for whoever is not on the chain
     return true;
   }
   void Pick(int m) {
     const bool may=CanPick(m);
     game.Crew[m].pick=may;
     if (!game.Caged(m)) {
-      if (jailed[m]) { shaky[m]=900; jailed[m]=dragged[m]=false; Freed(m); }
+      if (jailed[m]) { shaky[m]=900; jailed[m]=dragged[m]=false; tricks.Free(m); Freed(m); }
       if (safe[m] && (!Dock::FFloor::Den(game.Crew[m].cell) || immunity[m]<=0)) { safe[m]=false; immunity[m]=std::min(immunity[m],30); }
-      picked[m]=0;
       return;
     }
-    if (!jailed[m]) { jailed[m]=true; since[m]=ticks; Leave(m); ways=0; if (game.Card==m) game.Card=-1; if (game.Card>=0) ways=WayCard; // he shuts it again, and the card goes back to its hook
+    if (!jailed[m]) { jailed[m]=true; since[m]=ticks; Leave(m); bool friends=false; for (int i=0;i<game.Humans;++i) friends|=i!=m && game.Crew[i].online; tricks.Jail(m,friends); ways=0; if (game.Card==m) game.Card=-1; if (game.Card>=0) ways=WayCard; // he shuts it again, and the card goes back to its hook
        if (game.Crew[m].online) for (int i=0;i<rules().fine;++i) fined+=game.Reclaim(); } // a dropped connection is not fined
     at[m]=Centre(cage);
-    if (picking[m] && Dock::FFloor::Den(guard)) caught[m]=true;
-    if (!may || Dock::FFloor::Den(guard)) picking[m]=false; // he is in the room: hands off the lock
-    if (!picking[m]) return;
-    if (++picked[m]%100==0) Sound(cage,EStealthMove::Walk,false); // it squeaks
-    if (picked[m]*Step<Lock(m)) return;
-    picking[m]=false;
-    game.Escape(m);
+    if (!Dock::FFloor::Den(guard)) caught[m]=false;
+    else if (!caught[m] && tricks.Progress(m)>0) { caught[m]=true; tricks.Caught(m); } // once each time he comes in
   }
   bool Blocked() const { return director.On(EEvent::ExitBlocked); }
   int Absent() const { return (butcher.Here() ? 0 : 1)+(promo.Here() ? 0 : 2)+(dangler.Here() ? 0 : 4)+(doll.act==EMannequinAct::Away ? 8 : 0); }
@@ -1205,6 +1217,7 @@ private:
     if (lock<1e-8) lock=0;
     if (ticks%20==0) for (float& h:heat) h*=.985f;
     Draw();
+    tricks.Tick();
     int seen=-1;
     bool close=false;
     for (int i=0;i<game.Humans;++i) {
@@ -1272,11 +1285,13 @@ private:
       if (act==EFiscalAct::Strike) Land();
       else if (act==EFiscalAct::Taunt) {
         bool hands=false;
-        for (int i=0;i<4;++i) if (caught[i]) { hands=true; caught[i]=false; picked[i]=std::max(0,picked[i]-int(Lock(i)/3/Step)); rattle[i]=ticks+80; }
+        for (int i=0;i<4;++i) if (caught[i]) { hands=true; rattle[i]=ticks+80; }
         if (hands) Begin(EFiscalAct::Slam,20); else { act=EFiscalAct::Roam; Depart(500); }
       } else { if (act==EFiscalAct::Slam) Depart(500); act=EFiscalAct::Roam; }
     }
     if (act==EFiscalAct::Notice || act==EFiscalAct::Strike) Turn(quarry);
+    // Winding up he keeps up with a walk, and only just: strolling away is not a dodge, running or a corner is. Whoever stands still keeps his arm's length.
+    if (act==EFiscalAct::Strike && Prey(victim,1e4) && Gap(at[victim],body)>Arm && Wide(Around(game.Crew[victim].cell),body,at[victim])) Advance(floor,at[victim],Wade()*Lunge);
     if (act==EFiscalAct::Taunt || act==EFiscalAct::Slam) Turn(Centre(cage)); // his back to the room
     if (Inside() && ticks>=visit && ticks>=away && alert.State==EFiscalState::Patrol && act==EFiscalAct::Roam) { clue=Dock::Neighbor(cage,Dock::Down); visit=ticks+1200; }
     if (act==EFiscalAct::Look && hunts>0) Face(heading+std::clamp(std::remainder(huntFace+(timer*2>look ? .55 : -.55)-heading,6.283185307179586),-.08,.08)); // 30 degrees each way, about 90 degrees a second
@@ -1299,7 +1314,7 @@ private:
       if (!a.Standing() && !a.Fallen()) continue;
       bool pal=false;
       for (int j=0;j<game.Humans;++j) pal|=j!=i && (game.Crew[j].Standing() || game.Crew[j].Fallen()) && Gap(at[i],at[j])<Frost::Close;
-      const auto bite=frost[i].Tick(a.cell,pal);
+      const auto bite=frost[i].Tick(a.cell,pal,tricks.Bare(i));
       if (bite==Frost::Chatter) Sound(a.cell,EStealthMove::Walk,false);
       if (bite==Frost::Loud) Sound(a.cell,EStealthMove::Run,false);
       if (bite==Frost::Wound && a.Standing()) game.Damage(i);
@@ -1344,9 +1359,10 @@ private:
     for (int i=0;i<game.Humans;++i) {
       Pick(i);
       const auto& a=game.Crew[i];
-      over&=a.state==S::Dead || (game.Caged(i) && picked[i]*Step+Length()-ticks*Step<Lock(i));
+      over&=a.state==S::Dead || (game.Caged(i) && !(a.online && tricks.Hope(i)));
     }
-    if (over) { game.ExpireMission(EEscape::Defeat); return; } // all of them inside, and morning comes before the lock gives
+    if (crashed) { crashed=false; away=0; noise=cage; } // after Freed has sent him off
+    if (over) { game.ExpireMission(EEscape::Defeat); return; } // all of them inside, nobody left to come, and no trick left to try
     unsigned pressed=0;
     for (int i=0;i<game.Humans;++i) pressed|=unsigned(Pressed(game.Crew[i].cell))<<i;
     game.Step(Step,Danger(),pressed);
