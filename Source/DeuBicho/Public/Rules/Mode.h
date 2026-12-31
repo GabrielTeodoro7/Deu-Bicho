@@ -10,7 +10,7 @@ struct ModeInfo {
   double pace;   // of the Fiscal, 1 is the usual
   double length; // of the shift, in seconds
   double power;  // seconds of light before he comes to put it out; on Black Friday, before it dies
-  double pick;   // seconds to work the cage lock from the inside, alone
+  double pick;   // pushes to get one screw out of the cage hinge, about .6 s each when done quietly
   int battery;   // ticks of narrow beam, 0 never runs hot
   int known;     // uses until he puts a hiding place on his round
   double resist; // seconds he covers his eyes after being blinded

@@ -34,7 +34,7 @@ struct Tuning {
 struct Member {
   ECrewStatus state = ECrewStatus::Healthy;
   int cell = 0, carrier = -1, helper = -1, prison = -1;
-  bool online = true, inside = false, kit = false, pick = false; // pick: alone in the cage, he may work the lock himself
+  bool online = true, inside = false, kit = false, pick = false; // pick: in the cage, he may try a trick of Rules/CageTricks.h
   double expiry = 0, progress = 0, offline = 0, weakness = 0;
   SprintStamina stamina;
   int jailed = 0; // times in the cage tonight; each one after the first makes the lock half as slow again
