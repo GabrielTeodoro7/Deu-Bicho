@@ -209,6 +209,7 @@ public:
   const Mannequin& Doll() const { return doll; }
   const Promoter& Promo() const { return promo; }
   int Habit(int c) const { return c>=0 && c<Dock::Count ? habit[c] : 0; }
+  void Doze() { Calm=1<<29; } // testing: he sleeps all night
   void Learn(int c) { if (c>=0 && c<Dock::Count) habit[c]=std::max(habit[c],1); } // from another night
   double Warmth(int m) const { return frost[m].warmth; }
   const Dangler& Above() const { return dangler; }

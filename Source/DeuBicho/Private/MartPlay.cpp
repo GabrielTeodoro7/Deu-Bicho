@@ -2807,6 +2807,11 @@ void AMartController::Ir(int32 X, int32 Y) {
     if (HasAuthority() && GetPawn()) GetPawn()->TeleportTo(AMartStage::At(Dock::Index(X, Y)) + FVector(0, 0, 50), GetPawn()->GetActorRotation(), false, true);
 #endif
 }
+void AMartController::Paz() {
+#if !UE_BUILD_SHIPPING
+    if (auto* State = GetWorld()->GetGameState<AHappyMartState>()) State->Doze();
+#endif
+}
 void AMartController::Roteiro(const FString& Nome) {
 #if !UE_BUILD_SHIPPING
     TArray<FString> Lines;

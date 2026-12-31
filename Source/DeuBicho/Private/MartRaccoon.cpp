@@ -46,7 +46,10 @@ static float Outside = -1, TryFear = -1, TryTired = -1, TryHurt = -1; // testing
 static FAutoConsoleVariableRef CVarOutside(TEXT("deu.Fora"), Outside, TEXT("Teste: ve o proprio guaxinim de fora, deste angulo (0 tras, 90 lado, 180 frente)."));
 static int32 Behind = 0;
 static FAutoConsoleVariableRef CVarBehind(TEXT("deu.Terceira"), Behind, TEXT("1: joga em terceira pessoa, por cima do ombro. Tecla O."));
-static float Outline = 1500, Bright = .7f;
+static float Outline = 1500, Bright = .7f, Fur = 5200, Palm = 1500, Lens = 1;
+static FAutoConsoleVariableRef CVarLens(TEXT("deu.Longe"), Lens, TEXT("Teste: quantas vezes mais longe fica a camera de deu.Fora."));
+static FAutoConsoleVariableRef CVarFur(TEXT("deu.Pelo"), Fur, TEXT("Luz que so os guaxinins recebem, do lado de quem olha."));
+static FAutoConsoleVariableRef CVarPalm(TEXT("deu.Palma"), Palm, TEXT("Luz das proprias patas em primeira pessoa."));
 static FAutoConsoleVariableRef CVarOutline(TEXT("deu.Contorno"), Outline, TEXT("Terceira pessoa: luz fria que separa o guaxinim do escuro."));
 static FAutoConsoleVariableRef CVarBright(TEXT("deu.Claro"), Bright, TEXT("Terceira pessoa: exposicao a mais."));
 static bool Shown() { return Outside >= 0 || Behind != 0; } // whoever plays sees his own body
@@ -1431,7 +1434,7 @@ void AMartRaccoon::Trail(float Dt, bool bCalm) {
     const FVector Want = On->Feet() + FVector(0, 0, Tall4 + 6);
     ShotAt = ShotLong <= 0 || FVector::DistSquared(ShotAt, Want) > FMath::Square(200.f) ? Want : FMath::VInterpTo(ShotAt, Want, Dt, 14); // his bouncing stays his
     const FVector Shoulder = ShotAt + FRotator(0, View.Yaw, 0).RotateVector(FVector(0, Outside >= 0 ? 0 : 24, 0));
-    const float Far = On->bIsCrouched ? 118 : FMath::Lerp(138.f, 172.f, FMath::Clamp(Speed / 420, 0.f, 1.f));
+    const float Far = (On->bIsCrouched ? 118 : FMath::Lerp(138.f, 172.f, FMath::Clamp(Speed / 420, 0.f, 1.f))) * (Outside >= 0 ? Lens : 1);
     FCollisionQueryParams Skip(TEXT("Trail"), false, this);
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) Skip.AddIgnoredActor(*It);
     FHitResult Hit;
@@ -1802,17 +1805,22 @@ void AMartRaccoon::Startle(float Shock) {
     else Stage->Hear(TEXT("GuaSusto"), 3, GetActorLocation(), .35f + .5f * Shock, Voices[h]);
 }
 
-// Channel 0 is the shop, channel 1 the moon, channel 2 the raccoons. Every light but this torch reaches both 0 and 2.
+// Channel 0 is the shop, channel 1 the moon, channel 2 the raccoons. Every light but their torches reaches both 0 and 2.
 void AMartRaccoon::Channels() {
     if (GetWorld()->GetTimeSeconds() < ChannelsAt) return;
     ChannelsAt = GetWorld()->GetTimeSeconds() + 1; // bots, clothes and lamps arrive while the night is running
-    Torch->SetLightingChannels(true, false, false);
-    Spill->SetLightingChannels(true, false, false);
-    Kin->SetLightingChannels(false, false, true);
+    TSet<const ULightComponent*> Torches; // everybody's: a friend's beam a step away burns fur as white as your own does
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) {
+        Torches.Append({It->Torch.Get(), It->Spill.Get(), It->Kin.Get(), It->Glow.Get()});
+        It->Torch->SetLightingChannels(true, false, false);
+        It->Spill->SetLightingChannels(true, false, false);
+        It->Kin->SetLightingChannels(false, false, true);
+    }
     for (TObjectIterator<ULightComponent> L; L; ++L)
-        if (L->GetWorld() == GetWorld() && *L != Torch && *L != Spill && *L != Kin && L->LightingChannels.bChannel0 && !L->LightingChannels.bChannel2) L->SetLightingChannels(true, L->LightingChannels.bChannel1, true);
+        if (L->GetWorld() == GetWorld() && !Torches.Contains(*L) && L->LightingChannels.bChannel0 && !L->LightingChannels.bChannel2) L->SetLightingChannels(true, L->LightingChannels.bChannel1, true);
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) It->ForEachComponent<UPrimitiveComponent>(true, [](UPrimitiveComponent* C) {
-        if (!C->bOnlyOwnerSee && C->LightingChannels.bChannel0) C->SetLightingChannels(false, C->LightingChannels.bChannel1, true);
+        if (C->bOnlyOwnerSee) C->SetLightingChannels(true, false, true);
+        else if (C->LightingChannels.bChannel0) C->SetLightingChannels(false, C->LightingChannels.bChannel1, true);
     });
 }
 
@@ -1823,12 +1831,12 @@ void AMartRaccoon::Fill() {
     const FVector Eye4 = PC->PlayerCameraManager->GetCameraLocation();
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) {
         const bool bSelf = *It == this && !Shown();
-        It->Glow->SetLightingChannels(bSelf, false, !bSelf);
-        if (bSelf) continue;
+        It->Glow->SetLightingChannels(false, false, true);
+        if (bSelf) { It->Glow->SetRelativeLocation(FVector(-4, 0, 22)); It->Glow->SetIntensity(Palm); continue; } // over his own brow, on his paws and nothing else
         const FVector At4 = It->GetActorLocation(), Way = (Eye4 - At4).GetSafeNormal2D();
         It->Glow->SetVisibility(!It->IsHidden());
         It->Glow->SetWorldLocation(At4 + Way * 95 + FVector(-Way.Y, Way.X, 0) * 70 + FVector(0, 0, 85));
-        It->Glow->SetIntensity(Outline * .5f);
+        It->Glow->SetIntensity(Fur);
     }
 }
 
@@ -1870,13 +1878,12 @@ void AMartRaccoon::Shine(float Dt) {
         if (!bHid) Friend = FMath::Min(Friend, float(To.Size2D()));
     }
     const bool bEyes = IsLocallyControlled() && IsPlayerControlled(); // the bots are locally controlled too, on the host
-    if (bEyes) Channels(); // for whoever is looking, friends have a light of their own
-    else if (Friend < 2400) { Gap = FMath::Min(Gap, FMath::Max(120.f, Friend * .75f)); Least = .06f; }
+    if (bEyes) Channels(); // friends have a light of their own
     const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(Least, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
     const float Own4 = bOwn ? Glimmer : 1;
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
     Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left * Own4);
-    Kin->SetIntensity(bCut || !bEyes || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 700), .03f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
+    Kin->SetIntensity(bCut || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 700), .03f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
 }
 
 void AMartRaccoon::Animate(float Dt) {

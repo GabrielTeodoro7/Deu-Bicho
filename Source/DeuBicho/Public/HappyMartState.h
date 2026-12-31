@@ -232,6 +232,7 @@ public:
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
     UFUNCTION(Exec) void Planta(); // testing: fly about the empty store. Only from the title
     UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food
+    UFUNCTION(Exec) void Paz(); // testing: no Fiscal tonight
     UFUNCTION(Exec) void Roteiro(const FString& Nome); // testing: plays Saved/Nome.txt, one "seconds command" a line, counted from now
     UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
     UFUNCTION(Exec) void Presagio(int32 What); // testing: one omen now
@@ -383,6 +384,7 @@ public:
     void Finish(int32 Food);
     void Portend(int32 What);
     void Parade(int32 Which, const FVector& Where, float Yaw);
+    void Doze() { if (HasAuthority()) Mission.Doze(); } // testing
     void Summon(int32 Event) { if (HasAuthority()) Mission.Summon(static_cast<deubicho::EEvent>(Event)); } // testing
     // Between nights, host only.
     void Deal(int32 ToDon);
