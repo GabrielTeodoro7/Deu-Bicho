@@ -48,7 +48,7 @@ Um teste que falha não se afrouxa para passar: explique o número.
 3. Para obrigar a recompilar, grave `Binaries/Win64/UnrealEditor.modules` com `"BuildId": "0"` (o mesmo número de antes não recompila); ao abrir o projeto, aceite "Missing modules". Uns 75 s.
 4. Leia `Saved/Logs/DeuBicho.log`: precisa de `Result: Succeeded` e nenhum erro.
 5. Mudou arte, som, material ou mapa: `py mapa.py` (uns 2 min). Fotos em `Saved/Screenshots/WindowsEditor/mapa_*.png`.
-6. Play. Console: `Noite N`, `Ir X Y`, `Olhar pitch yaw`, `Piloto`, `Filmar`, `Presagio 0-5`, `Mesa comida`, `Cena 0-6`. Olhe o filme ou a foto antes de dizer que ficou bom.
+6. Play. Console: `Noite N`, `Ir X Y`, `Olhar pitch yaw`, `Piloto`, `Filmar`, `Presagio 0-5`, `Susto 1-30` (`Susto 0` lista no log), `Mesa comida`, `Cena 0-6`. Olhe o filme ou a foto antes de dizer que ficou bom.
 7. `py empacotar.py` (3 a 5 min, `Saved/empacotar.log`) gera `Saved/Jogo/Windows/DeuBicho.exe`. Depois `py testar_exe.py` (150 s, mede FPS) e, se mexeu em rede, `py testar_rede.py`.
 8. Commit, push, CI verde, PR #27 atualizada, `DEVELOPMENT_STATE.md` e `NEXT_TASKS.md` atualizados. Deixe o editor em `Noite 1`.
 

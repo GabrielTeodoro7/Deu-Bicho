@@ -762,6 +762,7 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
             if (Act == EFiscalAct::Recover && LastAct != uint8(EFiscalAct::Strike) && !bCaged) A->Once(Clip(TEXT("F_Tropecar")), 1, .08f);
             if (Act == EFiscalAct::Look && V.Hardness == int32(deubicho::EMode::Audit)) Hear(TEXT("ContagemPrateleira"), 0, GuardPos + FVector(0, 0, 150), 1);
             if (Act == EFiscalAct::Look || Act == EFiscalAct::Roam) Idle = FMath::RandBool() ? TEXT("F_Espiar") : TEXT("F_Procurar");
+            if (Act == EFiscalAct::Look && V.Alert == int32(EFiscalState::Search)) { Idle = TEXT("F_Debrucar"); Hear(TEXT("FiscalFareja"), 0, GuardPos + FVector(0, 0, 90), 1); } // where he lost somebody, and at each hiding place: nose to the floor
         }
         const bool bMoving = GuardSpeed > 25 && Act != EFiscalAct::Notice && Act != EFiscalAct::Strike;
         const bool bHauling = Act == EFiscalAct::Drag;
@@ -1301,11 +1302,25 @@ void AMartStage::Fright(const AHappyMartState& State, float Dt) {
     const auto& V = State.View;
     const float T = GetWorld()->GetTimeSeconds();
     const auto* PC = Cast<AMartController>(GetWorld()->GetFirstPlayerController());
-    const auto* Me = PC ? PC->GetPawn<AMartRaccoon>() : nullptr;
+    auto* Me = PC ? PC->GetPawn<AMartRaccoon>() : nullptr;
+    const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
     // What is already on stage goes on.
+    if (Prank != deubicho::EScare::None) {
+        if (!Me || !PC->PlayerCameraManager || V.Outcome || V.Alert == int32(EFiscalState::Chase)) EndPrank();
+        else ShowPrank(*Me, Eye, PC->PlayerCameraManager->GetCameraRotation());
+    }
     if (Acting) {
-        const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
         const float Age = T - PhantomFrom;
+        const FVector There = Phantom->GetComponentLocation();
+        if (Acting == 4 && Me && Age > .4f && (Me->IsRunning() || Apart(There, Me->GetActorLocation()) < 170)) { // he only wanted to see who runs
+            Acting = 5;
+            PhantomEnd = T + .8f;
+            Phantom->SetWorldRotation(FRotator(0, (Eye - There).Rotation().Yaw - 90, 0));
+            if (auto* A = Cast<UMartAnim>(Phantom->GetAnimInstance())) A->Once(Clip(TEXT("F_Perceber")), 1.3f, .06f);
+            Hear(TEXT("FiscalFareja"), 0, There + FVector(0, 0, 170), 1);
+            Me->Startle(1);
+        }
+        if (Acting > 3 && T > PhantomEnd) Omen(3, There, 0); // the lamps dip, and the place is empty
         if (Acting == 2) Phantom->AddWorldOffset(PhantomGo * Dt);
         if (Acting == 3) Phantom->SetVisibility(Age > 1.25f && Age < 1.6f);
         const bool bStared = Acting == 1 && Age > .5f && PC && FVector::DotProduct(PC->GetControlRotation().Vector().GetSafeNormal2D(), (Phantom->GetComponentLocation() - Eye).GetSafeNormal2D()) > .985f;
@@ -1316,8 +1331,24 @@ void AMartStage::Fright(const AHappyMartState& State, float Dt) {
     if (!Me || V.Outcome || !V.Crew.IsValidIndex(PC->GetSlot()) || ShiftAge < AHappyMartState::Opener) return;
     if (Unnerved != V.Night) { Unnerved = V.Night; Nerves.Start(uint32(V.Night * 7919 + PC->GetSlot() * 131 + FMath::Rand()), V.Hardness); }
     const auto& Mine = V.Crew[PC->GetSlot()];
+    const bool bBehindBars = Mine.Status == int32(ECrewStatus::Captured) && Mine.Cell == V.Cage;
+    if (bBehindBars) FreedAt = T;
+    static constexpr int32 Greens = Dock::Named("Hortifrúti"), Tills = Dock::Named("Caixa 07"), Watch4 = Dock::Named("Segurança");
+    const int32 Stands = CellOf(Me->Feet()), Sector = Dock::SectorOf(Stands);
     deubicho::FScareNow N;
-    N.calm = Mine.Status < 2 && Mine.Locker < 0 && V.Alert == 0 && !Acting && !V.Event && PC->GetViewTarget() == Me;
+    N.calm = (Mine.Status < 2 || bBehindBars) && Mine.Locker < 0 && V.Alert == 0 && !Acting && Prank == deubicho::EScare::None && Virus < 0 && !V.Event && PC->GetViewTarget() == Me;
+    N.running = Me->IsRunning();
+    N.hiding = Mine.Locker >= 0 || Mine.bHidden;
+    N.hunted = V.Alert == int32(EFiscalState::Chase);
+    const auto Cue4 = [&](bool bIs, unsigned Bit) { if (bIs) N.at |= Bit; };
+    Cue4(bBehindBars, deubicho::ECue::Caged);
+    Cue4(!bBehindBars && T - FreedAt < 12, deubicho::ECue::Freed);
+    Cue4(Me->GetVelocity().Size2D() > 60, deubicho::ECue::Moving);
+    Cue4(Stands >= 0 && Dock::FFloor{}.Shelf(Stands) >= 0, deubicho::ECue::Shelf);
+    Cue4(Me->bLamp && Me->GetMesh()->bOwnerNoSee && FRotator::NormalizeAxis(PC->GetControlRotation().Pitch) < -28, deubicho::ECue::LowTorch); // bOwnerNoSee: he looks out of his own eyes
+    Cue4(Sector == Greens, deubicho::ECue::Fruit);
+    Cue4(Sector == Tills, deubicho::ECue::Till);
+    Cue4(Sector == Tills || Sector == Watch4, deubicho::ECue::Screen);
     N.dark = !V.bPowered;
     N.fiscal = Apart(GuardPos, Me->GetActorLocation()) / 100;
     N.hour = (V.Hour - 23) / 7;
@@ -1336,6 +1367,7 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
     const auto* PC = Cast<AMartController>(GetWorld()->GetFirstPlayerController());
     auto* Me = PC ? PC->GetPawn<AMartRaccoon>() : nullptr;
     if (!Me || !PC->PlayerCameraManager) return false;
+    if (Prank != EScare::None) EndPrank(); // only when forced from the console
     const FVector Eye = PC->PlayerCameraManager->GetCameraLocation(), Here = Me->GetActorLocation(), Way = PC->GetControlRotation().Vector().GetSafeNormal2D(), Side(-Way.Y, Way.X, 0);
     const auto Clear = [&](const FVector& To) { FHitResult Hit; return !GetWorld()->LineTraceSingleByObjectType(Hit, Eye, To, FCollisionObjectQueryParams(ECC_WorldStatic)); };
     // An open tile he can see, somewhere ahead. -1 when the shelves are in the way.
@@ -1357,6 +1389,37 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
         Phantom->SetVisibility(As != 3);
     };
     const auto Whisper = [&](const FString& Said) { Murmur = Said; MurmurEnd = T + 2.6; };
+    // The front of the closest shelf ahead: where the boxes really begin, and the way from there to his eyes.
+    FVector Out = FVector::ZeroVector, Back = FVector::ZeroVector;
+    const auto Front = [&](float Nearest, float Farthest, float Narrow, float Wide) {
+        int32 Best = -1;
+        for (int32 c = 0; c < Dock::Count; ++c) if (Dock::FFloor{}.Tile(c) == '#' && Dock::Floor(c) == Dock::Floor(CellOf(Me->Feet()))) {
+            const FVector To = At(c) - Eye;
+            const double Ahead = To.GetSafeNormal2D() | Way;
+            if (To.Size2D() > Nearest && To.Size2D() < Farthest && Ahead > Narrow && Ahead < Wide && (Best < 0 || To.Size2D() < FVector::Dist2D(At(Best), Eye))) Best = c;
+        }
+        if (Best < 0) return false;
+        FHitResult Hit;
+        const FVector Mark = At(Best) + FVector(0, 0, 104);
+        Out = GetWorld()->LineTraceSingleByObjectType(Hit, Eye, Mark, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Hit.ImpactPoint : Mark;
+        Back = (Eye - Out).GetSafeNormal();
+        return true;
+    };
+    const auto Begin4 = [&](UStaticMesh* Mesh, float Long) {
+        Prank = What;
+        PrankFrom = T;
+        PrankEnd = T + Long;
+        PrankStep = 0;
+        if (!Mesh) return;
+        if (!PrankToy) PrankToy = Prop(Mesh);
+        PrankToy->SetStaticMesh(Mesh);
+        PrankToy->SetWorldScale3D(FVector(1));
+        PrankToy->SetVisibility(false); // until ShowPrank has put it somewhere
+    };
+    const auto Hum4 = [&](const FVector& Where, float Volume, float Pitch) {
+        if (USoundBase* S = Noise(TEXT("RodaCarrinho"))) PrankHum = UGameplayStatics::SpawnSoundAtLocation(this, S, Where, FRotator::ZeroRotator, Volume, Pitch, 0, Near);
+        return PrankHum != nullptr;
+    };
     float Shock = 0;
     switch (What) {
     case EScare::Peek: {
@@ -1386,15 +1449,7 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
         break;
     }
     case EScare::Shelf: {
-        int32 Best = -1;
-        for (int32 c = 0; c < Dock::Count; ++c) if (Dock::FFloor{}.Tile(c) == '#' && Dock::Floor(c) == Dock::Floor(CellOf(Me->Feet()))) {
-            const FVector To = At(c) - Eye;
-            if (To.Size2D() > 260 && To.Size2D() < 900 && (To.GetSafeNormal2D() | Way) > .78f && (To.GetSafeNormal2D() | Way) < .965f && (Best < 0 || To.Size2D() < FVector::Dist2D(At(Best), Eye))) Best = c;
-        }
-        if (Best < 0 || !Slit[0] || !Slit[1]) return false;
-        FHitResult Hit; // in front of the boxes, so they are really seen
-        const FVector Mark = At(Best) + FVector(0, 0, 104);
-        const FVector Out = GetWorld()->LineTraceSingleByObjectType(Hit, Eye, Mark, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Hit.ImpactPoint : Mark, Back = (Eye - Out).GetSafeNormal();
+        if (!Slit[0] || !Slit[1] || !Front(260, 900, .78f, .965f)) return false;
         for (int32 i = 0; i < 2; ++i) Slit[i]->SetWorldLocationAndRotation(Out + Back * 3 + Side * (i ? 8 : -8), Back.Rotation());
         SlitEnd = T + 2.3f;
         break;
@@ -1431,6 +1486,120 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
     case EScare::Speaker: Hear2D(TEXT("ChamadaErrada"), 0, .6f); Whisper(TEXT("Atenção, clientes: tem um guaxinim na loja. Repito: um guaxinim.")); break;
     case EScare::Psst: Hear(TEXT("Psiu"), 0, Here + Side * (FMath::RandBool() ? 320 : -320), .8f); break;
     case EScare::Neck: Hear(TEXT("ManequimEstala"), 4, Eye - Way * 90, .7f); Shock = .3f; break;
+    case EScare::CartBack: {
+        FHitResult Hit;
+        const FVector From = Here - Way * 60;
+        const float Room = GetWorld()->LineTraceSingleByObjectType(Hit, From, From - Way * 900, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Hit.Distance - 70 : 900;
+        if (Room < 380 || !Cart || !Hum4(From - Way * Room, .9f, .9f)) return false;
+        PrankWay = Way * Room;
+        PrankAt = From - Way * 50; // half a cart from his back
+        Begin4(Cart, 7);
+        break;
+    }
+    case EScare::BentWheel:
+        PrankWay = Side * (FMath::RandBool() ? 430 : -430);
+        if (!Hum4(Here + PrankWay, .8f, 1.25f)) return false;
+        Begin4(nullptr, 7);
+        break;
+    case EScare::Behind: Begin4(nullptr, 7); break;
+    case EScare::Tug:
+    case EScare::Gloves:
+        if (!Paws.IsValidIndex(Me->Hero) || !Paws[Me->Hero] || !Front(60, 330, .7f, 1.1f)) return false;
+        PrankAt = Out;
+        PrankWay = Back.GetSafeNormal2D();
+        if (What == EScare::Gloves) Begin4(nullptr, 2.6f);
+        else {
+            if (Food.IsEmpty()) return false;
+            Begin4(Food[FMath::RandRange(0, Food.Num() - 1)], 1.3f);
+            PrankToy->SetWorldScale3D(FVector(1.9f)); // as the loose ones, see AMartProp
+            Hear(TEXT("ImpSaco"), 2, Out, .9f);
+            Shock = .4f;
+        }
+        break;
+    case EScare::ThirdPaw:
+        if (!Paws.IsValidIndex(Me->Hero) || !Paws[Me->Hero]) return false;
+        Begin4(nullptr, .14f);
+        Shock = .3f;
+        break;
+    case EScare::Mirror: {
+        if (Screens.IsEmpty()) WireScreens();
+        int32 Best = -1;
+        for (int32 i = 0; i < Panes.Num() && i < Screens.Num(); ++i) {
+            const FVector P = Screens[i].GetLocation(), To = P - Eye, Face4 = Screens[i].GetRotation().GetForwardVector();
+            if (FMath::Abs(To.Z) < 300 && To.Size() < 620 && (To.GetSafeNormal() | Face4) < -.35 && (To.GetSafeNormal2D() | Way) > .6 && Clear(P + Face4 * 8) && (Best < 0 || To.Size() < (Screens[Best].GetLocation() - Eye).Size())) Best = i;
+        }
+        if (Best < 0 || !Portrait || !Sitter || !Raccoon) return false;
+        Stuff(Me->Hero);
+        PrankDoll->SetWorldLocationAndRotation(Sitter->GetComponentLocation() + FVector(18, 75, 0), FRotator::ZeroRotator); // in front of him, both towards the lens
+        if (auto* A = Cast<UMartAnim>(PrankDoll->GetAnimInstance())) { A->bAlive = true; A->Loop(Clip(TEXT("Parado")), 1, .01f); }
+        Portrait->ShowOnlyComponent(PrankDoll);
+        Portrait->FOVAngle = 46;
+        PrankPane = Best;
+        Begin4(nullptr, 3.6f);
+        Hear(TEXT("TvLiga"), 0, Screens[Best].GetLocation(), .35f);
+        break;
+    }
+    case EScare::Scale:
+        if (!Front(120, 700, .7f, 1.1f)) return false;
+        if (!PrankText) {
+            PrankText = NewObject<UTextRenderComponent>(this);
+            PrankText->SetupAttachment(RootComponent);
+            PrankText->RegisterComponent();
+            PrankText->SetHorizontalAlignment(EHTA_Center);
+            PrankText->SetVerticalAlignment(EVRTA_TextCenter);
+            PrankText->SetWorldSize(12);
+            PrankText->SetTextRenderColor(FColor(255, 70, 40));
+        }
+        PrankText->SetWorldLocationAndRotation(Out + Back * 5, FRotator(0, Back.Rotation().Yaw, 0));
+        Begin4(nullptr, 4.5f);
+        break;
+    case EScare::Belt: { // the belt of a till, found from the screen on the same model
+        int32 Best = -1;
+        for (int32 i = 0; i < 2 && Best < 0; ++i) {
+            if (Screens.IsEmpty()) WireScreens();
+            for (int32 k = 0; k < Screens.Num(); ++k) {
+                const FVector To = Screens[k].GetLocation() - Eye;
+                if (FMath::Abs(To.Z) < 300 && To.Size2D() < 700 && (To.GetSafeNormal2D() | Way) > .55 && Clear(Screens[k].TransformPositionNoScale(FVector(23, -110, 25))) && (Best < 0 || To.Size2D() < FVector::Dist2D(Screens[Best].GetLocation(), Eye))) Best = k;
+            }
+        }
+        if (Best < 0 || !Wardrobe.IsValidIndex(0) || !Wardrobe[0]) return false;
+        PrankAt = Screens[Best].TransformPositionNoScale(FVector(23, -178, -9));
+        PrankWay = Screens[Best].TransformPositionNoScale(FVector(23, -38, -9)) - PrankAt;
+        Hum4(PrankAt, .3f, .6f);
+        Begin4(Wardrobe[0], 9);
+        break;
+    }
+    case EScare::Padlock: {
+        const FVector Cell4 = At(V.Cage >= 0 ? V.Cage : Dock::Planta::Cage);
+        if (!Shackle || Apart(Cell4, Here) > 1400) return false;
+        PrankAt = Cell4 + FVector(88, 99, 95); // where the door meets the bars, see ShowItems
+        Begin4(Shackle, 7);
+        PrankToy->SetWorldScale3D(FVector(2.2f));
+        Hear(TEXT("GradeBate"), 2, PrankAt, .8f);
+        Hear(TEXT("CorrentePrende"), 0, PrankAt, .9f);
+        Shock = .3f;
+        break;
+    }
+    case EScare::Plush: {
+        if (!Raccoon) return false;
+        FVector Seat4 = Here + Way * 85;
+        if (CellOf(Me->Feet()) == V.Cage) { const FVector Cell4 = At(V.Cage); Seat4 = FVector(FMath::Clamp(Seat4.X, Cell4.X - 66, Cell4.X + 66), FMath::Clamp(Seat4.Y, Cell4.Y - 66, Cell4.Y + 66), 0); } // on his side of the bars
+        Stuff((Me->Hero + FMath::RandRange(1, 3)) % 4);
+        PrankDoll->SetRelativeScale3D(PrankDoll->GetRelativeScale3D() * .45f);
+        PrankDoll->SetWorldLocationAndRotation(FVector(Seat4.X, Seat4.Y, Ground(Here) - 10), FRotator(0, (Here - Seat4).Rotation().Yaw - 90, 0)); // the clip sits on something: this puts the seat on the floor
+        if (auto* A = Cast<UMartAnim>(PrankDoll->GetAnimInstance())) { A->bAlive = false; A->Loop(Clip(Clip(TEXT("Sentado")) ? TEXT("Sentado") : TEXT("FurtivoParado")), 0, .01f); }
+        Begin4(nullptr, 9);
+        Omen(3, Here, 0);
+        BlindFrom = T;
+        BlindEnd = T + .9;
+        break;
+    }
+    case EScare::Waiting: {
+        const int32 c = Spot(350, 1100, .55f);
+        if (c < 0) return false;
+        Enter(4, At(c), (At(c) - Eye).Rotation().Yaw, TEXT("F_Imovel"), 9);
+        break;
+    }
     default: return false;
     }
     if (Shock > 0) {
@@ -1439,6 +1608,141 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
     }
     UE_LOG(LogTemp, Display, TEXT("SUSTO %s"), UTF8_TO_TCHAR(deubicho::ScareTable[int32(What)].name));
     return true;
+}
+
+void AMartStage::Stuff(int32 Who) {
+    if (!PrankDoll) PrankDoll = Monster(Raccoon, 1);
+    for (auto& H : PrankHats) if (H) H->DestroyComponent();
+    PrankHats.Empty();
+    AMartRaccoon::Tailor(PrankDoll, Who, this, &PrankHats);
+    PrankDoll->SetVisibility(false, true); // the cap too
+}
+void AMartStage::Grope(const AMartRaccoon& Me, const FVector& From, const FQuat& Facing, const FVector& Left, const FVector& Right, float Shut, bool bOne) {
+    USkeletalMesh* Own = Paws[Me.Hero];
+    if (!PrankArms) {
+        PrankArms = Monster(Own, 1, true);
+        PrankArms->SetForcedLOD(1);
+        PrankArms->SetCastShadow(false);
+        PrankArms->BoundsScale = 4;
+        PrankArms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    }
+    if (PrankArms->GetSkeletalMeshAsset() != Own) PrankArms->SetSkeletalMesh(Own);
+    static const FVector Neck(0, 4, 84); // the same sums as AMartRaccoon::Peer
+    const double Tall4 = Me.GetMesh()->GetRelativeScale3D().Z;
+    const FQuat Turn = Facing * FRotator(0, -90, 0).Quaternion(); // the model looks along +Y
+    PrankArms->SetWorldScale3D(FVector(Tall4));
+    PrankArms->SetWorldLocationAndRotation(From - Turn.RotateVector(Neck) * Tall4, Turn);
+    if (auto* A = Cast<UMartAnim>(PrankArms->GetAnimInstance())) {
+        A->bPaws = true;
+        A->bLone = bOne;
+        A->Paws[0] = Neck + FVector(-Left.Y, Left.X, Left.Z);
+        A->Paws[1] = Neck + FVector(-Right.Y, Right.X, Right.Z);
+        for (float& C : A->Curl) C = Shut;
+    }
+    PrankArms->SetVisibility(true);
+}
+void AMartStage::EndPrank() {
+    Prank = deubicho::EScare::None;
+    if (PrankToy) PrankToy->SetVisibility(false);
+    if (PrankArms) PrankArms->SetVisibility(false);
+    if (PrankDoll) PrankDoll->SetVisibility(false, true);
+    if (PrankText) PrankText->SetVisibility(false);
+    if (PrankHum) { PrankHum->FadeOut(.25f, 0); PrankHum = nullptr; }
+    if (Portrait) Portrait->FOVAngle = 34;
+    if (Panes.IsValidIndex(PrankPane) && Panes[PrankPane]) Panes[PrankPane]->SetVisibility(Possessed(deubicho::EVirus::RostoNasTVs));
+    PrankPane = -1;
+}
+void AMartStage::ShowPrank(AMartRaccoon& Me, const FVector& Eye, const FRotator& View) {
+    using deubicho::EScare;
+    const float T = GetWorld()->GetTimeSeconds(), Age = T - PrankFrom;
+    const FVector Here = Me.GetActorLocation(), Way = View.Vector();
+    const bool bMoving = Me.GetVelocity().Size2D() > 60;
+    const auto Whisper = [&](const FString& Said) { Murmur = Said; MurmurEnd = T + 2.6; };
+    const auto Once4 = [&](int32 Step4, float When) { if (PrankStep != Step4 || Age < When) return false; ++PrankStep; return true; };
+    const auto Watched = [&](const FVector& Where) { return ((Where - Eye).GetSafeNormal() | Way) > .35 && Apart(Where, Here) < 1200; };
+    const auto Put = [&](const FVector& Where, const FRotator& Turn) { // stands on that point, whatever the middle of its model is
+        const FBoxSphereBounds B = PrankToy->GetStaticMesh()->GetBounds();
+        const FVector Foot = FVector(B.Origin.X, B.Origin.Y, B.Origin.Z - B.BoxExtent.Z) * PrankToy->GetComponentScale();
+        PrankToy->SetWorldLocationAndRotation(Where - Turn.RotateVector(Foot), Turn);
+        PrankToy->SetVisibility(true);
+    };
+    bool bLeft = false; // something of it is still in front of his eyes
+    switch (Prank) {
+    case EScare::CartBack: {
+        const float Gone4 = FMath::Clamp(Age / 3.4f, 0.f, 1.f), Roll4 = 1 - FMath::Square(1 - Gone4);
+        const FVector Where = PrankAt - PrankWay * (1 - Roll4);
+        Put(FVector(Where.X, Where.Y, Ground(Where)), FRotator(0, PrankWay.Rotation().Yaw - 90, 0));
+        if (PrankHum) { PrankHum->SetWorldLocation(Where); PrankHum->SetVolumeMultiplier(FMath::Max(.01f, .9f * (1 - Gone4))); }
+        if (Once4(0, 3.3f)) { Sound(Clang, Where + FVector(0, 0, 60), .5f, .7f); if (Apart(Where, Here) < 260) Me.Startle(.5f); }
+        if (Once4(1, 4.4f)) Whisper(TEXT("Era só o carrinho. Quem empurrou?"));
+        bLeft = Watched(Where);
+        break;
+    }
+    case EScare::BentWheel: // beside him, one aisle over. It walks when he walks
+        if (PrankHum) { PrankHum->SetWorldLocation(Here + PrankWay); PrankHum->SetVolumeMultiplier(bMoving ? .8f : .01f); }
+        break;
+    case EScare::Behind: {
+        const float Beat = Me.IsRunning() ? .27f : .42f;
+        if (bMoving && Age > PrankStep * Beat) { PrankStep = FMath::FloorToInt(Age / Beat) + 1; Hear(TEXT("PassoPiso"), 4, Here - Me.GetVelocity().GetSafeNormal2D() * 210, .9f, .8f); }
+        if (!bMoving && PrankStep > 0) { Along(TEXT("PassoPiso"), 4, Here - Way.GetSafeNormal2D() * 190, Here - Way.GetSafeNormal2D() * 130, 2, .4f, .8f); PrankEnd = 0; } // two more than his own
+        break;
+    }
+    case EScare::Tug: {
+        const float Reach4 = Age < .25f ? FMath::Lerp(2.f, 22.f, Age / .25f) : Age < 1 ? 22 + 2.5f * FMath::Sin(Age * 38) : FMath::Lerp(22.f, -14.f, FMath::Min(1.f, (Age - 1) / .2f));
+        const FVector From = PrankAt - PrankWay * 6 + FVector(0, 0, 14);
+        const FQuat Facing = PrankWay.Rotation().Quaternion();
+        const FVector Paw4(Reach4, 0, -14);
+        Grope(Me, From, Facing, Paw4, Paw4, .8f, true);
+        Put(From + Facing.RotateVector(Paw4 * Me.GetMesh()->GetRelativeScale3D().Z + FVector(9, 0, -9)), FRotator(0, PrankWay.Rotation().Yaw, 0));
+        if (Once4(0, 1)) Hear(TEXT("ImpSaco"), 2, PrankAt, 1, .8f);
+        break;
+    }
+    case EScare::Gloves: {
+        const float Out4 = FMath::Clamp(FMath::Min(Age / .5f, (2.6f - Age) / .25f), 0.f, 1.f);
+        Grope(Me, PrankAt - PrankWay * 6 + FVector(0, 0, 14), PrankWay.Rotation().Quaternion(), FVector(18 * Out4, -9, -14), FVector(18 * Out4, 9, -14), FMath::Clamp((Age - .9f) / .3f, .05f, 1.f), false);
+        if (Once4(0, .9f)) { Hear(TEXT("Plastico"), 3, PrankAt, .8f, 1.3f); Me.Startle(.3f); }
+        break;
+    }
+    case EScare::ThirdPaw: Grope(Me, Eye, View.Quaternion(), FVector(19, 1, -15), FVector(19, 1, -15), .4f, true); break;
+    case EScare::Mirror: {
+        const FVector Glass4 = Screens[PrankPane].GetLocation();
+        if (Age > .5f && ((Glass4 - Eye).GetSafeNormal2D() | Way.GetSafeNormal2D()) < .2) { PrankEnd = 0; break; } // he turned round. There is nobody there
+        if (T > NextFrame) {
+            NextFrame = T + .125;
+            const FVector Booth4 = Sitter->GetComponentLocation(), Lens4 = Booth4 + FVector(0, 330, 165);
+            PrankDoll->SetVisibility(true, true);
+            Portrait->SetWorldLocationAndRotation(Lens4, (Booth4 + FVector(0, 0, 105) - Lens4).Rotation());
+            Portrait->CaptureScene();
+            Panes[PrankPane]->SetVisibility(true);
+        }
+        if (Once4(0, 1.2f)) Hear(TEXT("FiscalFareja"), 0, Here - Way.GetSafeNormal2D() * 90 + FVector(0, 0, 60), .5f);
+        break;
+    }
+    case EScare::Scale: {
+        static const TCHAR* Kilos[] = {TEXT("0,0 kg"), TEXT("62,4 kg"), TEXT("180,0 kg")};
+        if (PrankStep < 3 && Once4(PrankStep, PrankStep * .5f)) { PrankText->SetText(FText::FromString(Kilos[PrankStep - 1])); PrankText->SetVisibility(true); Hear(TEXT("CalcBip"), 0, PrankText->GetComponentLocation(), .6f); }
+        if (Once4(3, 1.6f)) Whisper(TEXT("A balança: 180 quilos. Não tem nada em cima."));
+        break;
+    }
+    case EScare::Belt: {
+        const FVector Where = PrankAt + PrankWay * FMath::Clamp(Age / 5, 0.f, 1.f);
+        Put(Where, FRotator(0, PrankWay.Rotation().Yaw - 90, 0));
+        if (Once4(0, 5)) { if (PrankHum) { PrankHum->FadeOut(.2f, 0); PrankHum = nullptr; } Whisper(Me.Hero == 1 ? TEXT("É o seu boné. Você está de boné.") : TEXT("Um boné. Ninguém perdeu um boné.")); }
+        bLeft = Watched(Where);
+        break;
+    }
+    case EScare::Padlock:
+        Put(PrankAt, FRotator(0, 0, 24 * FMath::Sin(Age * 6) * FMath::Exp(-Age * .5f)));
+        bLeft = Watched(PrankAt);
+        break;
+    case EScare::Plush:
+        if (Once4(0, .7f)) { PrankDoll->SetVisibility(true, true); Hear(TEXT("Baque"), 0, PrankDoll->GetComponentLocation(), .35f, 1.5f); }
+        if (Once4(1, 2.4f)) Whisper(TEXT("Uma pelúcia. Ela não estava aí."));
+        bLeft = Watched(PrankDoll->GetComponentLocation());
+        break;
+    default: break;
+    }
+    if (T > PrankEnd + (bLeft ? 12 : 0)) EndPrank(); // nothing vanishes while he looks at it, up to a point
 }
 
 // Each mode hangs its own things around the store.
@@ -1840,7 +2144,8 @@ void AMartStage::ShowItems(const AHappyMartState& State, float Dt) {
     const auto Solid = V.bDoorClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
     if (DoorWall->GetCollisionEnabled() != Solid) DoorWall->SetCollisionEnabled(Solid);
     const bool bHeld = V.Crew.ContainsByPredicate([&](const FMartMemberView& M) { return M.Status == int32(ECrewStatus::Captured) && M.Cell == V.Cage; });
-    BarsOpen = FMath::FInterpTo(BarsOpen, bHeld ? 0.f : 100.f, Dt, bHeld ? 30 : 3);
+    const bool bAgain = Prank == deubicho::EScare::Padlock; // shut once more, for his eyes only
+    BarsOpen = FMath::FInterpTo(BarsOpen, bHeld || bAgain ? 0.f : 100.f, Dt, bHeld || bAgain ? 30 : 3);
     Bars->SetWorldRotation(FRotator(0, BarsOpen, 0));
 }
 
@@ -2474,6 +2779,7 @@ void AMartController::Evento(int32 Which) {
 }
 void AMartController::Susto(int32 Which) {
 #if !UE_BUILD_SHIPPING
+    if (Which == 0) for (int32 i = 1; i < int32(deubicho::EScare::Count); ++i) UE_LOG(LogTemp, Display, TEXT("SUSTO %d = %s"), i, UTF8_TO_TCHAR(deubicho::ScareTable[i].name));
     if (auto* State = GetWorld()->GetGameState<AHappyMartState>(); State && Stage && Which > 0 && Which < int32(deubicho::EScare::Count)) UE_LOG(LogTemp, Display, TEXT("SUSTO %d %s"), Which, Stage->Frighten(static_cast<deubicho::EScare>(Which), *State) ? TEXT("sim") : TEXT("sem lugar"));
 #endif
 }

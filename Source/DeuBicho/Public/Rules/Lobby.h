@@ -25,7 +25,7 @@ struct FMuster {
 };
 
 // ------------------------------------------------------------------ small talk
-enum class ETopic : std::uint8_t { Any, Long, Horn, Radio, Tumble, Dance, Omen, Ready, Hatch }; // what has just happened
+enum class ETopic : std::uint8_t { Any, Long, Horn, Radio, Tumble, Dance, Omen, Ready, Hatch, Hush, Packed, Both, Bars }; // what has just happened. The last four are inside the store: asking for silence, a locker with somebody in it, two paws on one product, hands on the lock
 struct FTalk { ETopic topic; int who; const char* line; int other; const char* answer; }; // other -1: nobody answers
 inline constexpr FTalk Talks[]={ // 0 Bandit, 1 Chonky, 2 Sneaky, 3 Sparky
   {ETopic::Any,0,"Todo mundo com lanterna?",3,"Depende do que você considera funcionando."},
@@ -58,6 +58,22 @@ inline constexpr FTalk Talks[]={ // 0 Bandit, 1 Chonky, 2 Sneaky, 3 Sparky
   {ETopic::Ready,1,"Só mais uma coisa: eu tô com fome.",0,"É por isso que a gente veio."},
   {ETopic::Hatch,3,"Quem foi que deixou a mochila aberta?",1,"Ela tava com fome."},
   {ETopic::Hatch,0,"Pega só o que precisa.",1,"Preciso de tudo."},
+  {ETopic::Hush,0,"Psiu. Ninguém faz barulho.",2,"Foi você. Eu vi a lata."}, // a can falls between the two lines, see AHappyMartState::Banter
+  {ETopic::Hush,3,"Silêncio total a partir de agora.",0,"Durou bastante."},
+  {ETopic::Hush,2,"Pisa leve, igual eu.",1,"Igual a essa lata?"},
+  {ETopic::Hush,1,"Eu sou muito silencioso.",3,"Anotado. Junto com a lata."},
+  {ETopic::Packed,1,"Chega pra lá que eu entro.",-1,""},
+  {ETopic::Packed,2,"Tá ocupado? Eu espero. Rápido.",-1,""},
+  {ETopic::Packed,0,"Esse armário era o meu plano.",-1,""},
+  {ETopic::Packed,3,"Um armário, um guaxinim. Eu fiz a conta.",-1,""},
+  {ETopic::Both,1,"Eu vi primeiro.",2,"Eu cheirei primeiro."},
+  {ETopic::Both,0,"Esse é meu.",3,"Tem o seu nome? Não tem."},
+  {ETopic::Both,3,"Pode largar. É o último.",1,"Por isso mesmo."},
+  {ETopic::Both,2,"Eu pego, você carrega.",0,"Não é assim que divide."},
+  {ETopic::Bars,3,"Direita afrouxa... ou é esquerda?",1,"Ele tá vindo. Escolhe um lado!"},
+  {ETopic::Bars,0,"Fica calmo. Eu tô calmo. Quem tá tremendo é a grade.",-1,""},
+  {ETopic::Bars,1,"Tô puxando! Tô puxando!",3,"Isso é a parede."},
+  {ETopic::Bars,2,"Já abri pior que essa.",0,"Então abre pior e mais rápido."},
 };
 inline constexpr int TalkCount=int(sizeof(Talks)/sizeof(Talks[0]));
 static_assert(TalkCount<=64);
@@ -68,7 +84,8 @@ struct FSmallTalk {
   unsigned seed=1;
   unsigned Roll(unsigned n) { seed=seed*1664525u+1013904223u; return (seed>>16)%n; }
   // cast: which heroes stand here, one bit each. Returns an index into Talks, or -1. A thing that happened is answered soon, idle talk is rare.
-  int Tick(double dt,std::uint32_t cast,ETopic happened=ETopic::Any) {
+  // first: which of them may be the one to begin.
+  int Tick(double dt,std::uint32_t cast,ETopic happened=ETopic::Any,std::uint32_t first=~0u) {
     waited+=dt; quiet-=dt;
     const bool news=happened!=ETopic::Any;
     if (news ? quiet>9 : quiet>0) return -1;           // still talking about the last thing
@@ -76,7 +93,7 @@ struct FSmallTalk {
     const ETopic topic=news ? happened : waited>90 && Roll(3)==0 ? ETopic::Long : ETopic::Any;
     int fit[TalkCount], n=0;
     for (int pass=0;pass<2 && !n;++pass) {
-      for (int i=0;i<TalkCount;++i) if (Talks[i].topic==topic && (cast>>Talks[i].who&1) && (Talks[i].other<0 || (cast>>Talks[i].other&1)) && !(used>>i&1)) fit[n++]=i;
+      for (int i=0;i<TalkCount;++i) if (Talks[i].topic==topic && (cast&first)>>Talks[i].who&1 && (Talks[i].other<0 || (cast>>Talks[i].other&1)) && !(used>>i&1)) fit[n++]=i;
       if (!n && !pass) for (int i=0;i<TalkCount;++i) if (Talks[i].topic==topic && i!=said) used&=~(std::uint64_t(1)<<i); // heard them all: start over
     }
     if (!n) { if (!news) quiet=10; return -1; }
@@ -91,6 +108,24 @@ private:
   int said=-1;
   ETopic last=ETopic::Any;
   double since=99;
+};
+
+// ------------------------------------------------------------------ inside the store
+// The same talk, much rarer, and never while something real is after them.
+struct FBanter {
+  static constexpr double First=60, Rest=80, After=25, Patience=40; // s: the first one; between two; after a danger; how long the silence waits for one of the others to happen before somebody asks for it
+  double wait=First;
+  // Talk about what is happening now. Returns an index into Talks, or -1.
+  int Step(double dt,bool danger,std::uint32_t first,std::uint32_t cast,ETopic what,FSmallTalk& talk) {
+    talk.Age(dt);
+    wait-=dt;
+    if (danger) { wait=std::max(wait,After); return -1; }
+    if (wait>(what==ETopic::Hush ? -Patience : 0) || what==ETopic::Any) return -1;
+    talk.quiet=0;
+    const int line=talk.Tick(0,cast,what,first);
+    if (line>=0) wait=Rest+talk.Roll(50);
+    return line;
+  }
 };
 
 // ------------------------------------------------------------------ the first sign
