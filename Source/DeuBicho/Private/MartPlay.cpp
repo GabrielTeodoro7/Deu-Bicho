@@ -2811,9 +2811,9 @@ void AMartController::Roteiro(const FString& Nome) {
 #if !UE_BUILD_SHIPPING
     TArray<FString> Lines;
     FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectSavedDir() / (Nome + TEXT(".txt"))));
-    for (const FString& Line : Lines) {
+    for (const FString& Row4 : Lines) {
         FString When, What;
-        if (!Line.Split(TEXT(" "), &When, &What)) continue;
+        if (!Row4.Split(TEXT(" "), &When, &What)) continue;
         FTimerHandle Later;
         GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, What] { ConsoleCommand(What); }), FMath::Max(.01f, FCString::Atof(*When)), false);
     }
