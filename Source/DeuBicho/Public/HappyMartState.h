@@ -232,6 +232,7 @@ public:
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
     UFUNCTION(Exec) void Planta(); // testing: fly about the empty store. Only from the title
     UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food
+    UFUNCTION(Exec) void Roteiro(const FString& Nome); // testing: plays Saved/Nome.txt, one "seconds command" a line, counted from now
     UFUNCTION(Exec) void Piloto(); // testing: the computer plays this raccoon too
     UFUNCTION(Exec) void Presagio(int32 What); // testing: one omen now
     UFUNCTION(Exec) void Bicho(int32 Which); // testing: 1 to 6, one of the new monsters comes in and does everything it knows, three seconds each

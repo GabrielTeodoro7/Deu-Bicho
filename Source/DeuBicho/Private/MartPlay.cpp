@@ -46,6 +46,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ImageUtils.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "InputCoreTypes.h"
@@ -2804,6 +2805,18 @@ void AMartController::Isca() {
 void AMartController::Ir(int32 X, int32 Y) {
 #if !UE_BUILD_SHIPPING
     if (HasAuthority() && GetPawn()) GetPawn()->TeleportTo(AMartStage::At(Dock::Index(X, Y)) + FVector(0, 0, 50), GetPawn()->GetActorRotation(), false, true);
+#endif
+}
+void AMartController::Roteiro(const FString& Nome) {
+#if !UE_BUILD_SHIPPING
+    TArray<FString> Lines;
+    FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectSavedDir() / (Nome + TEXT(".txt"))));
+    for (const FString& Line : Lines) {
+        FString When, What;
+        if (!Line.Split(TEXT(" "), &When, &What)) continue;
+        FTimerHandle Later;
+        GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, What] { ConsoleCommand(What); }), FMath::Max(.01f, FCString::Atof(*When)), false);
+    }
 #endif
 }
 void AMartController::Carrinho(int32 Itens, int32 Patas, float Segundos) {
