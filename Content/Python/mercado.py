@@ -14,7 +14,7 @@ def ler(raiz):
 # nome, andar, celulas, bordas com cortina (celula, 'N' 'S' 'L' 'O'), onde fica o ninho e o giro dele, o que esta escrito na parede
 # ================================================================ TOM: tudo o que clareia ou escurece a loja esta aqui. Mudou um numero, rode py mapa.py: os materiais trocam de nome sozinhos
 # A exposicao, a vinheta e a lanterna sao do jogo (C++). Escureca de um lado so.
-TOM = dict(
+TOM = dict(gasto=1, 
     luar=.95,                                          # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
     luar_predio=1.25,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
     luar_patio=1.5, placas=3.4,                        # asfalto; brilho das placas
@@ -285,6 +285,17 @@ def montar_mercado(importar, material):
     M_ = lambda n: E.load_asset('/Game/Materiais/' + n); velhas = '/Game/Modelos/Mercado/Mercado/Textures'; glb = os.path.join(RAIZ, 'Modelos', 'Mercado.glb'); disco = os.path.join(RAIZ, 'Content', 'Modelos', 'Mercado', 'Mercado', 'StaticMeshes'); feito = max([os.path.getmtime(os.path.join(disco, f)) for f in os.listdir(disco)], default=0) if os.path.isdir(disco) else 0
     if feito < os.path.getmtime(glb) and E.does_directory_exist(velhas): unreal.log('MERCADO texturas velhas apagadas: %s' % E.delete_directory(velhas))      # a importacao troca as malhas e reaproveita a textura que achar
     me = importar('Mercado'); png = max((f for f in os.listdir(os.path.join(RAIZ, 'Modelos')) if f.startswith('MercadoPlacas_') and f.endswith('.png')), key=lambda f: os.path.getmtime(os.path.join(RAIZ, 'Modelos', f)))[:-4]; pm = importar(png, 'png'); loja = importar('Loja'); placa, rot = (next(a for a in l if isinstance(a, unreal.Texture2D) and k in a.get_name()) for l, k in ((pm, png), (loja, 'otulo'))); AMB = 'float3(.55, .74, 1.)*(.75 + .45*saturate(N.z))'
+    gasto = next(a for a in importar('MercadoDesgaste', 'png') if isinstance(a, unreal.Texture2D))      # Art/mercado/desgaste.py: medida, nao cor
+    if gasto.get_editor_property('srgb'): gasto.set_editor_property('srgb', False); gasto.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_MASKS); E.save_loaded_asset(gasto)
+    # Tudo que e da loja passa pela mesma vida: sujeira em mancha, risco que mostra o de baixo, po em cima, umidade perto do chao. Pelo mundo, para duas caixas lado a lado nao sairem iguais.
+    GASTO = '''float3 a = abs(N); float2 u = a.z > .6 ? W.xy : a.x > a.y ? W.yz : W.xz; float4 g = Texture2DSample(T, TSampler, u/410.), f = Texture2DSample(T, TSampler, u/97. + .37); float zc = W.z < -60 ? W.z + 700 : W.z > 790 ? W.z - 850 : W.z; float pe = 1 - smoothstep(0., 34., zc)*1.;
+'''
+    SUJA = '''float cartao = saturate((c.r - c.b*1.9)*9.)*step(c.g, c.r*.86); c *= lerp(1.18, .58, smoothstep(.38, .86, g.r)); c *= lerp(.84, 1.12, f.b); c = lerp(c, c*float3(.60, .50, .40), smoothstep(.62, .92, f.r)*.55);
+c = lerp(c, c*1.7 + .022, saturate(f.g*1.2)*(1 - cartao*.4)*.75); c *= 1 - cartao*.10*(.5 + .5*sin(u.x*4.2)); c *= 1 - .42*pe*(1 - saturate(N.z)*.6); c = lerp(c, dot(c, float3(.35, .5, .15)).xxx*1.15 + .008, saturate(N.z)*.38*smoothstep(.3, .7, g.b));
+'''
+    RELEVO = '''float e = 1.1; float2 v = u/97. + .37; float h0 = Texture2DSample(T, TSampler, v).b - Texture2DSample(T, TSampler, v).g*.8, hx = Texture2DSample(T, TSampler, v + float2(e/97., 0)).b - Texture2DSample(T, TSampler, v + float2(e/97., 0)).g*.8, hy = Texture2DSample(T, TSampler, v + float2(0, e/97.)).b - Texture2DSample(T, TSampler, v + float2(0, e/97.)).g*.8;
+float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 0, 0), VV = a.z > .6 ? float3(0, 1, 0) : float3(0, 0, 1); return normalize(N - (U*(hx - h0) + VV*(hy - h0))*%s);'''
+    def textura(no, y): t = no(unreal.MaterialExpressionTextureObject, y); t.set_editor_property('texture', gasto); t.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_MASKS); return t
     def custom(m, no, cod, tipo, prop, y, **e):
         x = no(unreal.MaterialExpressionCustom, y, -400); l = []
         for q in e: i = unreal.CustomInput(); i.set_editor_property('input_name', q); l.append(i)
@@ -298,7 +309,9 @@ def montar_mercado(importar, material):
         if E.does_asset_exist(p): return E.load_asset(p)
         m = T.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); b, s = no(unreal.MaterialExpressionTextureSample if tex else unreal.MaterialExpressionVertexColor, 0), 'RGB' if tex else ''
         if tex: b.set_editor_property('texture', tex)
-        ML.connect_material_property(b, s, P.MP_BASE_COLOR); r = no(unreal.MaterialExpressionConstant, 500); r.set_editor_property('r', rugo); ML.connect_material_property(r, '', P.MP_ROUGHNESS); custom(m, no, 'return B*(%s*%.2f + %.2f);' % (AMB, TOM['luar'], acesa), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 250, B=(b, s), N=(no(unreal.MaterialExpressionVertexNormalWS, 350), '')); return fecha_(m)
+        m.set_editor_property('tangent_space_normal', False); l = dict(W=(no(unreal.MaterialExpressionWorldPosition, 700), ''), N=(no(unreal.MaterialExpressionVertexNormalWS, 350), ''), T=(textura(no, 900), ''))
+        custom(m, no, GASTO + 'float3 c = B.rgb; ' + SUJA + 'return c;', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, B=(b, s), **l); custom(m, no, GASTO + 'return saturate(%.2f + .30*(g.r - .5) + .22*(f.b - .5) - .18*f.g - .16*pe);' % (rugo+.08), 'CMOT_FLOAT1', P.MP_ROUGHNESS, 500, **l); custom(m, no, GASTO + RELEVO % '.55', 'CMOT_FLOAT3', P.MP_NORMAL, 800, **l)
+        custom(m, no, 'return B*(%s*%.2f + %.2f);' % (AMB, TOM['luar'], acesa), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 250, B=(b, s), N=l['N']); return fecha_(m)
     mats = {'cor': ambiente('M_ME_Cor', None, .5), 'rotulo': ambiente('M_ME_Rotulo2', rot, .4, .25), 'placa': ambiente('M_ME_Placa_' + png[-8:], placa, .5, TOM['placas']), 'luz': M_('M_HM_Luz')}; [(m.set_editor_property('used_with_instanced_static_meshes', True), ML.recompile_material(m), E.save_loaded_asset(m)) for m in mats.values() if not m.get_editor_property('used_with_instanced_static_meshes')]; S = {a.get_name().replace('SM_', ''): a for a in loja if isinstance(a, unreal.StaticMesh)}; troca = {'M_HM_Cor': mats['cor'], 'M_HM_Rotulo': mats['rotulo'], 'M_HM_Placa': ambiente('M_ME_PlacaLoja', next(a for a in loja if isinstance(a, unreal.Texture2D) and 'laca' in a.get_name()), .5, TOM['placas']*.7)}
     for a in me:
         if not isinstance(a, unreal.StaticMesh): continue
@@ -331,16 +344,17 @@ if (a.z > .5) {
 }
 return c*v;'''
     def predio():                                      # ladrilho de 1 m pelo mundo, junta escura, umidade em mancha; a cor vem de cada setor
-        p = '/Game/Materiais/M_ME_Predio4' + versao
+        p = '/Game/Materiais/M_ME_Predio5' + versao
         if E.does_asset_exist(p): return E.load_asset(p)
-        m = T.create_asset('M_ME_Predio4' + versao, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); w = no(unreal.MaterialExpressionWorldPosition, 0); c = no(unreal.MaterialExpressionVectorParameter, 200); c.set_editor_property('parameter_name', 'Tinta'); c.set_editor_property('default_value', unreal.LinearColor(.05, .055, .06, 1)); n = no(unreal.MaterialExpressionVertexNormalWS, 400); r = no(unreal.MaterialExpressionNoise, 600)
+        m = T.create_asset('M_ME_Predio5' + versao, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); w = no(unreal.MaterialExpressionWorldPosition, 0); c = no(unreal.MaterialExpressionVectorParameter, 200); c.set_editor_property('parameter_name', 'Tinta'); c.set_editor_property('default_value', unreal.LinearColor(.05, .055, .06, 1)); n = no(unreal.MaterialExpressionVertexNormalWS, 400); r = no(unreal.MaterialExpressionNoise, 600)
         for k, v in (('scale', .004), ('levels', 3), ('output_min', .0), ('output_max', 1.), ('turbulence', False)): r.set_editor_property(k, v)
         def conta(cod, tipo, prop, y, **e):
             x = no(unreal.MaterialExpressionCustom, y, -400); l = []
             for q in e: i = unreal.CustomInput(); i.set_editor_property('input_name', q); l.append(i)
             x.set_editor_property('inputs', l); x.set_editor_property('output_type', getattr(unreal.CustomMaterialOutputType, tipo)); x.set_editor_property('code', cod); [ML.connect_material_expressions(a, '', x, q) for q, a in e.items()]
             if not ML.connect_material_property(x, '', prop): unreal.log_warning('MERCADO material %s' % prop)
-        conta(LADRILHO, 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=w, N=n, C=c, R=r); conta('return N.z > .5 ? lerp(.62, .20, smoothstep(.56, .92, R)) : .85;', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 400, N=n, R=r)
+        m.set_editor_property('tangent_space_normal', False); t4 = textura(no, 1000); meio = 'float4 g = Texture2DSample(T, TSampler, (a.z > .5 ? W.xy : a.x > .5 ? W.yz : W.xz)/520.), f = Texture2DSample(T, TSampler, (a.z > .5 ? W.xy : a.x > .5 ? W.yz : W.xz)/143. + .61); v *= lerp(1.16, .52, smoothstep(.40, .88, g.r))*lerp(.88, 1.10, f.b); v *= 1 - .45*smoothstep(.70, .95, f.r); v = lerp(v, v*1.8 + .1, f.g*.55); if (a.z < .5) v *= lerp(.50, 1., smoothstep(0., 42., z)); '
+        conta(LADRILHO.replace('return c*v;', meio + 'return c*v;'), 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, W=w, N=n, C=c, R=r, T=t4); conta(GASTO + 'return saturate(N.z > .5 ? lerp(.64, .16, smoothstep(.50, .90, R)) + .22*(f.b - .5) + .24*(g.r - .5) : .80 + .25*(g.r - .5) - .2*pe);', 'CMOT_FLOAT1', P.MP_ROUGHNESS, 400, N=n, R=r, W=w, T=t4); conta(GASTO + RELEVO % '.38', 'CMOT_FLOAT3', P.MP_NORMAL, 1200, N=n, W=w, T=t4)
         custom(m, no, LADRILHO.replace('return c*v', 'return c*v*%s*%.2f' % (AMB, TOM['luar_predio'])), 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 800, W=(w, ''), N=(n, ''), C=(c, ''), R=(r, '')); return fecha_(m)
     base = predio()
     def tinta(n, cor):
