@@ -52,7 +52,8 @@ static FAutoConsoleVariableRef CVarFur(TEXT("deu.Pelo"), PeltLight, TEXT("Luz qu
 static FAutoConsoleVariableRef CVarPalm(TEXT("deu.Palma"), PawLight, TEXT("Luz das proprias patas em primeira pessoa."));
 static FAutoConsoleVariableRef CVarBright(TEXT("deu.Claro"), Bright, TEXT("Terceira pessoa: exposicao a mais."));
 static bool Shown() { return Outside >= 0 || Behind != 0; } // whoever plays sees his own body
-static int32 Whom = -1, TryFault = -1;
+static int32 Whom = -1, TryFault = -1, TryLamp = -1;
+static FAutoConsoleVariableRef CVarTryLamp(TEXT("deu.Lanterna"), TryLamp, TEXT("Teste: as lanternas: -1 normal, 0 apagadas, 1 acesas."));
 static FAutoConsoleVariableRef CVarTryFault(TEXT("deu.Falha"), TryFault, TEXT("Teste: a lanterna falha agora: 0 pisca, 1 enfraquece, 2 morre e leva um tapa."));
 static FAutoConsoleVariableRef CVarWhom(TEXT("deu.Quem"), Whom, TEXT("Teste: com deu.Fora, a camera acompanha este heroi (0 a 3)."));
 static FAutoConsoleVariableRef CVarTryFear(TEXT("deu.Medo"), TryFear, TEXT("Teste: medo de 0 a 1."));
@@ -898,7 +899,7 @@ AMartRaccoon::AMartRaccoon(const FObjectInitializer& Init) : Super(Init.SetDefau
     Torch->SetOuterConeAngle(17);
     Torch->SetLightColor(FLinearColor(1, .88f, .70f));
     Torch->SetSourceRadius(2);
-    Torch->SetSpecularScale(.35f); // or the lens shows as a white disc in every pane and wet tile
+    Torch->SetSpecularScale(.18f); // or the lens shows as a white disc in every pane and wet tile
     Torch->SetVolumetricScatteringIntensity(1.5f);
     Torch->SetVisibility(false);
     Kin = CreateDefaultSubobject<USpotLightComponent>(TEXT("Kin"));
@@ -1356,7 +1357,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     Glow->SetVisibility(true);
     Glow->SetLightingChannels(false, true, false); // the moon's: only his own paws and the bar of his cart are on it indoors
     Glow->SetWorldLocation(Camera->GetComponentLocation() + Camera->GetComponentQuat().RotateVector(FVector(-3, 0, 13)));
-    Glow->SetIntensity(PawLight); // a hand's width of it, so that his own fist is never a black hole. At a metre it is nothing
+    Glow->SetIntensity(PawLight * (Torch->IsVisible() ? 1.f : FMath::Lerp(.3f, 1.f, AMartStage::Find(GetWorld()) ? AMartStage::Find(GetWorld())->Supplied() : 1.f))); // a hand's width of it, so that his own fist is never a black hole. At a metre it is nothing
 
     // His own two arms. Centimetres of a raccoon of one metre, from the eyes: forward, right, up.
     const bool bArms = Hands->GetSkeletalMeshAsset() && Hands->GetBoneIndex(TEXT("bracoE")) != INDEX_NONE;
@@ -1856,7 +1857,7 @@ void AMartRaccoon::Fill() {
 void AMartRaccoon::Shine(float Dt) {
     const auto* Me = Self();
     const auto* Tonight = GetWorld()->GetGameState<AHappyMartState>();
-    const bool bOn = bLamp && (Me ? !(Tonight && Tonight->View.bDead) && (Upright(Me->Status) || Down(Me->Status)) : Sit == 1) && !IsHidden() && !Stage->bFilming;
+    const bool bOn = (TryLamp >= 0 ? TryLamp > 0 : bLamp) && (Me ? !(Tonight && Tonight->View.bDead) && (Upright(Me->Status) || Down(Me->Status)) : Sit == 1) && !IsHidden() && !Stage->bFilming;
     if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn, true);
     Held->SetVisibility(bOn && !Climbing() && !Pushing() && !IsHidden(), true);
     if (!bOn) { Squeeze = 0; return; }
@@ -1872,7 +1873,7 @@ void AMartRaccoon::Shine(float Dt) {
     } else Held->SetWorldRotation(Aim + FRotator(0, -90, 0));
     Torch->SetInnerConeAngle(FMath::Lerp(3.f, 2.f, Squeeze));
     Torch->SetOuterConeAngle(FMath::Lerp(21.f, 8.f, Squeeze));
-    Torch->SetAttenuationRadius(FMath::Lerp(2000.f, 4000.f, Squeeze));
+    Torch->SetAttenuationRadius(FMath::Lerp(3200.f, 4600.f, Squeeze));
     const bool bFlat = Me && Down(Me->Status);
     const bool bOwn = FistMesh->GetStaticMesh() && (Paw->IsVisible() || bTucked) && GetWorld()->GetTimeSeconds() - PeerAt < .2; // seen from inside: the light comes out of the lens he is holding
     if (bOwn) Torch->SetWorldLocationAndRotation(LensAt + Aim.Vector() * 3, Aim + Wobble);
@@ -1881,9 +1882,10 @@ void AMartRaccoon::Shine(float Dt) {
     const float N = FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 11), Clock2 = GetWorld()->GetTimeSeconds();
     const bool bCut = IsLocallyControlled() && IsPlayerControlled() && ((Clock2 > Stage->BlindFrom && Clock2 < Stage->BlindEnd) || (Clock2 > Stage->BlindEnd + .35 && Clock2 < Stage->BlindEnd + .6)); // dark, him, dark, nothing
     const bool bDying = Tonight && Tonight->View.Event == uint8(deubicho::EEvent::TorchesOut) && Tonight->View.EventPhase == uint8(deubicho::EPhase::Omen);
-    FHitResult Wall; // the iris closes on what is under his nose
-    const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
-    float Gap = bNear ? Wall.Distance : 520, Least = .02f, Friend = 2400;
+    constexpr float Reach5 = 1500; // the iris closes on what is under his nose, and the lens gathers the beam on what is far
+    FHitResult Wall;
+    const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * Reach5, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
+    float Gap = bNear ? Wall.Distance : Reach5, Least = .0015f, Friend = 2400;
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) {
         FHitResult Between;
@@ -1892,10 +1894,11 @@ void AMartRaccoon::Shine(float Dt) {
     }
     const bool bEyes = IsLocallyControlled() && IsPlayerControlled(); // the bots are locally controlled too, on the host
     if (bEyes) Channels(); // friends have a light of their own
-    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(Least, FMath::Square(Gap / 520)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
+    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(Least, Gap < 520 ? FMath::Square(Gap / 520) * FMath::Lerp(.3f, 1.f, Gap / 520) : FMath::Pow(Gap / 520, 1.35f)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
     const float Own4 = bOwn ? Glimmer : 1;
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
-    Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * Left * Own4);
+    Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * FMath::Min(1.f, Left * 2) * Own4);
+    Torch->SetVolumetricScatteringIntensity(1.5f / FMath::Max(1.f, Left)); // the far beam, not a wall of fog in front of his nose
     Kin->SetIntensity(bCut || Friend >= 2400 ? 0 : Beam * Own4 * FMath::Clamp(FMath::Square(Friend / 850), .004f, 1.f) * FMath::Min(1.f, Left / FMath::Max(.01f, Iris))); // grows with the square: as bright at one metre as at five
 }
 

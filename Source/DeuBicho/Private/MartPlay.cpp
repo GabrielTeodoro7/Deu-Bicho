@@ -27,6 +27,9 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Components/LocalFogVolumeComponent.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "UObject/ConstructorHelpers.h"
@@ -609,6 +612,9 @@ void AMartStage::BeginPlay() {
     for (TActorIterator<AActor> It(GetWorld()); It; ++It) {
         if (auto* L = It->FindComponentByClass<UPointLightComponent>(); L && !It->IsA<APawn>() && L->CastShadows) Casters.Add(L);
         if (It->ActorHasTag(TEXT("Rede"))) Mains.Add(*It);
+        if (auto* L = It->FindComponentByClass<ULightComponent>(); L && It->ActorHasTag(TEXT("Marco")) && !L->LightingChannels.bChannel1 && It->GetActorLocation().Y < 8500) Landmarks.Add({L, L->Intensity, FLinearColor(L->LightColor), It->ActorHasTag(TEXT("Falha")) ? .45f : It->ActorHasTag(TEXT("Luar")) ? .4f : 0.f, It->ActorHasTag(TEXT("Falha"))});
+        if (auto* L = It->FindComponentByClass<ULightComponent>(); L && It->ActorHasTag(TEXT("Bateria"))) Landmarks.Add({L, L->Intensity, FLinearColor(L->LightColor), 1.f, false, 0.f});
+        if (auto* F = It->FindComponentByClass<ULocalFogVolumeComponent>(); F && It->ActorHasTag(TEXT("Bruma"))) Mists.Emplace(F, F->FogEmissive);
         if (It->ActorHasTag(TEXT("TituloLuz"))) Neon.Add(*It);
         for (int32 i = 0; i < 4; ++i) if (It->ActorHasTag(FName(*FString::Printf(TEXT("Heroi%d"), i)))) Stars[i] = *It;
         if (It->ActorHasTag(TEXT("TituloLanterna"))) { Beam = *It; BeamAt = It->GetActorRotation(); }
@@ -661,6 +667,26 @@ void AMartStage::OpenFront(float How) {
     for (int32 i = 0; i < 2; ++i) if (Leaf[i]) Leaf[i]->SetActorLocation(LeafAt[i] + Leaf[i]->GetActorForwardVector() * (i ? 88 : -88) * How); // each leaf slides along its own width
 }
 
+// The current goes and the store goes with it: lamps, fridges, signs, the glow of the walls and of the mist. What is left is one red battery lamp in some of the
+// sectors, and the torch. It comes back in jerks. In the yard, before the doors lock, the place still looks open.
+static int32 TryPower = -1;
+static FAutoConsoleVariableRef CVarTryPower(TEXT("deu.Energia"), TryPower, TEXT("Teste: so a luz da loja, as regras nao mudam: -1 normal, 0 sem energia, 1 com energia."));
+bool AMartStage::Powered(const FMartView& V) const { return TryPower >= 0 ? TryPower > 0 : V.bPowered; }
+void AMartStage::Supply(const AHappyMartState& State, float Dt) {
+    const bool bOn = Powered(State.View) || (TryPower < 0 && State.View.bWaiting);
+    Current = FMath::FInterpConstantTo(Current, bOn ? 1.f : 0.f, Dt, bOn ? .9f : 2.6f);
+    const float T = GetWorld()->GetTimeSeconds(), Jerk = Soft() || Current <= 0 || Current >= 1 ? Current : Current * (FMath::Frac(T * 9.3f) < .5f ? .25f : 1.f);
+    if (!Mains4) Mains4 = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materiais/MPC_Loja.MPC_Loja"));
+    if (Mains4) UKismetMaterialLibrary::SetScalarParameterValue(this, Mains4, TEXT("Energia"), Jerk);
+    for (auto& L : Landmarks) if (auto* Lamp = L.Lamp.Get()) {
+        Lamp->SetIntensity(L.Force * FMath::Lerp(L.Left, L.On, Jerk));
+        if (L.bRed) Lamp->SetLightColor(FMath::Lerp(FLinearColor(1, .07f, .03f), L.Tone, Jerk));
+        const bool bSeen = L.On > 0 ? L.Left > 0 || Jerk > .01f : Jerk < .99f;
+        if (Lamp->IsVisible() != bSeen) Lamp->SetVisibility(bSeen);
+    }
+    for (auto& M : Mists) if (auto* Fog = M.Key.Get()) Fog->SetFogEmissive(M.Value * FMath::Lerp(.04f, 1.f, Jerk));
+}
+
 void AMartStage::Tick(float Dt) {
     Super::Tick(Dt);
     Economise(Dt);
@@ -672,6 +698,7 @@ void AMartStage::Tick(float Dt) {
     if (Aged != State->View.Night) { Age(State->View.Night); Etch(State->View.Scars); }
     Hurt = FMath::Max(0.f, Hurt - Dt * .9f);
     Mix(*State, Dt);
+    Supply(*State, Dt);
     ShowGuard(*State, Dt);
     Trick(*State);
     ShowEvent(*State, Dt);
@@ -726,7 +753,7 @@ void AMartStage::ShowLockers(const AHappyMartState& State, float Dt) {
     }
 }
 
-constexpr float FaceGlow = 3200;
+constexpr float FaceGlow = 1500;
 void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
     const auto& V = State.View;
     const FVector Goal = World(V.GuardAt.X, V.GuardAt.Y);
@@ -842,7 +869,7 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
         const bool bNear = Lamp.Z > GuardPos.Z - 50 && Lamp.Z < GuardPos.Z + 840 && FVector::DistSquared2D(Lamp, GuardPos) < FMath::Square(620);
         const float Mine = FMath::Frac(FMath::Abs(Mains[i]->GetActorLocation().X * .0137f + Mains[i]->GetActorLocation().Y * .0071f)); // tubes wake one by one, blinking
         const bool bWaking = T < LitAt + .3f + Mine * 1.6f, bDying = V.bFading && FMath::PerlinNoise1D(T * 13 * Pulse + Mine * 90) > -.05f;
-        const bool bOff = !V.bPowered || V.bDip || bDying || (bWaking && (T < LitAt + Mine * 1.6f || (!Soft() && FMath::Frac(T * 11) < .5f))) || (T < DimEnd && FVector::DistSquared2D(Mains[i]->GetActorLocation(), DimAt) < FMath::Square(760)) || (bNear && FMath::PerlinNoise1D(T * 9 * Pulse + FMath::RoundToInt(Mains[i]->GetActorLocation().X) * .37f) > .08f);
+        const bool bOff = !Powered(V) || V.bDip || bDying || (bWaking && (T < LitAt + Mine * 1.6f || (!Soft() && FMath::Frac(T * 11) < .5f))) || (T < DimEnd && FVector::DistSquared2D(Mains[i]->GetActorLocation(), DimAt) < FMath::Square(760)) || (bNear && FMath::PerlinNoise1D(T * 9 * Pulse + FMath::RoundToInt(Mains[i]->GetActorLocation().X) * .37f) > .08f);
         // Where he lost somebody the aisle goes dark one tube after another, each once: the rules only ever raise Gloom while he hunts.
         const int32 Over = V.GloomAt >= 0 && Lamp.Z > GloomZ - 50 && Lamp.Z < GloomZ + 840 ? Dock::CellAt(float(Lamp.X), float(Lamp.Y), GloomZ + 20) : -1;
         const bool bGloom = Over >= 0 && deubicho::HappyMart::Gloom(Over, V.GloomAt, V.Gloom, Players, 4) > .2f + .7f * Mine;
@@ -3796,7 +3823,7 @@ void AMartHUD::DrawHUD() {
     const auto Enter = [&](const FString& What, const FString& Much, bool bLoud = false) { Lines.Add({What, Much, bLoud}); };
     const auto& Shift4 = deubicho::ModeTable[FMath::Clamp(V.Hardness, 0, deubicho::Modes - 1)];
     Enter(TEXT("noite"), FString::FromInt(V.Night));
-    Enter(TEXT("turno"), FString(UTF8_TO_TCHAR(Shift4.name)).ToLower());
+    Enter(TEXT("turno"), FText::FromString(UTF8_TO_TCHAR(Shift4.name)).ToLower().ToString()); // FString leaves the accents in capitals
     if (Me.Tosses > 0) Enter(TEXT("arremessos"), FString::FromInt(Me.Tosses));
     if (V.Fined > 0) Enter(TEXT("multa"), FString::Printf(TEXT("-%d"), V.Fined), true);
     if (const auto C = UMartSave::Open(V.Book); C.debt > 0) Enter(TEXT("dívida"), FString::FromInt(C.debt), true);

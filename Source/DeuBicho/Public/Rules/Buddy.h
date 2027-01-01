@@ -280,7 +280,7 @@ private:
     const double fear=Trait().fear;
     const bool chased=Aware(fiscal,100) && fiscal.angry && (line || gap<fear);
     const bool spotted=Aware(fiscal,40) && line && gap<fear;
-    if (!chased && !spotted && Aware(blind,60) && blind.angry && Walker::Gap(here,blind.at)<700 && now-stoodAt<180) {
+    if (!chased && !spotted && Aware(blind,60) && blind.angry && Walker::Gap(here,blind.at)<700 && now-stoodAt<120) { // six seconds without breathing, and then he creeps away
       Set(EBuddyTask::Freeze,Sidestep(g,floor));
       return true;
     }

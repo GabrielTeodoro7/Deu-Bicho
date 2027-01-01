@@ -76,6 +76,8 @@ def montar():
     patas = [pe_(importar('Pata' + n, ossos=ossos)) for n in QUATRO]; [cores('Pata' + n, m) for n, m in zip(QUATRO, patas)]
     tex = {a.get_name(): a for a in loja if isinstance(a, unreal.Texture2D)}; unreal.log('TEXTURAS %s' % sorted(tex))
     ach = lambda s: next(t for n, t in tex.items() if s in n)
+    if not E.does_asset_exist('/Game/Materiais/MPC_Loja'):
+        q = T.create_asset('MPC_Loja', '/Game/Materiais', unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew()); z = unreal.CollectionScalarParameter(); z.set_editor_property('parameter_name', 'Energia'); z.set_editor_property('default_value', 1.); q.set_editor_property('scalar_parameters', [z]); E.save_loaded_asset(q)
     mats = {'cor': material('M_HM_Cor', None, .55), 'rotulo': material('M_HM_Rotulo', ach('Rotulo'), .38), 'placa': material('M_HM_Placa', ach('Placa'), .5, .6), 'luz': material('M_HM_Luz', None, .5, 14)}
     pele = material('M_Pele', None, .5); mpiso = material('M_HM_PisoMolhado', None, .3, molhado=True); poca = material('M_HM_Sangue', (.03, .0015, .002), .06); par = material('M_HM_Parede', (.045, .05, .055), .75); teto = material('M_HM_Teto', (.012, .013, .016), .85); viga = material('M_HM_Viga', (.03, .032, .036), .5); noite = material('M_HM_Janela', (.05, .13, .3), .2, 1.2)
     pelo = E.load_asset('/Game/Materiais/M_Equipe') if E.does_asset_exist('/Game/Materiais/M_Equipe') else None

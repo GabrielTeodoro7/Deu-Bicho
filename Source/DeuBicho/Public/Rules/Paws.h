@@ -152,7 +152,7 @@ private:
       if (k<4 || k>5) l.at.z+=.7f*std::exp(-7*(t-(k ? At[k-1] : 0)));           // a nod for each
       break; }
     case EPaw::Drum: // little finger to index, over and over
-      r.at={20,9.5f,-10}; r.turn={4,72,166}; Close(r,PawGrips[1]);
+      r.at={19,16,-15}; r.turn={4,72,166}; Close(r,PawGrips[1]);
       for (int i=0;i<4;++i) { const float a=std::sin(t*14+i*1.15f); r.curl[i]-=.42f*std::max(0.f,a)*Go(.25f,.6f,t)*(1-Go(2.3f,2.6f,t)); }
       break;
     case EPaw::Cap: { // up to the peak, two tugs

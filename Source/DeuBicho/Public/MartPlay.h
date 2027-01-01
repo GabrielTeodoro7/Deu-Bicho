@@ -176,8 +176,16 @@ private:
     UPROPERTY() TObjectPtr<UAudioComponent> Tune; // the trainee sings
     int32 Dressed = -1;
     float LitAt = 0, DarkSince = 0;
+    struct FLandmark { TWeakObjectPtr<class ULightComponent> Lamp; float Force = 0; FLinearColor Tone; float Left = 0; bool bRed = false; float On = 1; }; // Left and On: how much of it burns without and with power. bRed: the emergency battery
+    TArray<FLandmark> Landmarks;
+    TArray<TPair<TWeakObjectPtr<class ULocalFogVolumeComponent>, FLinearColor>> Mists;
+    UPROPERTY() TObjectPtr<class UMaterialParameterCollection> Mains4; // MPC_Loja: what every material of the store reads
+    float Current = 1; // 1 the store is on, 0 it is not
+    void Supply(const AHappyMartState& State, float Dt);
+    bool Powered(const struct FMartView& V) const;
     void Dress(int32 Hardness);
 public:
+    float Supplied() const { return Current; } // 1 the store is on, 0 it is not
     bool Soft() const; // the player asked for few flashes
     float EndAge = 0; // since the night was over
     float ShiftAge = 0; // since this shift opened here

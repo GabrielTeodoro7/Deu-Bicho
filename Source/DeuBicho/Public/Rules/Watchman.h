@@ -5,7 +5,7 @@
 namespace deubicho {
 struct Watchman : Beast {
   static constexpr int Fix=24,Chase=160,Breath=240; // 1.2 s in the beam before the whistle, 8 s after somebody, 12 s of peace
-  static constexpr double Range=900,Half=.36,Pace=130,Run=235,Reach=110;
+  static constexpr double Range=900,Half=.38,Pace=150,Run=235,Reach=110;
   static constexpr int Where[]={Dock::Named("Segurança"),Dock::Named("Passarela oeste"),Dock::Named("Caixa 07"),Dock::Named("Bebidas"),Dock::Named("Passarela sul")};
   void Tick(BeastWorld& w) {
     if (act==EBeastAct::Rest) { if (--timer<=0) Begin(EBeastAct::Roam,0); return; }
