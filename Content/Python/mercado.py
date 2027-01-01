@@ -24,7 +24,7 @@ TOM = dict(gasto=6, subsolo=2.4,
     nevoa=(.70, (.030, .042, .055)),                   # densidade de cada bolha de 22 m e a cor que ela mesma emite: o fundo fica mais claro que o vulto
     poste=(11000, 1900, 58), lua=32000, marquise=4200, fachada=3000, recorte=2400)
 # marco = o que se reconhece de longe e nao apaga com a energia: forca, alcance em cm, altura
-MARCOS = {'Planeta Ervilha': (2300, 1050, 1.8), 'Padaria': (3600, 1150, 2.4), 'Hortifrúti': (1500, 900, 3.4), 'Câmara fria': (3400, 1350, 4.6), 'Fliperama': (3000, 1200, 3.6), 'Sala do Fiscal': (2800, 1300, 4.0), 'Segurança': (1300, 850, 2.2), 'Gerador': (2400, 1100, 2.8), 'Caixa 07': (4200, 1500, 4.4), 'Bebidas': (3400, 1350, 2.2), 'Mirante': (1100, 900, 2.6)}
+MARCOS = {'Planeta Ervilha': (1100, 800, 1.8), 'Padaria': (3600, 1150, 2.4), 'Hortifrúti': (1500, 900, 3.4), 'Câmara fria': (3400, 1350, 4.6), 'Fliperama': (3000, 1200, 3.6), 'Sala do Fiscal': (2800, 1300, 4.0), 'Segurança': (1300, 850, 2.2), 'Gerador': (2400, 1100, 2.8), 'Caixa 07': (4200, 1500, 4.4), 'Bebidas': (3400, 1350, 2.2), 'Mirante': (1100, 900, 2.6)}
 # ================================================================
 FACHADA, RUA = 74., 76.6                               # face da loja para o estacionamento; daqui para fora chove
 DOCA = (8.3, 11.7, .85, 3.9)                           # vao no muro norte onde o caminhao encosta de re: x, x, z, z
@@ -162,7 +162,7 @@ class Plano:
             if tp == 'ice': s.peca('IlhaGelo', cx, cy, z, 90 if w > d else 0, w, d, (2, 4))
             for t, n, b, g in (('oven', 'Forno', (4, 4), -90), ('plant', 'PlantaGrande', (4, 2), 0), ('planet', 'Pedestal', (8, 8), 0), ('returns', 'Devolucao', (8, 4), 0), ('monitor', 'Monitores', (8, 4), 0), ('fan', 'Ventilador', (6, 4), 0 if i % 2 else 180), ('tank', 'Tanque', (4, 4), 0)):
                 if tp == t: s.peca(n, cx, cy, z, g, w, d, b)
-            if tp == 'car': s.peca('Carro%d' % (i % 3), o_[i][0], cy, z, 180*(i % 2)); w > 3 and s.peca('Carrinho', x0*C+.45 if o_[i][0] > cx else x1*C-.45, cy+(1.4 if i % 2 else -1.2), z, 15*(i % 3)-15)
+            if tp == 'car': s.peca('Carro%d' % (i % 3), o_[i][0], cy, z, 180*(i % 2)); w > 3 and s.peca('CarrinhoGasto', x0*C+.45 if o_[i][0] > cx else x1*C-.45, cy+(1.4 if i % 2 else -1.2), z, 15*(i % 3)-15)
             if tp == 'van': s.van = (cx, cy)
             if s.t(f, *cel[0]) != 'H' or tp in ('shelf', 'soda'):
                 for x, y, X, Y in s.retangulos(q for q in cel if s.t(f, *q) == '#'): s.cubo('', (x*C, y*C, z), (X*C, Y*C, z+baixo.get(tp, 3.4)), 'Movel', False)
@@ -222,13 +222,13 @@ class Plano:
                             if k % 7 == 3 and nome != 'Pilastra': s.peca('Aviso%02d' % avisos[k//7 % len(avisos)], px, py, z+(3.05 if nome == 'Estante' else 2.55 if nome in ('Armarios', 'Ferramentas', 'Pranchetas', 'Extintor', 'Disjuntores') else 1.62 if nome else .75), g)
                             if f == 0 and k % 11 == 2: s.peca('Aviso%02d' % avisos[k//5 % len(avisos)], px, py, z+4.2, g, k=2.4)      # painel enorme la no alto
                     if livre:                              # no chao so o que tem menos de 9 cm: da para pisar
-                        h = (x*73+y*151+i*31) % 97; q = next((q for q, l in (('Farinha' if n == 'Padaria' else 'Seta' if n in ('Caixa 07', 'Mercearia', 'Bebidas') else '', 6), ('Folhetos', 3), ('Lixo', 11)) if q and h < l), None)
+                        h = (x*73+y*151+i*31) % 97; q = 'Tralha%d' % (h % 4) if n == 'Caixa 07' and 15 <= h < 32 else next((q for q, l in (('Farinha' if n == 'Padaria' else 'Seta' if n in ('Caixa 07', 'Mercearia', 'Bebidas') else '', 6), ('Folhetos', 3), ('Lixo', 11)) if q and h < l), None)
                         if q: s.peca(q, X, Y, z+.001*(h % 3), 0 if q == 'Seta' else 90*(h % 4))
                     if (x+2*y+i) % dict(Cabos=13, Pendura=5, Guirlanda=5).get(teto, 4) == 0 and x1 < x < x2-1 and y1 < y < y2-1:
                         if teto == 'Pendura': (y-y1) % 3 == 1 and s.peca('Pendura%02d' % avisos[(x+y) % len(avisos)], X, Y, z+3.7)
                         elif teto in ('Cabos', 'Estalactites'): s.peca(teto, X, Y, (ALT[1]-LAJE if f == 0 else z+TETO[f]), 90*(y % 2), k=1 if f == 0 else .45)
                         else: s.peca(teto, X, Y, z+(.35 if teto == 'Guirlanda' else 0), 90*(y % 2))
-        s.peca('Marca', 60, 40, .002); s.peca('Aro', 60, 40, 7.2); [s.cubo('Viga', (54, y-.15, 7.62), (66, y+.15, 8)) for y in range(28, 64, 4)]
+        s.peca('Marca', 60, 40, .002); [s.cubo('Viga', (54, y-.15, 7.62), (66, y+.15, 8)) for y in range(28, 64, 4)]
         for tp, f, cel in s.objetos:                       # placa de preco em cima do movel, e luz nas gondolas
             x, y = cel[len(cel)//2]; h = dict(fruit=1.05, toys=.8, crate=0, meat=1.25, ice=1.0, plant=.75, returns=.95).get(tp)
             if h: s.peca('Placar', x*C+1, y*C+1+(1.1 if tp == 'toys' else 0), ALT[f]+h, 0)
@@ -323,7 +323,7 @@ float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 
         if not isinstance(a, unreal.StaticMesh): continue
         for i, sm in enumerate(a.get_editor_property('static_materials')): s = str(sm.get_editor_property('material_slot_name')).lower() + (sm.material_interface.get_name().lower() if sm.material_interface else ''); a.set_material(i, next((m for k, m in mats.items() if k in s), mats['cor']))
         E.save_loaded_asset(a); S[a.get_name().replace('SM_', '')] = a
-    next(a for a in A.get_all_level_actors() if a.get_actor_label() == 'MartStage').set_editor_property('cart_wheel', S['RodaCarro'])
+    next(a for a in A.get_all_level_actors() if a.get_actor_label() == 'MartStage').set_editor_properties(dict(cart_wheel=S['RodaCarro'], cart=S['CarrinhoGasto']))
     S.update({a.get_name().replace('SM_', ''): a for a in importar('Patio') if isinstance(a, unreal.StaticMesh)})      # cerca, postes, portao, rua, predios e ceu do quintal, ja com material
     z = S['ChuvaBloco'].get_editor_property('nanite_settings'); z.set_editor_property('enabled', False); S['ChuvaBloco'].set_editor_property('nanite_settings', z); E.save_loaded_asset(S['ChuvaBloco'])      # transparente nao vive em Nanite
     def asfalto():                                     # brita que recebe a luz do poste, poca que devolve o letreiro, aneis de gota
@@ -406,10 +406,7 @@ return c*v;'''
     def solto(malha, p, g, nome, *tags): a = guarda(A.spawn_actor_from_object(malha, mundo(*p)), nome, 'Marcos', *tags); a.set_actor_rotation(giro(g), False); c = a.static_mesh_component; c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); return a, c
     for i, (n, x, y, z) in enumerate(pl.tampas):       # invisivel: segura quem so passa por cima do buraco. Quem sobe ou desce desliga a colisao desta
         a, c = solto(cubo, (x, y, z-.05), 0, 'Tampa_' + n, 'Tampa', 'Tampa%d' % i); a.set_actor_scale3d(V(2*BURACO, 2*BURACO, .1)); c.set_collision_enabled(unreal.CollisionEnabled.QUERY_AND_PHYSICS); c.set_collision_profile_name('BlockAll'); c.set_hidden_in_game(True); c.set_visibility(False)
-    solto(S['Planeta'], (60, 40, 4.62), 0, 'PlanetaErvilha', 'Planeta')[1].set_cast_shadow(False); a, c = solto(S['PlanetaAnel'], (60, 40, 4.62), 0, 'PlanetaAnel', 'Planeta'); c.set_cast_shadow(False)      # a luz fica embaixo dele: a cara virava mancha no teto
-    try:                                               # so o anel gira, uma volta em 45 s: o rosto fica virado para a entrada
-        h = sds.k2_gather_subobject_data_for_instance(a)[0]; q, _ = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=h, new_class=unreal.RotatingMovementComponent)); FL.get_object(sds.k2_find_subobject_data_from_handle(q)).set_editor_property('rotation_rate', unreal.Rotator(roll=0, pitch=0, yaw=8))
-    except Exception as e: unreal.log_warning('MERCADO planeta parado: %s' % e)
+    solto(S['Mascote'], (60, 50, 4.3), 0, 'Mascote', 'Planeta')      # uma placa, parada, de costas para o breu: o planeta aceso de 6,4 m roubava a cena de tudo
     for i, x, larg, anda in pl.folhas:                 # abertas. Para fechar: X do mundo + o numero da etiqueta Anda (cm). Sem colisao: quem fecha liga
         a, c = solto(S['Folha'], (x, FACHADA+.17, 0), 0, 'PortaFachada%d%s' % (i, 'E' if anda > 0 else 'D'), 'PortaFachada', 'Porta%d' % i, 'Anda%+d' % round(anda*100)); a.set_actor_scale3d(V(larg/2, 1, 1)); q, c = solto(cubo, (x, FACHADA+.17, 1.5), 0, 'VidroFachada%d' % i, 'VidroFachada'); q.set_actor_scale3d(V(larg-.1, .012, 2.7)); c.set_material(0, cm['Vidro']); c.set_cast_shadow(False); q.attach_to_actor(a, '', unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
     guarda(A.spawn_actor_from_class(unreal.TargetPoint, mundo(*pl.encontro, 0)), 'PontoEncontro', 'Marcos', 'PontoEncontro')      # a roda onde os quatro se juntam; raio 1,6 m

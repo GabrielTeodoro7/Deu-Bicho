@@ -117,7 +117,7 @@ int main() {
     // Every shift starts in the dark. Midnight only has something to put out if somebody lit the store.
     const auto sw=M::Centre(M::Switch);
     n.Start(5,1); assert(!n.State().Power.powered(M::C::Lights));
-    const double hour=n.Length()/7; // midnight is one of them in
+    const double hour=n.Five()/6; // midnight is one of them in
     n.Tick(hour+.3); assert(n.Call()==ECall::None);
     m.Start(5,1);
     const auto l=M::Centre(M::LockerAt[2].cell); m.Place(0,l.x,l.y,EStealthMove::Walk,false); assert(m.Do(0,A::Use)); // he comes to look by the van in the first minute
@@ -161,7 +161,7 @@ int main() {
       m.Start(seed,1);
       const auto hide=[&] { const auto l=M::Centre(M::LockerAt[2].cell); m.Place(0,l.x,l.y,EStealthMove::Walk,false); assert(m.Do(0,A::Use)); };
       hide();
-      m.Tick(m.Length()/7+4);
+      m.Tick(m.Five()/6+4);
       assert(!m.State().Power.powered(M::C::Lights) && m.Do(0,A::Use));
       const auto g=M::Centre(M::Switch);
       m.Place(0,g.x,g.y,EStealthMove::Walk,false);

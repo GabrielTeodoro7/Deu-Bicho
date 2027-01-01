@@ -76,7 +76,7 @@ public:
     FVector LampAt = FVector::RightVector; // and points it there, in the space of the model
     static void Fist(const FVector& Wrist, const FVector& Index, const FVector& Little, FVector& Thumb, FVector& Along, FVector& Palm); // the axes of a closed right hand at rest
     static FTransform Held(const USkeletalMesh* Body, float Spin = 0); // where the torch lies, from the bone of the hand. Spin: degrees around the index finger
-    struct FPush { bool bOn = false, bHangs = false; FVector At[2] = {FVector::ZeroVector, FVector::ZeroVector}; float Lean = 0, Off = 0, Heel = 0; } Push; // both wrists on the bar of a cart, in the space of the model: Rules/Trolley.h
+    struct FPush { bool bOn = false; FVector At[2] = {FVector::ZeroVector, FVector::ZeroVector}; float Lean = 0, Heel = 0; } Push; // both wrists on the bar of a cart, in the space of the model: Rules/Trolley.h
     float Freeze = 0; // both bodies stop dead for an instant when a blow lands
 protected:
     virtual void NativeUpdateAnimation(float Dt) override;

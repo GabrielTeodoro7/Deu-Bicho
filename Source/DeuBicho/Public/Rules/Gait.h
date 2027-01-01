@@ -23,6 +23,7 @@ inline constexpr FStyle Styles[4]={
 struct FIn {
   float dt=0; V at; float yaw=0,scale=1; V speed; // at: between his feet
   bool low=false;                                  // crouched
+  float talk=0,heed=0,toward=0;                    // he is saying something; somebody is, or listens; and where that one is, radians to his left
   float fear=0,tired=0,hurt=0,lamp=0,threat=0,close=0; // threat: where it is, radians to his left of straight ahead; close 0 to 1
 };
 struct FOut {
@@ -198,7 +199,7 @@ struct FGait {
     const float limpDip=hurt*go*std::max(0.f,std::cos(mid+Pi));
     const float stumble=trip>0 ? std::sin(Pi*std::pow(trip,.7f)) : 0;
     V want{0,0,-(.9f+go*Mix(2.2f,3.6f,run)+low*8.6f*(1-.1f*go)+Y.low*(.45f+.55f*go)*(1-low*.7f)+3.8f*fear+2.f*tired+4.5f*stumble)};
-    want.x=rest*2.1f+flank*-1.5f; want.y=low*-1.5f+front*-1.2f-fear*std::cos(in.threat)*in.close*2.5f;
+    want.x=rest*3.1f+flank*-1.5f; want.y=low*-1.5f+front*-1.2f-fear*std::cos(in.threat)*in.close*2.5f;
     const V base=drop.Step(want,dt,15);
     V hips=base;
     hips.z+=Y.bounce*std::min(1.f,cycle/.33f)*twice*Mix(.55f,-(1.1f+1.0f*run),jog)*(1-.5f*low)-2.6f*limpDip+hop*1.3f+(1-go)*.18f*std::sin(clock*2.1f);
@@ -237,13 +238,29 @@ struct FGait {
     for (int s=0;s<2;++s) {
       const float g=Side(s),c=-g*std::cos(turn-.35f)*go,wave=Y.swing*Mix(30,46,run)*(1-.65f*low)*(1-.45f*fear)*(1+.15f*tired);
       const float guard=fear*(1-.55f*run); // paws to the chest
-      float inward=48*guard; float fore=c*wave+(c<0 ? 6*run : 0)+4*std::sin(clock*1.3f+s)*idle,open=Y.open+4+5*run+3*air*(1-go)*.4f,elbow=Mix(16,Mix(38,84,run),go)+c*Mix(14,18,run);
+      float inward=48*guard; float fore=c*wave+(c<0 ? 6*run : 0)+8*std::sin(clock*1.3f+s)*idle,open=Y.open+4+5*run+3*air*(1-go)*.4f,elbow=Mix(16,Mix(38,84,run),go)+c*Mix(14,18,run);
       fore=Mix(fore,24+.3f*fore,low); elbow=Mix(elbow,58,low);
       fore=Mix(fore,30+.25f*fore,guard); elbow=Mix(elbow,104,guard); open=Mix(open,2,guard);
       if (!s && hurt>0) { fore=Mix(fore,20,hurt*.8f); elbow=Mix(elbow,96,hurt*.8f); open=Mix(open,0,hurt*.8f); inward=Mix(inward,55,hurt*.8f); } // holding his ribs
       if (s) { fore=Mix(fore,26+.22f*fore,in.lamp); elbow=Mix(elbow,74+3*twice,in.lamp); open=Mix(open,4+(style==1 ? 16 : 0),in.lamp); inward=Mix(inward,8,in.lamp); }
       fore+=stumble*(35+40*g*wild)+front*-10; open+=stumble*46; elbow=Mix(elbow,35,stumble)+shake*2;
       out.arm[s][3]=arms[s][3]=Toward(arms[s][3],inward*(1-stumble),12,dt); out.arm[s][0]=arms[s][0]=Toward(arms[s][0],fore,22,dt); out.arm[s][1]=arms[s][1]=Toward(arms[s][1],open,12,dt); out.arm[s][2]=arms[s][2]=Toward(arms[s][2],elbow,18,dt);
+    }
+    // Talk. The head beats the words, one paw and then the other draws them, the body turns to who it is for; who listens nods, tilts and shifts.
+    if (in.heed>.01f || in.talk>.01f) {
+      static constexpr float Big[4]={1.15f,1.f,.55f,1.3f},Quick[4]={7.2f,5.2f,4.4f,10.5f};   // Bandit gives a speech, Chonky explains with his belly, Sneaky wastes nothing, Sparky cannot stop
+      const float say=Clamp(in.talk,0,1)*(1-.6f*run)*(1-.5f*fear),calm=Clamp(in.heed,0,1)*(1-.7f*run),hush=std::max(0.f,calm-say),b=Quick[style],big=Big[style];
+      const float pulse=std::sin(clock*b),long4=std::sin(clock*b*.37f+1.3f),face=Clamp(Wrap(in.toward),-1.15f,1.15f)*180/Pi*calm;
+      const float nodding=hush*std::max(0.f,std::sin(clock*2.3f+style))*std::max(0.f,std::sin(clock*9.f));
+      out.head[0]=Mix(out.head[0],face*.72f,calm*.85f)+say*big*7*long4; out.chest[0]+=face*.20f+say*big*6*long4; out.spine[0]+=face*.10f;
+      out.head[2]+=say*big*(6*pulse-3)-8*nodding; out.head[1]+=say*big*5*std::sin(clock*b*.5f)+hush*9*std::sin(clock*.8f+style*1.7f);
+      out.chest[2]+=say*big*3*long4; out.chest[1]+=hush*3*std::sin(clock*.8f+style);
+      for (int s=0;s<2;++s) {
+        const float turn4=Limbs::Step01(-.25f,.45f,(s ? -1 : 1)*long4),up=say*big*(.35f+.65f*turn4)*(s ? 1-.85f*in.lamp : 1.f);
+        out.arm[s][0]+=up*(26+13*pulse); out.arm[s][1]+=up*(12+10*long4); out.arm[s][2]+=up*(44-20*pulse);
+      }
+      out.tail+=say*big*13*std::sin(clock*b*.6f)+hush*7*std::sin(clock*2.6f+style); out.lift-=say*big*6;
+      hips.z+=say*big*.5f*pulse; hips.x+=hush*1.6f*std::sin(clock*.7f+style); out.hips=hips;
     }
     out.shrug=Toward(out.shrug,2.6f*fear+1.2f*stumble-1.f*tired,8,dt);
     out.tail=-1.6f*swing-tilt*.8f+(style==3 ? 9 : 5)*idle*(1-fear)*std::sin(clock*(style==3 ? 5.2f : 1.7f)); out.lift=-(8*run-10*low-22*fear*(1-run)-6*tired)+2*twice;

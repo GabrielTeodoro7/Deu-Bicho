@@ -13,7 +13,7 @@ static Report watch(Human human,int bots,int seeds,int night=1) {
     B crew[4];
     for (int b=1;b<=bots;++b) crew[b].Start(b,K((seed+b*5)%6),unsigned(seed));
     int since[4]={},out[4]={-9999,-9999,-9999,-9999};
-    for (int t=1;t<18000 && m.State().Running();++t) {
+    for (int t=1;t<30000 && m.State().Running();++t) {
       if (human==Human::Idle || t%2) player.Turn(m,human,t); // half as fast as the simulated expert
       for (int b=1;b<=bots;++b) obey(m,b,crew[b].Think(m));
       m.Tick(.05);

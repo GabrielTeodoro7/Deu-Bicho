@@ -24,7 +24,7 @@ static Run night(unsigned seed,EMode mode,double dawn) {
     player.Turn(m,Human::Plays,t);
     for (int b=1;b<=3;++b) obey(m,b,bots[b].Think(m));
     m.Tick(.05);
-    const double now=(m.Hour()-23)*m.Length()/7; // seconds since the doors locked
+    const double now=m.Elapsed(); // seconds since the doors locked
     const int in=m.ClockedIn();
     for (int k=0;k<Faces;++k) if ((in>>k&1) && !(had>>k&1)) r.in[k]=now;
     had=in;
@@ -65,7 +65,7 @@ int main() {
         for (int k=0;k<4;++k) assert(r.in[deubicho::Beasts+1+k]>=0);
         ++full;
       }
-      if (r.won) { ++wins; out+=r.seconds; if (dawn>0) assert(r.seconds>=12*60 && r.seconds<=15*60); }
+      if (r.won) { ++wins; out+=r.seconds; if (dawn>0) assert(r.seconds>=12*60 && r.seconds<=18*60); }
       sum+=r.seconds; low=std::min(low,r.seconds); high=std::max(high,r.seconds);
     }
     std::printf("%s, door %s: %d of %d out alive (in %.1f min on average), the night %.1f to %.1f min (%.1f on average), a virus scare in the opener %d of %d, all ten met in %d\n",

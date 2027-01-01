@@ -21,16 +21,16 @@ struct ModeInfo {
 inline constexpr ModeInfo ModeTable[Modes]={
   {"FÁCIL","Turno do estagiário","O Fiscal é novo na firma. E assobia de nervoso.",
    "Ele cantarola: dá para ouvir de onde vem","Anda mais devagar e enxerga menos","A lanterna nunca esquenta",
-   .8,900,200,14,0,3,6,0,140,3,6},
+   .8,1080,200,14,0,3,6,0,140,3,6},
   {"MÉDIO","Hora extra","Ninguém pediu para ele ficar. Ele ficou.",
    "Acendeu a luz? Em dois minutos ele vem apagar","Cada captura devolve um item para a prateleira","Luz na cara cega, e depois ele cobre os olhos",
-   1,900,120,16,80,3,7,1,90,2,8},
+   1,1080,120,16,80,3,7,1,90,2,8},
   {"DIFÍCIL","Balanço de estoque","Hoje ele conta tudo. Duas vezes.",
    "Pegou um item, ele vai conferir a prateleira","Anda mais rápido e te acha mais cedo","Dois usos e ele conhece o esconderijo",
-   1.04,900,90,24,80,2,10,1,75,2,10},
+   1.04,1080,90,24,80,2,10,1,75,2,10},
   {"BLACK FRIDAY","Tudo pela metade","Tudo pela metade. Até você.",
    "Noite curta, meia cota e meia resistência","Todos os monstros, desde a primeira noite","O gerador não aguenta: religou, cai de novo",
-   1,600,100,18,40,3,7,0,120,2,8},
+   1,720,100,18,40,3,7,0,120,2,8},
 };
 // With Tuning::lineup (the game): every monster comes every night, and the mode decides how they come.
 struct LineupInfo {

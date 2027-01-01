@@ -62,6 +62,10 @@ static int32 TryMania = 0, TrySign = 0, TryFright = 0; // testing, 0 is off; eac
 static FAutoConsoleVariableRef CVarTryMania(TEXT("deu.Mania"), TryMania, TEXT("Teste: mania agora: 1 lava as patas, 2 conta e erra, 3 tamborila na lanterna, 4 arruma o bone, 5 a do personagem."));
 static FAutoConsoleVariableRef CVarTrySign(TEXT("deu.Gesto"), TrySign, TEXT("Teste: gesto agora, pelo servidor: 1 joinha, 2 aponta, 3 acena, 4 psiu, 5 conta 3-2-1."));
 static FAutoConsoleVariableRef CVarTryFright(TEXT("deu.Tapa"), TryFright, TEXT("Teste: 1: o susto das patas no rosto."));
+static float PawSize = .6f, PawAhead = 9, PawDrop = 3; // they were half of the picture: smaller, and as far away as before, so smaller on the screen too
+static FAutoConsoleVariableRef CVarPawSize(TEXT("deu.PataTamanho"), PawSize, TEXT("Patas em primeira pessoa: tamanho."));
+static FAutoConsoleVariableRef CVarPawAhead(TEXT("deu.PataFrente"), PawAhead, TEXT("Patas em primeira pessoa: cm para a frente."));
+static FAutoConsoleVariableRef CVarPawDrop(TEXT("deu.PataDesce"), PawDrop, TEXT("Patas em primeira pessoa: cm para baixo."));
 static float GripX = 22, GripY = 13, GripZ = -12; // where the middle of the fist rests: centimetres from the eyes, forward, right, up
 static FAutoConsoleVariableRef CVarGripX(TEXT("deu.MaoX"), GripX, TEXT("Mao da lanterna, para a frente (cm)."));
 static FAutoConsoleVariableRef CVarGripY(TEXT("deu.MaoY"), GripY, TEXT("Mao da lanterna, para a direita (cm)."));
@@ -684,10 +688,10 @@ void UMartAnim::NativeUpdateAnimation(float Dt) {
         if (bWalk && Rungs >= 0) { Gait.Climb(Who, Place(*M, Dt), Rungs, 44); bStepped = false; }
         else if (bWalk) {
             const auto& Now = Gait.Step(Who, Place(*M, Dt));
-            bStepped |= (Now.step[0] || Now.step[1]) && !(Push.bOn && Push.Off > .5f);
+            bStepped |= (Now.step[0] || Now.step[1]);
             if (Push.bOn) {
                 const deubicho::Limbs::V Bar[2] = {{float(Push.At[0].X), float(Push.At[0].Y), float(Push.At[0].Z)}, {float(Push.At[1].X), float(Push.At[1].Y), float(Push.At[1].Z)}};
-                deubicho::Trolley::Hold(Gait.out, Bar, Push.Lean, Push.Off, Push.Heel, Gait.clock);
+                deubicho::Trolley::Hold(Gait.out, Bar, Push.Lean, Push.Heel);
             }
         }
     }
@@ -1362,19 +1366,22 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     const bool bHeavy = Me && Tonight->View.Loot.ContainsByPredicate([this](const FMartLootView& L) { return L.bHeavy && L.Owner == Slot && !L.bDelivered; });
     const bool bBoth = bUp || bTowed || bHeavy || (Cart && !bRiding) || Sit == 2;
     const bool bBusy = Me && ((Me->Status == int32(EStatus::Captured) && Me->Picking > 0 && !bTowed) || Tonight->View.Crew.ContainsByPredicate([this](const FMartMemberView& M) { return M.Helper == Slot; }));
+    Hands->SetRelativeScale3D(FVector(GetMesh()->GetRelativeScale3D().Z * PawSize));
     const float Tall4 = FMath::Max(.1f, float(Hands->GetRelativeScale3D().Z));
+    const FVector Shoulders(PawAhead, 0, -PawDrop);
     FVector Left = FVector::ZeroVector, Right = FVector::ZeroVector; // where they hold on, if they do
     if (const auto* Body4 = Cast<UMartAnim>(GetMesh()->GetAnimInstance()); bUp && Body4 && Body4->Gait.out.grab) { // the same two paws everybody else sees, on the same rungs
         for (int32 s = 0; s < 2; ++s) {
             const auto& H = Body4->Gait.out.hand[s];
             FVector To = Camera->GetComponentTransform().InverseTransformPositionNoScale(GetMesh()->GetComponentTransform().TransformPosition(FVector(H.x, H.y, H.z))) / Tall4;
+            To -= Shoulders / Tall4;
             To = FVector(FMath::Clamp(To.X, 13., 30.), FMath::Clamp(To.Y, -20., 20.), FMath::Clamp(To.Z, -24., 16.));
             (s ? Right : Left) = To;
         }
     } else if (bUp) { const float Hand = float(Feet().Z) / 26; Left = FVector(24, -9, -3 + 9 * FMath::Sin(Hand)); Right = FVector(24, 9, -3 - 9 * FMath::Sin(Hand)); }
     else if (bTowed) { Left = FVector(20, -12, -6 + 7 * FMath::Sin(T * 9)); Right = FVector(20, 12, -6 + 7 * FMath::Cos(T * 8)); }
     else if (Pushing()) for (int32 s = 0; s < 2; ++s) { // on the bar, wherever it really is; one goes to his mouth when something fell
-        const FVector To = Camera->GetComponentTransform().InverseTransformPositionNoScale(Cart->Bar(Lane + (s ? -1 : 1) * (Lane != 0 ? 8 : 14))) / FMath::Max(.1f, float(Hands->GetRelativeScale3D().Z));
+        const FVector To = (Camera->GetComponentTransform().InverseTransformPositionNoScale(Cart->Bar(Lane + (s ? -1 : 1) * (Lane != 0 ? 8 : 14))) - Shoulders) / Tall4;
         (s ? Right : Left) = !s && T < Guilt && T > Guilt - 1.9 ? FVector(14, -5, -10) : FVector(FMath::Clamp(To.X - 4, 12., 30.), FMath::Clamp(To.Y, -20., 20.), FMath::Clamp(To.Z, -24., 16.));
     }
     else if (bBoth) { Left = FVector(24, -11, -14); Right = FVector(24, 11, -14); }
@@ -1392,7 +1399,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     if (const FRotator Turned = (GetViewRotation() - LookWas).GetNormalized(); Dt > 0 && FMath::Abs(Turned.Yaw) < 90) { In.yawRate = Turned.Yaw / Dt; In.pitchRate = Turned.Pitch / Dt; }
     In.fear = Fear;
     In.room = Room;
-    In.lens = 10 / Tall4; // the near plane, in his own centimetres
+    In.lens = FMath::Max(1.f, 10 - PawAhead) / Tall4; // the near plane, in his own centimetres
     if (T < ReachEnd) In.reach = FMath::Clamp(1 - float(ReachEnd - T) / ReachLong, 0.f, 1.f);
     In.grip = ReachKind;
     In.hold = bUp ? EHold::Rung : bTowed || bFlat ? EHold::Claw : bHeavy ? EHold::Box : bBoth ? EHold::Cart : bBusy ? EHold::Knob : EHold::Free;
@@ -1414,7 +1421,7 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     const FQuat Now = Camera->GetComponentQuat(); // the hands follow the eyes a moment late
     Sway = FQuat::Slerp(Sway, Now, FMath::Min(1.f, Dt * 13));
     const FQuat Turn = (bCalm ? FQuat::Identity : Now.Inverse() * Sway) * FRotator(0, -90, 0).Quaternion(); // the model looks along +Y
-    Hands->SetRelativeLocationAndRotation(-Turn.RotateVector(Neck) * Hands->GetRelativeScale3D().Z, Turn);
+    Hands->SetRelativeLocationAndRotation(Shoulders - Turn.RotateVector(Neck) * Tall4, Turn);
     Carry(Dt, bCalm, Fear, Room, bAway || Life.hands, bFlat, Life);
     LookWas = GetViewRotation();
     if (A) A->bLone = Paw->IsVisible() || (!Life.bare && !bAway && !Life.hands);
@@ -1488,8 +1495,11 @@ void AMartRaccoon::Carry(float Dt, bool bCalm, float Fear, float Room, bool bAwa
     Off.Pitch = FMath::Clamp(Off.Pitch, -30., 30.);
     Off.Yaw = FMath::Clamp(Off.Yaw, -30., 30.);
     Off.Roll = 0;
-    const FVector Place(GripX + Out.pos[0] + Life.lamp[0], GripY + Out.pos[1] + Life.lamp[1], GripZ + Out.pos[2] + Life.lamp[2]);
+    // In the same small space as his arms, so that whoever plays with the lamp finds it. At rest it lies a little further out.
+    const float Plays = FMath::Clamp(FMath::Sqrt(FMath::Square(Life.lamp[0]) + FMath::Square(Life.lamp[1]) + FMath::Square(Life.lamp[2])) / 6, 0.f, 1.f);
+    const FVector Place = FVector(PawAhead, 0, -PawDrop) + FVector(GripX + Out.pos[0] + Life.lamp[0], GripY + Out.pos[1] + Life.lamp[1], GripZ + Out.pos[2] + Life.lamp[2]) * PawSize + FVector(0, 3.5, -2) * (1 - Plays);
     const FQuat Lies = Off.Quaternion() * FRotator(Out.rot[0] + Life.lean[0], Out.rot[1] + Life.lean[1], Out.rot[2] + Life.lean[2]).Quaternion() * FRotator(0, -90, 0).Quaternion();
+    Paw->SetRelativeScale3D(FVector(PawSize));
     Paw->SetRelativeLocationAndRotation(Place + FVector(0, 0, Life.tuck), Lies);
     Thumb->SetRelativeRotation(FRotator(0, 0, Out.thumb));
     Knob->SetRelativeLocation(FVector(0, 5, 2.15 - .17 * Out.button));
@@ -1502,7 +1512,7 @@ void AMartRaccoon::Carry(float Dt, bool bCalm, float Fear, float Room, bool bAwa
     Leak->SetIntensity(Bounce * Out.light);
     Glimmer = Out.light;
     Wobble = FRotator(Out.beam[0], Out.beam[1], 0);
-    LensAt = Camera->GetComponentTransform().TransformPosition(Place + Lies.RotateVector(FVector(0, 15, 0))); // where the lens would be if his paw had nothing better to do: the light never plays along
+    LensAt = Camera->GetComponentTransform().TransformPosition(Place + Lies.RotateVector(FVector(0, 15 * PawSize, 0))); // where the lens would be if his paw had nothing better to do: the light never plays along
     Motes(bLit && !bAway);
 }
 
@@ -1873,7 +1883,7 @@ void AMartRaccoon::Shine(float Dt) {
     const bool bDying = Tonight && Tonight->View.Event == uint8(deubicho::EEvent::TorchesOut) && Tonight->View.EventPhase == uint8(deubicho::EPhase::Omen);
     FHitResult Wall; // the iris closes on what is under his nose
     const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * 520, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
-    float Gap = bNear ? Wall.Distance : 520, Least = .22f, Friend = 2400;
+    float Gap = bNear ? Wall.Distance : 520, Least = .02f, Friend = 2400;
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) {
         FHitResult Between;
@@ -1955,6 +1965,21 @@ void AMartRaccoon::Animate(float Dt) {
         Feel.threat = float(FMath::Atan2(-To.Y, To.X)); // to his left is +
         Feel.close = FMath::Clamp(1.2f - float(To.Size2D()) / 1100, 0.f, 1.f);
     } else Feel.close = FMath::Max(0.f, Feel.close - Dt);
+    // Whoever talks moves, and whoever is close turns to him. Words is what everybody already hears.
+    const double Said = GetWorld()->GetTimeSeconds();
+    const AMartRaccoon *Voice4 = nullptr, *Near4 = nullptr;
+    for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (*It != this && !It->IsHidden() && FVector::DistSquared(It->GetActorLocation(), GetActorLocation()) < FMath::Square(600)) {
+        if (It->WordsEnd > Said) Voice4 = *It;
+        if (!Near4 || FVector::DistSquared(It->GetActorLocation(), GetActorLocation()) < FVector::DistSquared(Near4->GetActorLocation(), GetActorLocation())) Near4 = *It;
+    }
+    const bool bTalks = WordsEnd > Said;
+    Feel.talk = FMath::FInterpTo(Feel.talk, bTalks ? 1.f : 0.f, Dt, 7);
+    const bool bIdles = Near4 && Speed < 12 && !bIsCrouched && Fright < .2f && FMath::Frac(Said / 9 + Hero * .31) < .6; // standing about together: he looks at the next one for a while, then away
+    Feel.heed = FMath::FInterpTo(Feel.heed, bTalks || Voice4 ? 1.f : bIdles ? .6f : 0.f, Dt, 3);
+    if (const AMartRaccoon* To4 = bTalks || !Voice4 ? Near4 : Voice4) {
+        const FVector Side4 = GetActorRotation().UnrotateVector(To4->GetActorLocation() - GetActorLocation());
+        Feel.toward = float(FMath::Atan2(-Side4.Y, Side4.X)); // to his left is +, like threat
+    }
     const bool bGrips = Held->IsVisible() && !A->Busy() && !bFlat && A->ArmsWeight < .5f;
     A->Lamp = FMath::FInterpTo(A->Lamp, bGrips ? 1.f : 0.f, Dt, 9);
     Feel.lamp = A->Lamp;
@@ -1964,10 +1989,8 @@ void AMartRaccoon::Animate(float Dt) {
     Bar.bOn = Pushing();
     if (Bar.bOn) {
         const float Fast = Cart->GetVelocity().Size2D();
-        Bar.bHangs = deubicho::Trolley::Hangs(Bar.bHangs, Fast);
-        Bar.Off = FMath::FInterpTo(Bar.Off, Bar.bHangs ? 1.f : 0.f, Dt, 6);
-        Bar.Heel = FMath::FInterpTo(Bar.Heel, Cart->bHeel && Fast > 15 && !Bar.bHangs ? 1.f : 0.f, Dt, 9);
-        Bar.Lean = FMath::FInterpTo(Bar.Lean, deubicho::Trolley::Lean(Cart->Strain / 255.f, Bar.Off, Bar.Heel), Dt, 7);
+        Bar.Heel = FMath::FInterpTo(Bar.Heel, Cart->bHeel && Fast > 15 ? 1.f : 0.f, Dt, 9);
+        Bar.Lean = FMath::FInterpTo(Bar.Lean, deubicho::Trolley::Lean(Cart->Strain / 255.f, Bar.Heel), Dt, 7);
         for (int32 s = 0; s < 2; ++s) Bar.At[s] = GetMesh()->GetComponentTransform().InverseTransformPosition(Cart->Bar(Lane + (s ? -1 : 1) * (Lane != 0 ? 8 : 14))) - FVector(0, 6, 1); // the wrist is behind the palm
     }
     const double Shame = Guilt - GetWorld()->GetTimeSeconds();
@@ -2197,7 +2220,7 @@ void AMartProp::Roll(float Dt) {
     Box->SetPhysicsLinearVelocity(FVector(Do.speed.x, Do.speed.y, V.Z));
     Box->SetPhysicsAngularVelocityInDegrees(FVector(Spun.X, Spun.Y, FMath::RadiansToDegrees(Do.spin)));
     Strain = uint8(FMath::RoundToInt32(Do.effort * 15) * 17); // sixteen steps: it only goes over the wire when it changes
-    bHeel = In.brake && Do.off < .5f;
+    bHeel = In.brake;
     if (Do.bump > 0) Crash(Do.bump);
     if (FMath::Abs(Do.along) > 230 && Now > Hush) { // it rattles, and everything with ears knows
         Hush = Now + .8;

@@ -220,7 +220,7 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     int32 GetSlot() const { return Slot; }
     const deubicho::FLine* Speaking() const;
-    UFUNCTION(Exec) void Noite(int32 Night);
+    UFUNCTION(Exec) void Noite(int32 Night, int32 Parceiros = -1); // Parceiros: 0 to 3 from the machine, for that night only
     UFUNCTION(Exec) void Ir(int32 X, int32 Y);
     UFUNCTION(Exec) void Evento(int32 Which); // 1 to 10, see EEvent
     UFUNCTION(Exec) void Susto(int32 Which); // 1 to 30, see EScare. 0 writes the list in the log

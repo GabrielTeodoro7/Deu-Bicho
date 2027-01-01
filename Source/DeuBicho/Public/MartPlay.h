@@ -387,6 +387,7 @@ private:
     UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> BeastLamp;
     UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> BeastBeam; // null for whoever has none
     UPROPERTY() TObjectPtr<class UPointLightComponent> Backlight; // behind whoever has just come in
+    UPROPERTY() TObjectPtr<class UPointLightComponent> FaceLight; // on the Fiscal alone, when he is over you: his face, not a hole in the picture
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Mopped;
     int32 Clocked = -1; // Arrived, seen so far. -1: not looked yet
     void ShowItems(const AHappyMartState& State, float Dt);

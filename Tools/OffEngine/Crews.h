@@ -161,7 +161,7 @@ static Night play(unsigned seed,const Setup& s) {
   P rest[4];
   int since[4]={},cover[4]={},watch[4]={},helped[4]={-1,-1,-1,-1};
   S was[4]={},before[4]={};
-  for (int t=1;t<20000 && m.State().Running();++t) {
+  for (int t=1;t<30000 && m.State().Running();++t) {
     player.Turn(m,s.human,t);
     for (int b=1;b<=s.bots && !s.absent;++b) {
       if (s.fairness && t%120==b) n.fair+=ghost(m,bots[b],b,seed*977u+unsigned(t));

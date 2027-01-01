@@ -9,7 +9,7 @@ CORES = dict(Teto=(.014, .016, .018), Parede0=(.060, .066, .062), Parede1=(.050,
 for v in a[5:]:
     x, y, z, g, mira, r = map(float, v.split(',')); d = np.radians(g); e = A(x, -y, z); f = A(np.cos(d)*np.cos(np.radians(mira)), -np.sin(d)*np.cos(np.radians(mira)), np.sin(np.radians(mira))); c = Cena(); Cena.tex = at
     ve = lambda X, Y, Z, s=0: ln(A(X, -Y, Z)-e) < r+s and (A(X, -Y, Z)-e)@f > -3-s
-    for n, X, Y, Z, G, sx, sy, sz in [*pl.pecas, ('Planeta', 60, 40, 4.62, 0, 1, 1, 1), ('PlanetaAnel', 60, 40, 4.62, 0, 1, 1, 1)]:
+    for n, X, Y, Z, G, sx, sy, sz in [*pl.pecas, ('Mascote', 60, 50, 4.3, 0, 1, 1, 1)]:
         if n in ('ChuvaBloco', 'PatioCeu') or n not in P1 and n not in P0 or not ve(X, Y, Z, 30 if n == 'Testeira' else 4): continue
         p = P1.get(n) or P0.get(n); R = rot('z', -G)@np.diag([sx, sy, sz]); loja_ = n not in P1
         for m, l in p.b.items():

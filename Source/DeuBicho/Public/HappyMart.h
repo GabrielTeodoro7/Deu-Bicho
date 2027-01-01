@@ -247,8 +247,12 @@ public:
     const auto& bag=game.Bags[m];
     return Wade()*(slid[m]>0 ? .3 : 1)*(cast[m]==0 && bag.bCarryingHeavy ? 1.1 : cast[m]==1 ? Burden(std::max(0,bag.Carried-3))/Burden(bag.Carried) : 1);
   }
-  double Hour() const { return 23+ticks*Step*7/Length(); }
+  // Eleven to five at the old pace, 15 minutes for the seven hours. The fifth more that the shift got is all in the last hour, the one they run for the door in.
+  double Five() const { return Length()/1.2*6/7; } // seconds
+  double Hour() const { const double s=ticks*Step; return s<Five() ? 23+6*s/Five() : 29+(s-Five())/(Length()-Five()); }
   EMode Mode() const { return mode; }
+  double Elapsed() const { return ticks*Step; } // seconds since the doors locked
+  double Anger() const { return std::clamp((Hour()-24)/5,0.,1.); } // 0 till midnight, 1 from five o'clock on: the longer they stay, the less patience he has
   double Length() const { return rules().length; } // of the shift, in seconds
   bool Fading() const { return mode==EMode::BlackFriday && game.Power.powered(C::Lights) && fuseAt-ticks<int(6/Step); } // coughing before it dies
   // The intern whistles on his round and only stops when something is wrong.
@@ -296,6 +300,7 @@ public:
     game.Power.setGenerator(false); // the store sleeps in the dark; tape and exit need it awake
     if (tuning.events) director.Start(seed,int(mode),Length());
     creatures=tuning.creatures;
+    loose=tuning.dawn>0;
     if (tuning.Valid()) { Calm=int(tuning.opener/Step+.5); dawn=tuning.dawn; } else { Calm=400; dawn=0; }
     fate=seed*747796405u+9973u;
     tricks.Start(seed);
@@ -427,7 +432,7 @@ public:
         floor.ClosedDoor=DoorClosed() ? -1 : Door;
         game.Power.setGenerator(!game.Power.powered(C::Lights));
         cutting=false;
-        fuseAt=ticks+int(rules().power*(cast[m]==3 ? 1.1 : 1)/Step); // Sparky knows generators
+        fuseAt=ticks+int(rules().power*(cast[m]==3 ? 1.1 : 1)*(loose ? .7+Next()%61/100. : 1)/Step); // nobody can count on the minute. Sparky knows generators
         lock=1;
         Sound(p);
         Stir(p,6); // the whole store hums, and he knows who pays the bill
@@ -527,7 +532,7 @@ private:
   int blow=-1,ran=-9999,handed=-1,asked=0,visitor=-1,was=-1,favour=0;
   int gap=-1,gapAt=0,fuseAt=0; // fuseAt: when the light has been on for too long
   // The shift runs from 23:00 to 06:00. Hours past midnight count on from 24.
-  int At(double hour) const { return int((hour-23)*Length()/7/Step); }
+  int At(double hour) const { return int((hour<29 ? (hour-23)/6*Five() : Five()+(hour-29)*(Length()-Five()))/Step); }
   bool Late() const { return ticks>=At(26); }
   void Announce(ECall what,int cell=-1) { call=what; callCell=cell; callEnds=ticks+120; }
   int callCell=-1;
@@ -539,6 +544,7 @@ private:
   // Ticks of 50 ms: 1 s of warning, .55 s of wind-up, 3 s to run after a blow. Calm: asleep after the doors lock, Tuning::opener.
   int Calm=400;
   double dawn=0;
+  bool loose=false; // the real game: the light lasts more or less what it should
   static constexpr double Arm=140,Lunge=220; // cm; cm per second
   static constexpr int Warning=20,Windup=11,Stagger=60,Miss=18,Glance=40,Glimpse=12,Fight=14,Order=50;
   FHeistSession game;
@@ -987,7 +993,7 @@ private:
       else if (alert.State==EFiscalState::Patrol) clue=Round();
       return;
     }
-    Advance(floor,to,Wade()*(Annoyed() ? .7 : 1)*rules().pace*(Danger() ? (Late() ? 415 : 400) : alert.State==EFiscalState::Patrol ? (ByRoom(guard) && ticks<away ? 320 : drawn>=0 && Dock::Manhattan(guard,game.Crew[drawn].cell)>14 ? 380 : Late() ? 345 : 300) : 380)); // he does not linger on the way out
+    Advance(floor,to,Wade()*(Annoyed() ? .7 : 1)*rules().pace*std::min(415.,(Danger() ? 1 : 1+.12*Anger())*(Danger() ? (Late() ? 415 : 400) : alert.State==EFiscalState::Patrol ? (ByRoom(guard) && ticks<away ? 320 : drawn>=0 && Dock::Manhattan(guard,game.Crew[drawn].cell)>14 ? 380 : Late() ? 345 : 300) : 380))); // he does not linger on the way out
   }
   // From where he gets m: out of a locker, through the shelf on his side, from behind a raccoon walking off since the wind-up began, or face to face.
   ECatch From(int m) const {
@@ -1103,7 +1109,7 @@ private:
   int Absent() const { return (butcher.Here() ? 0 : 1)+(promo.Here() ? 0 : 2)+(dangler.Here() ? 0 : 4)+(doll.act==EMannequinAct::Away ? 8 : 0); }
   // Too quiet for too long: something tells him where to walk next. He goes there on foot, like on any round, and still has to notice them.
   // Half the time it is the first seat, where there is always a person.
-  int Quiet() const { return int(rules().nose/Step/(1+.1*(std::min(shift,6)-1))); }
+  int Quiet() const { return int(rules().nose/Step/(1+.1*(std::min(shift,6)-1)+.5*Anger())); }
   void Draw() {
     met|=Dock::Manhattan(guard,game.Crew[0].cell)<=9 && ticks>Calm;
     if (ticks<=Calm || Danger() || cutting || cargo>=0) return;

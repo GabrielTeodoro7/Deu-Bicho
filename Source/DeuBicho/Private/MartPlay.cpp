@@ -283,6 +283,9 @@ void AMartStage::HireBeasts() {
         UE_LOG(LogTemp, Display, TEXT("MONSTRO %s: modelo %s, clipes %d de 7"), B.Folder, Mesh ? *Mesh->GetName() : TEXT("ainda nao existe"), Known);
     }
     Backlight = Bulb(FLinearColor(1, .2f, .06f), 900);
+    FaceLight = Bulb(FLinearColor(.72f, .84f, 1), 330);
+    FaceLight->SetLightingChannels(false, true, false); // the shop and the fur never see it
+    Guard->SetLightingChannels(true, true, false);
     for (int32 i = 0; i < 12 && Cloud && Water; ++i) { // as many as HappyMart::Puddles has
         auto* W = Prop(Cloud);
         W->SetMaterial(0, Water);
@@ -723,6 +726,7 @@ void AMartStage::ShowLockers(const AHappyMartState& State, float Dt) {
     }
 }
 
+constexpr float FaceGlow = 3200;
 void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
     const auto& V = State.View;
     const FVector Goal = World(V.GuardAt.X, V.GuardAt.Y);
@@ -806,6 +810,13 @@ void AMartStage::ShowGuard(const AHappyMartState& State, float Dt) {
             }
         }
         Mood[i] = S;
+    }
+    if (FaceLight) {
+        const auto* Viewer4 = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager.Get() : nullptr;
+        const FVector Head = Gleam[0] ? Gleam[0]->GetComponentLocation() : GuardPos + FVector(0, 0, 170), Way = Viewer4 ? (Viewer4->GetCameraLocation() - Head).GetSafeNormal() : FVector::UpVector;
+        const float Gap = Viewer4 && !bNobody ? float(FVector::Dist(Viewer4->GetCameraLocation(), Head)) : 1000;
+        FaceLight->SetWorldLocation(Head + Way * FMath::Min(110.f, Gap * .6f) + FVector(0, 0, 45));
+        FaceLight->SetIntensity(FaceGlow * FMath::Clamp((420 - Gap) / 200, 0.f, 1.f));
     }
     // A torch on his face comes back as two points of light.
     if (Gleam[0]) {
@@ -2151,6 +2162,7 @@ void AMartStage::ShowItems(const AHappyMartState& State, float Dt) {
     Bars->SetWorldRotation(FRotator(0, BarsOpen, 0));
 }
 
+static int32 GPartners = -1; // testing, see Noite
 static bool GSkipTitle = false; // the next night does not go through the title again
 static bool GHome = false; // it goes through the burrow instead
 static int32 GParty = 1; // people to wait for before the shift opens
@@ -2166,7 +2178,8 @@ void AMartController::BeginPlay() {
     if (!Stage) UE_LOG(LogTemp, Error, TEXT("DEU BICHO!: falta um MartStage no mapa. Rode py mapa.py."));
     SetControlRotation(FRotator(-10, -90, 0));
     if (Settled < 1) { Settled = 1; Buddies = 3; SaveConfig(); } // alone means three from the machine, also for who had played before
-    Buddies = FMath::Clamp(Buddies, 0, 3);
+    Buddies = FMath::Clamp(GPartners >= 0 ? GPartners : Buddies, 0, 3);
+    GPartners = -1;
     Hardness = FMath::Clamp(Hardness, 0, deubicho::Modes - 1);
     Hero = FMath::Clamp(Hero, 0, 3);
     if (!HasAuthority()) ServerHero(Hero);
@@ -2841,7 +2854,7 @@ void AMartController::Carrinho(int32 Itens, int32 Patas, float Segundos) {
     Mate->Haul(C, Segundos);
 #endif
 }
-void AMartController::Noite(int32 Night) {
+void AMartController::Noite(int32 Night, int32 Parceiros) {
 #if !UE_BUILD_SHIPPING
     if (!HasAuthority()) return;
     auto* Save = NewObject<UMartSave>(this);
@@ -2849,6 +2862,7 @@ void AMartController::Noite(int32 Night) {
     Save->Book = UMartSave::Close(UMartSave::Skip(Night));
     Save->Story = Night > 3 ? 2 : 1;
     Save->Keep();
+    GPartners = Parceiros;
     GSkipTitle = true;
     Again();
 #endif
@@ -3248,7 +3262,8 @@ void AMartController::PlayerTick(float Dt) {
             ServerDeed(EMartDeed::Trick, deubicho::CageTricks::Pack(ECageTrick(CagePick), Push, CageAim));
             if (R) R->Stretch(FVector(27, Push ? 4 : -4, -6), .35f);
         }
-        if (CagePick && !WasInputKeyJustPressed(EKeys::H)) return;
+        const bool bNumber = WasInputKeyJustPressed(EKeys::One) || WasInputKeyJustPressed(EKeys::Two) || WasInputKeyJustPressed(EKeys::Three); // one that is gone for tonight is not an order to anybody
+        if ((CagePick || bNumber) && !WasInputKeyJustPressed(EKeys::H)) return;
     }
     static const FKey Orders[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six}; // EBuddyOrder
     // The pad has no letters: its cross, alone or with Tab (the back button) held, does the rest. Tab and down is the microphone, see Listen.
@@ -3763,7 +3778,7 @@ void AMartHUD::DrawHUD() {
     if (bPrints) { // the receipt rewrites itself, a letter at a time. The name is the raccoon's: the one of the machine is nobody's business
         const FString Lie = PC->Stage->Sick == EVirus::NomeDoJogador ? Named(Me.Hero).ToLower() + TEXT(". eu sei que é você. o resto já está pago") : FString(TEXT("vocês não vão sair daqui. ele também não saiu"));
         const int32 Done = PC->Stage->Sick == EVirus::Possessao ? Lie.Len() : FMath::Min(Lie.Len(), int32(Ill * 14));
-        Goal = Lie.Left(Done) + (Done < Lie.Len() ? Goal.Mid(Done) : FString());
+        Goal = Lie.Left(Done); // what was there goes at once: half of one over half of the other was not a word
         Tip.Reset();
     }
     const int32 News = Stage4 + V.Delivered * 8 + Locked * 1024 + (V.Event && V.EventPhase == uint8(deubicho::EPhase::Live) ? V.Event : 0) * 8192 + V.Night * 131072;
@@ -3791,7 +3806,8 @@ void AMartHUD::DrawHUD() {
     }
     const float PW = 400 * K, PX = 24 * K, PY = 22 * K, In4 = PX + 20 * K, Out4 = PX + PW - 20 * K;
     const TArray<FString> Order = Folded(Goal, PW - 60 * K, 18, "Black"), Aside = Folded(Tip, PW - 40 * K, 16, "Regular");
-    const float Head = (120 + 31 * Order.Num()) * K, Rest4 = (52 + 27 * Aside.Num() + 28 * Lines.Num()) * K, PH = Head + Rest4 * Unroll;
+    const int32 Two = FMath::Max(2, Order.Num()); // the box does not grow under his eyes
+    const float Head = (120 + 31 * Two) * K, Rest4 = (52 + 27 * Aside.Num() + 28 * Lines.Num()) * K, PH = Head + Rest4 * Unroll;
     DrawRect(FLinearColor(0, 0, 0, .45f), PX + 6 * K, PY + 6 * K, PW, PH);
     DrawRect(Till, PX, PY, PW, PH);
     for (int32 i = 0; i < 40; ++i) DrawRect(Till, PX + PW * i / 40, PY + PH, PW / 40, (i % 2 ? 7 : 3) * K + 2 * K * FMath::Frac(FMath::Sin(i * 12.9f) * 437.5f)); // torn off by hand
@@ -3801,8 +3817,8 @@ void AMartHUD::DrawHUD() {
     Print(FString::Printf(TEXT("%d/%d"), V.Delivered, V.Required), Out4, PY + 10 * K, 40, "Black", true, Pen);
     Print(TEXT("comida"), Out4, PY + 70 * K, 15, "Mono", true, Pen);
     if (Me.PackValue > 0) Print(FString::Printf(TEXT("+%d na mochila"), Me.PackValue), In4, PY + 68 * K, 18, "Black", false, Stamp);
-    DrawRect(Paint, PX + 12 * K, PY + 103 * K, PW - 24 * K, (31 * Order.Num() + 7) * K);
-    for (int32 i = 0; i < Order.Num(); ++i) Print(Order[i], PX + 24 * K, PY + (106 + 31 * i) * K, 18, "Black", false, Pen);
+    DrawRect(Paint, PX + 12 * K, PY + 103 * K, PW - 24 * K, (31 * Two + 7) * K);
+    for (int32 i = 0; i < Order.Num(); ++i) Print(Order[i], PX + 24 * K, PY + (106 + 31 * i + 15.5f * (Two - Order.Num())) * K, 18, "Black", false, Pen);
     if (Unroll > .04f) {
         float Y = PY + Head + 4 * K;
         const auto Fits = [&](float Tall) { return Y + Tall <= PY + PH; }; // only what has already come out of the printer
@@ -3936,7 +3952,7 @@ void AMartHUD::DrawHUD() {
     if (Hint.IsEmpty() && PC->Stage->ShiftAge > 5 && PC->Stage->ShiftAge < 14) Hint = PC->Key(TEXT("Tab")) + TEXT("   ver tudo");
     if (Hint != Hinted) { Hinted = Hint; HintAt = Now; }
     // A key and a word, under the eyes. It goes once read, and comes back when what it says changes.
-    if (const float Show = FMath::Clamp(4 - float(Now - HintAt), 0.f, 1.f); Show > 0 && !Hint.IsEmpty() && !bTab) Low = Prompt(Hint, Low, Lane, Show) - 8 * K;
+    if (const float Show = bCaged ? 1.f : FMath::Clamp(4 - float(Now - HintAt), 0.f, 1.f); Show > 0 && !Hint.IsEmpty() && !bTab) Low = Prompt(Hint, Low, Lane, Show) - 8 * K;
     if (Me.Listed > 0) Caption(FString::Printf(TEXT("você está na lista %.0f s"), Me.Listed), W / 2, Low, Lane, Red, 18, false);
     if (PC->bSigns) { // five words for a paw, round a circle the size of a palm
         static const TCHAR* Signs[] = {TEXT("1  joinha"), TEXT("2  ali"), TEXT("3  oi"), TEXT("4  psiu"), TEXT("5  3, 2, 1")};

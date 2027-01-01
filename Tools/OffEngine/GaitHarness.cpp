@@ -15,6 +15,7 @@ template<class T> void play(const std::string& k,int h,float dt,T each) {
     float want=0,dir=0,yaw=0; in.low=false; in.fear=in.tired=in.hurt=in.close=in.threat=0;
     if (k=="andar" || k=="lanterna") want=200;
     in.lamp=k=="lanterna";
+    in.talk=k=="conversa" && t<3; in.heed=k=="conversa"; in.toward=.8f; // he talks for three seconds, then he listens
     if (k=="correr") want=420;
     if (k=="furtivo") { want=100; in.low=true; }
     if (k=="tudo") { want=t<.6f ? 0 : t<2 ? 200 : t<3.4f ? 420 : t<4 ? 0 : t<5.2f ? 100 : 0; in.low=t>=4 && t<5.2f; }
@@ -53,6 +54,12 @@ int main(int argc,char** argv) {
       loose+=any && t<2 && holds<1; last=o; lastUp=in.at.z; any=true;
     });
     std::printf("ladder, hero %d: a held rung moves %.2f cm, %d frames with nothing held\n",h,slip,loose); assert(slip<.1f && loose<70);
+  }
+  for (int h=0;h<4;++h) { // nobody is a statue in a conversation: in every half second the head goes somewhere, whoever is talking
+    float low=999,high=-999,least=999,until=1; play("conversa",h,1/60.f,[&](float t,const FIn&,const FOut& o,const FGait&) {
+      if (t<.5f) return;
+      const float v=o.head[0]+2*o.head[1]+o.head[2]; low=std::min(low,v); high=std::max(high,v); if (t>=until) { until=t+1; least=std::min(least,high-low); low=999; high=-999; } });
+    std::printf("talk, hero %d: the head moves %.1f degrees in its quietest second\n",h,least); assert(least>2.5f);
   }
   for (const char* k:Scenes) for (float dt:{1/30.f,1/60.f,1/144.f}) {
     float slide=0,hop=0,snap=0,short4=0,bent=0,straight=180; int steps[2]={},frames=0,out4=0; float first=9;
