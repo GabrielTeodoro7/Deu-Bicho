@@ -167,7 +167,9 @@ static Night play(unsigned seed,const Setup& s) {
       if (s.fairness && t%120==b) n.fair+=ghost(m,bots[b],b,seed*977u+unsigned(t));
       const auto d=bots[b].Think(m);
       ++n.said[int(d.say)];
+      const bool locked=m.State().Caged(0);
       obey(m,b,d,s.cart);
+      if (locked && !m.State().Caged(0)) helped[0]=b; // by the panel or the breaker, from afar: nobody is his helper then, and it was not being counted
     }
     m.Tick(.05);
     const auto& g=m.State();

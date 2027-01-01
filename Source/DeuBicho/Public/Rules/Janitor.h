@@ -5,8 +5,8 @@
 namespace deubicho {
 struct Janitor : Beast {
   static constexpr int Raise=22,Breath=260,Fresh=500; // 1.1 s with the mop in the air, footprints last 25 s
-  static constexpr double Pace=120,Track=215,Reach=150;
-  static constexpr int Nose=7; // cells
+  static constexpr double Pace=170,Track=240,Reach=150;
+  static constexpr int Nose=10; // cells. He comes in at least 8 away from anybody, and with 7 he rarely found the first footprint
   static constexpr int Where[]={Dock::Named("Corredor de serviço"),Dock::Named("Padaria"),Dock::Named("Planeta Ervilha"),Dock::Named("Esteiras"),Dock::Named("Drenagem")};
   int last=0; // the newest footprint he has read
   void Tick(BeastWorld& w) {

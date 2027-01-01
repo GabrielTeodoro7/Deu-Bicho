@@ -37,7 +37,7 @@ Pedidos em `Docs/BRIEFING_GAMEPLAY_31-12.md` e `Docs/BRIEFING_CARRINHO_MAOS_JAUL
 - `Rules/CageTricks.h`: os três truques da jaula (tela e teclas nunca vistas). Capuz e moletom não mudam no modelo.
 - Sustos 23 a 25 e 30, conversas entre guaxinins (só duas vistas), física de lata chutada e anti-trava, faro do Fiscal.
 
-**Vermelho:** `run.sh` para em Buddy (bot parado 13,8 s, limite 12; vitórias com 2 e 3 bots abaixo de 102 de 128). Cage falha com o jogador parado (34,1 s e 62,1 s, limites 26 e 60). `Prototypes/Doca/check.sh` e `mutations.py` apontam para código que não existe mais desde antes desta rodada.
+**Ainda vermelho (01/01):** `run.sh` para em Buddy. Passaram: bot parado (10 s, limite 12) e vitórias com 1, 2 e 3 bots (123, 114 e 107 de 128, mínimo 102), sem alongar o turno. Faltam duas contas: a equipe de 4 termina em 560 s e o limite é 80% do tempo de um sozinho com a mesma cota (556 s); e "o Guloso traz o dobro por minuto do Medroso" deixou de valer quando todos passaram a buscar só o que falta da cota (o Guloso carrega 8,7 por viagem, o Medroso 3,8). Cage: jogador parado 34 s (limite 26, escrito em 23/12 para a loja pequena; em 25/12 dava 46 s nesta loja). `Prototypes/Doca/check.sh` e `mutations.py` seguem quebrados. Mudar limite ou tirar checagem espera o Gabriel.
 
 **Não feito do briefing:** patinete, espiar com Q e E, arremesso com parábola, fila de carrinhos, catapulta da carona, pedra-papel-tesoura, toca-aqui, os três sustos grandes, garrafa que quebra.
 

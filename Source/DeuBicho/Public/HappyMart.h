@@ -1094,7 +1094,7 @@ private:
       return;
     }
     if (!jailed[m]) { jailed[m]=true; since[m]=ticks; Leave(m); bool friends=false; for (int i=0;i<game.Humans;++i) friends|=i!=m && game.Crew[i].online; tricks.Jail(m,friends); ways=0; if (game.Card==m) game.Card=-1; if (game.Card>=0) ways=WayCard; // he shuts it again, and the card goes back to its hook
-       if (game.Crew[m].online) for (int i=0;i<rules().fine;++i) fined+=game.Reclaim(); } // a dropped connection is not fined
+       if (game.Crew[m].online) for (int i=0;i<rules().fine && !game.Round.bExitOpen;++i) fined+=game.Reclaim(); } // a dropped connection is not fined, nor anybody once the quota is in: the way out stays open
     at[m]=Centre(cage);
     if (!Dock::FFloor::Den(guard)) caught[m]=false;
     else if (!caught[m] && tricks.Progress(m)>0) { caught[m]=true; tricks.Caught(m); } // once each time he comes in
