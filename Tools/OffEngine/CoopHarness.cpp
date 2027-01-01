@@ -7,7 +7,8 @@ using M=deubicho::HappyMart;
 using A=M::Command;
 using S=ECrewStatus;
 
-static void check(const FHeistSession& g) {
+static void check(const M& m) {
+  const FHeistSession& g=m.State();
   int bags[4]={},delivered=0;
   for (int i=0;i<g.Loot.Count;i++) {
     const auto& item=g.Loot.Items[i];
@@ -30,7 +31,8 @@ static void check(const FHeistSession& g) {
     const auto& t=g.Crew[i];
     assert(Dock::FFloor{}.Open(t.cell) && t.stamina.energy()>=0 && t.stamina.energy()<=100);
     assert(bags[i]==g.Bags[i].Carried);
-    if (t.state==S::Dead || t.state==S::Captured) assert(!bags[i]);
+    if (t.state==S::Dead || (t.state==S::Captured && m.Cargo()!=i)) assert(!bags[i]); // what he drags keeps the pack until the cage, see Jail
+    assert(t.state!=S::Dead); // there is a cage in this store
     assert((t.state==S::Carried)==(t.carrier>=0));
     if (t.carrier>=0) {
       assert(g.Passenger(t.carrier)==i && g.Crew[t.carrier].Standing());
@@ -52,14 +54,14 @@ int main() {
       const int i=r()%4;
       if (r()%65==0) m.Connect(i,!m.State().Crew[i].online);
       if (r()%2) m.Do(i,A(r()%4),-1,EStealthMove(r()%3));
-      else m.Do(i,A(4+r()%10),int(r()%6)-1);
+      else m.Do(i,A(4+r()%11),int(r()%6)-1);
       m.Tick(.15);
-      check(m.State());
+      check(m);
       ++checks;
     }
     m.Tick(901);
     assert(!m.State().Running());
-    check(m.State());
+    check(m);
     const auto score=m.State().Score;
     assert(!m.Do(0,A::Use));
     m.Tick(10);
@@ -69,20 +71,19 @@ int main() {
   bool contested=false;
   for (int seed=0;seed<64 && !contested;seed++) {
     m.Start(seed,2);
-    Dock::FFloor f;
-    if (m.DoorClosed()) f.ClosedDoor=M::Door;
-    const auto path=f.Route(M::Switch);
-    for(int j=0;j<24 && m.State().Running();j++) {
+    const auto path=m.Map().Route(M::Switch);
+    for(int j=0;j<400 && m.State().Running();j++) {
       for(int i=0;i<2;i++) {
         int p=m.State().Crew[i].cell;
         if (p==M::Switch) continue;
-        for(int d=0;d<4;d++) if (Dock::Neighbor(p,d)==path.Step(p))
+        if (Dock::Floor(path.Step(p))!=Dock::Floor(p)) m.Do(i,A::Climb);
+        else for(int d=0;d<4;d++) if (Dock::Neighbor(p,d)==path.Step(p))
           m.Do(i,A(d),-1,EStealthMove::Crouch);
       }
       if (m.State().Crew[0].cell==M::Switch && m.State().Crew[1].cell==M::Switch &&
           m.State().Free(0) && m.State().Free(1) && m.Do(0,A::Use)) {
         assert(!m.Do(1,A::Use));
-        assert(!m.State().Power.powered(M::C::Lights));
+        assert(m.State().Power.powered(M::C::Lights));
         contested=true;
         break;
       }

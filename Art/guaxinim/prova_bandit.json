@@ -1,0 +1,150 @@
+{
+ "titulo": "Prova do Bandit: pede silencio e disfarca o medo",
+ "estado": "Roteiro de atuacao. O que ja foi visto na engine esta em DEVELOPMENT_STATE.md.",
+ "personagem": "Bandit",
+ "lugar": {
+  "cenario": "EPlace::Yard, noite, chuva leve; tambem roda no mapa de testes",
+  "posicao_cm": [560, -760, 0],
+  "face_graus": -28.0
+ },
+ "fala": {
+  "som": "FalaBandit29",
+  "texto": "Fica quieto... fica quieto...",
+  "segundos": 1.94,
+  "comeca": 2.85,
+  "medida": "tempos por energia e espectro do WAV; quem escreveu nao ouve audio",
+  "visemas": [
+   {"trecho": "f", "visema": "f", "de": 0.05, "ate": 0.12, "boca": 0.031, "canto_cm": 0},
+   {"trecho": "i", "visema": "i", "de": 0.12, "ate": 0.15, "boca": 0.078, "canto_cm": 0.05},
+   {"trecho": "ca", "visema": "a", "de": 0.165, "ate": 0.25, "boca": 0.187, "canto_cm": 0},
+   {"trecho": "qu", "visema": "repouso", "de": 0.255, "ate": 0.32, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "quie", "visema": "e", "de": 0.32, "ate": 0.5, "boca": 0.156, "canto_cm": 0.05},
+   {"trecho": "t", "visema": "t", "de": 0.52, "ate": 0.61, "boca": 0.023, "canto_cm": 0},
+   {"trecho": "to", "visema": "u", "de": 0.615, "ate": 0.75, "boca": 0.101, "canto_cm": -0.15},
+   {"trecho": "pausa", "visema": "repouso", "de": 0.77, "ate": 1.05, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "f", "visema": "f", "de": 1.06, "ate": 1.15, "boca": 0.031, "canto_cm": 0},
+   {"trecho": "i", "visema": "i", "de": 1.15, "ate": 1.19, "boca": 0.062, "canto_cm": 0},
+   {"trecho": "ca", "visema": "a", "de": 1.2, "ate": 1.3, "boca": 0.14, "canto_cm": 0},
+   {"trecho": "qu", "visema": "repouso", "de": 1.305, "ate": 1.365, "boca": 0.0, "canto_cm": 0},
+   {"trecho": "quie", "visema": "e", "de": 1.365, "ate": 1.57, "boca": 0.117, "canto_cm": 0},
+   {"trecho": "t", "visema": "t", "de": 1.58, "ate": 1.685, "boca": 0.016, "canto_cm": 0},
+   {"trecho": "to", "visema": "u", "de": 1.69, "ate": 1.82, "boca": 0.078, "canto_cm": -0.1},
+   {"trecho": "fim", "visema": "repouso", "de": 1.84, "ate": 1.94, "boca": 0.0, "canto_cm": 0}
+  ]
+ },
+ "convencoes": {"lados": "E = esquerda dele, D = direita dele, como nos ossos", "giro": "graus, positivo para a esquerda; quadril, peito, cabeca e olhos somam", "inclina": "graus, positivo para a frente", "tomba": "graus, positivo para o ombro esquerdo", "palpebras": "0 aberta, 1 fechada, abaixo de 0 arregalada", "sobr_gira": "positivo sobe a ponta de dentro", "orelhas": "positivo para tras", "boca": "0 a .30; 1 seriam 26 graus de queixo", "alvos_m": "metros no corpo: esquerda, frente, altura", "gestos": "so os bracos do clipe, sobre Parado; ritmo 0 segura a pose", "entre_chaves": "u*u*(3-2u); os 240 quadros saem de Tools/prova_tabela.py"},
+ "batidas": [[0, 1.5, "dono da situacao"], [1.5, 2.3, "ouve; a orelha antes do resto"], [2.3, 3.85, "manda calar: e com o parceiro"], [3.85, 4.8, "repete: agora e com ele mesmo"], [4.8, 7.05, "a corrente chega perto e o medo aparece"], [7.05, 8.7, "percebe que esta sendo visto e enche o peito"], [8.7, 10, "sorriso firme, olho fugindo"]],
+ "expressoes": [
+  {"em": 0, "expressao": "Neutro", "intensidade": 1, "motivo": "queixo alto, meio sorriso"},
+  {"em": 1.62, "expressao": "Surpresa", "intensidade": 0.4, "motivo": "passo no escuro"},
+  {"em": 2.3, "expressao": "Raiva", "intensidade": 0.5, "motivo": "ordem de lider, um olho apertado como na prancha"},
+  {"em": 3.8, "expressao": "Medo", "intensidade": 0.5, "motivo": "a segunda vez treme"},
+  {"em": 5.95, "expressao": "Medo", "intensidade": 1, "motivo": "a corrente"},
+  {"em": 7.15, "expressao": "Vergonha", "intensidade": 0.5, "motivo": "foi visto"},
+  {"em": 7.6, "expressao": "Feliz", "intensidade": 0.6, "motivo": "pose de quem tem um plano"},
+  {"em": 9.0, "expressao": "Desconfiada", "intensidade": 0.5, "motivo": "o olho nao obedece"}
+ ],
+ "alvos_m": {
+  "loja": [3.4, 3.9, 1.4],
+  "parceiro": [0.52, 1.93, 0.98],
+  "barulho": [2.65, 2.2, 0.35],
+  "lado": [-0.95, 1.75, 1.15],
+  "chao": [-0.5, 1.9, 0.0],
+  "maos": [0.0, 0.62, 0.62]
+ },
+ "olhar": [[0, "loja"], [0.95, "parceiro"], [1.68, "barulho"], [2.3, "parceiro"], [3.68, "barulho"], [3.95, "parceiro"], [4.45, "barulho"], [5.05, "chao"], [5.5, "parceiro"], [5.98, "barulho"], [7.1, "parceiro"], [8.85, "barulho"], [9.2, "parceiro"], [9.7, "barulho"]],
+ "piscadas": [[0.92, "ED", 0], [2.28, "ED", 0], [4.98, "ED", 0], [5.14, "ED", 0], [7.08, "ED", 0.04], [8.15, "D", 0.12]],
+ "gestos": [
+  {"em": 0, "clipe": "CruzarBracos", "desde": 0, "ritmo": 0.6, "entra": 0.3, "motivo": "chefe esperando a turma"},
+  {"em": 1.98, "clipe": "Menu0", "desde": 0, "ritmo": 0, "entra": 0.3, "motivo": "dedo no focinho: psiu (clipe novo do menu)"},
+  {"em": 7.3, "clipe": "AjustarMochila", "desde": 0.8, "ritmo": 0, "entra": 0.4, "motivo": "ajeita as alcas com firmeza de mentira"},
+  {"em": 8.75, "clipe": "CruzarBracos", "desde": 0, "ritmo": 0.6, "entra": 0.45, "motivo": "de volta a pose do comeco"}
+ ],
+ "aderecos": [
+  {"peca": "TiDedo", "osso": "maoE", "de": 2.05, "ate": 7.36}
+ ],
+ "camera": [
+  {
+   "de": 0,
+   "ate": 2.3,
+   "plano": "geral",
+   "motivo": "corpo inteiro em tres quartos, peito aberto",
+   "pos": [827.8, -826.8, 70],
+   "pos_fim": [814.2, -823.4, 70],
+   "mira": [556.4, -774.6, 60],
+   "mira_fim": [556.4, -774.6, 60],
+   "fov_h": 50,
+   "abertura_f": 4.0
+  },
+  {
+   "de": 2.3,
+   "ate": 5.6,
+   "plano": "medio",
+   "motivo": "o pedido de silencio; a camera chega como quem escuta",
+   "pos": [735.8, -807.1, 88],
+   "pos_fim": [718.4, -802.4, 88],
+   "mira": [573.2, -782.5, 80.2],
+   "mira_fim": [573.1, -784.4, 79.2],
+   "fov_h": 48,
+   "abertura_f": 2.8
+  },
+  {
+   "de": 5.6,
+   "ate": 7.4,
+   "plano": "close",
+   "motivo": "a mascara cai so para a camera",
+   "pos": [664.0, -841.3, 94],
+   "pos_fim": [657.7, -836.3, 94],
+   "mira": [569.7, -771.8, 85.8],
+   "mira_fim": [564.2, -780.7, 82.5],
+   "fov_h": 50,
+   "abertura_f": 2.8,
+   "parada_ate": 6.3
+  },
+  {
+   "de": 7.4,
+   "ate": 10,
+   "plano": "medio aberto",
+   "motivo": "o corpo mente, a cauda nao",
+   "pos": [777.2, -822.3, 78],
+   "pos_fim": [777.2, -822.3, 78],
+   "mira": [560.1, -783.7, 77.4],
+   "mira_fim": [560.1, -783.7, 77.4],
+   "fov_h": 50,
+   "abertura_f": 4.0
+  }
+ ],
+ "som": [
+  {"em": 0, "som": "ChuvaLeve", "volume": 0.5},
+  {"em": 0, "som": "CidadeLonge", "volume": 0.3},
+  {"em": 1.5, "som": "EscuroPasso1", "volume": 0.8},
+  {"em": 2.85, "som": "FalaBandit29", "volume": 1},
+  {"em": 5.8, "som": "CorrenteTilinta2", "volume": 0.9}
+ ],
+ "chaves": {
+  "palpE": [[0, 0.2], [1.6, 0.2], [1.74, -0.05], [2.2, 0.1], [2.45, 0.14], [3.6, 0.14], [3.74, -0.1], [4.7, -0.12], [5.6, 0], [5.96, 0.05], [6.04, -0.32], [6.9, -0.26], [7.2, 0.25], [7.6, 0.2], [8.8, 0.16], [9.2, 0.2], [9.96, 0.05]],
+  "palpD": [[0, 0.26], [1.6, 0.26], [1.78, 0], [2.2, 0.2], [2.45, 0.52], [3.5, 0.55], [3.76, 0], [4.7, -0.1], [5.6, 0.02], [5.98, 0.05], [6.08, -0.28], [6.9, -0.22], [7.2, 0.3], [7.6, 0.3], [8.8, 0.3], [9.96, 0.12]],
+  "sobrE_cm": [[0, 0.1], [1.6, 0.1], [1.74, 0.7], [2.2, 0.2], [2.45, -0.1], [3.0, 0.1], [3.2, -0.2], [3.6, -0.1], [3.8, 0.6], [4.8, 0.7], [5.96, 0.6], [6.04, 1.25], [6.9, 1.05], [7.25, 0.3], [7.65, 0.75], [8.7, 0.7], [9.96, 0.8]],
+  "sobrD_cm": [[0, -0.2], [1.6, -0.2], [1.78, 0.5], [2.2, -0.2], [2.45, -0.75], [3.5, -0.75], [3.8, 0.4], [4.8, 0.55], [5.96, 0.45], [6.08, 1.15], [6.9, 0.95], [7.25, 0.2], [7.65, -0.2], [8.7, -0.2], [9.96, 0.2]],
+  "sobrE_gira": [[0, -8], [1.74, 0], [2.45, -14], [3.55, -14], [3.85, 10], [4.8, 14], [5.96, 12], [6.1, 20], [6.9, 21], [7.25, 12], [7.65, -3], [8.9, 0], [9.96, 8]],
+  "sobrD_gira": [[0, -10], [1.78, 0], [2.45, -18], [3.55, -18], [3.85, 10], [4.8, 13], [5.96, 11], [6.12, 20], [6.9, 20], [7.25, 12], [7.65, -9], [8.9, -5], [9.96, 4]],
+  "orelhaE": [[0, -4], [1.54, -4], [1.64, -16], [2.2, -13], [2.6, 2], [3.6, 3], [3.78, -12], [4.4, 8], [5.7, 10], [5.84, -14], [6.05, -12], [6.28, 34], [6.95, 32], [7.6, 4], [8.4, -4], [8.7, -15], [9.96, -13]],
+  "orelhaD": [[0, -2], [1.58, -2], [1.72, -10], [2.2, -8], [2.6, 6], [3.6, 6], [4.4, 14], [5.7, 14], [5.9, -8], [6.08, -7], [6.34, 38], [6.95, 36], [7.7, 8], [8.4, 0], [9.96, 5]],
+  "cantoE_cm": [[0, 0.4], [1.6, 0.35], [1.78, 0], [2.45, 0.1], [3.5, 0.1], [3.8, -0.25], [4.8, -0.3], [5.96, -0.2], [6.06, -0.6], [6.9, -0.55], [7.2, -0.1], [7.65, 0.75], [8.7, 0.65], [8.85, 0.35], [9.05, 0.7], [9.3, 0.4], [9.5, 0.7], [9.96, 0.5]],
+  "cantoD_cm": [[0, 0.1], [1.78, -0.1], [3.5, -0.05], [3.8, -0.3], [5.96, -0.25], [6.06, -0.6], [6.9, -0.55], [7.2, -0.15], [7.65, 0.2], [8.85, -0.05], [9.05, 0.2], [9.96, 0]],
+  "boca": [[0, 0], [2.55, 0], [2.72, 0.07], [2.84, 0.02], [4.8, 0], [5.98, 0], [6.1, 0.14], [6.35, 0.09], [6.55, 0.05], [6.66, 0], [7.2, 0], [7.65, 0], [9.96, 0]],
+  "bico": [[0, 0], [2.5, 0], [2.7, 0.5], [2.86, 0.2], [3.0, 0], [6.0, 0], [6.12, 0.5], [6.4, 0.2], [6.6, 0], [9.96, 0]],
+  "cabeca_giro": [[0, 8], [0.9, 10], [1.2, 7], [1.72, 9], [1.82, 5], [2.12, 16], [2.3, 13], [2.52, 7], [2.7, 10], [3.5, 11], [3.72, 13], [3.88, 17], [4.05, 13], [4.4, 12], [4.62, 17], [5.0, 16], [5.3, 10], [6.04, 10], [6.14, 6], [6.42, 19], [6.55, 16], [7.05, 16], [7.35, 9], [7.7, 12], [8.8, 12], [9.96, 10]],
+  "cabeca_inclina": [[0, -7], [0.9, -6], [1.2, -8], [1.7, -7], [1.84, -2], [2.12, 2], [2.36, 9], [2.6, 4], [3.02, 8], [3.25, 4], [3.6, 6], [4.1, 3], [4.8, 5], [5.1, 8], [5.96, 3], [6.1, -8], [6.3, 0], [6.58, 5], [6.68, 10], [6.82, 3], [7.1, 5], [7.35, 7], [7.72, -6], [8.05, -3], [8.2, 2], [8.4, -4], [9.96, -3]],
+  "cabeca_tomba": [[0, -4], [1.7, -3], [2.1, 3], [2.5, -7], [3.5, -6], [3.9, 2], [4.8, 3], [6.0, 0], [6.3, 4], [7.1, 2], [7.7, -6], [8.2, -9], [8.5, -5], [9.96, -5]],
+  "peito_giro": [[0, 2], [0.95, 2], [1.35, 1], [1.85, 1], [2.2, 4], [2.4, 3], [2.75, 0], [3.75, 1], [4.7, 3], [5.4, 1], [6.16, 0], [6.55, 5], [7.1, 4], [7.55, 0], [9.96, 0]],
+  "peito_inclina": [[0, -4], [1.7, -4], [1.9, 0], [2.4, 8], [3.6, 6], [4.7, 9], [5.9, 7], [6.08, -5], [6.32, 6], [7.05, 6], [7.35, 7], [7.75, -6], [8.1, -4], [9.96, -4]],
+  "quadril_giro": [[0, 1], [1.0, 1], [1.5, 0], [1.95, 0], [2.35, 2], [2.9, 0], [6.25, 0], [6.65, 2], [7.15, 2], [7.7, 0], [9.96, 0]],
+  "raiz_cm": [[0, 0.5], [1.6, 0.5], [1.85, -1], [2.4, -4], [3.6, -3.5], [4.7, -5], [5.9, -4.5], [6.04, -6], [6.14, -1.5], [6.34, -7.5], [7.05, -7], [7.3, -7.8], [7.75, 1.6], [8.05, 0.8], [9.96, 0.8]],
+  "ombros_cm": [[0, -0.4], [1.65, -0.4], [2.0, 0.8], [3.6, 0.6], [4.6, 1.8], [5.95, 1.6], [6.12, 3], [6.62, 2.4], [6.72, 3], [6.9, 2.4], [7.3, 2.2], [7.75, -0.8], [9.96, -0.4]],
+  "respira": [[0, 0.4], [0.8, 0.7], [1.5, 0.35], [1.66, 0.6], [2.3, 0.55], [2.82, 0.9], [3.6, 0.4], [3.88, 0.65], [4.72, 0.05], [5.2, 0.5], [5.55, 0.2], [5.96, 0.4], [6.12, 1], [7.1, 0.95], [7.7, 1], [8.6, 0.9], [9.3, 0.3], [9.96, 0.5]],
+  "arrepio": [[0, 0], [1.6, 0], [1.9, 0.3], [5.95, 0.25], [6.2, 1], [7.2, 0.8], [9.96, 0.4]],
+  "cauda_giro": [[0, -5], [0.7, 6], [1.5, -4], [1.75, 0], [2.6, 0], [3.1, 5], [3.6, -3], [4.6, 2], [5.9, 0], [7.1, 0], [7.7, -9], [8.3, 7], [8.7, 0], [8.9, 6], [9.05, -6], [9.2, 6], [9.35, -5], [9.5, 5], [9.66, -4], [9.96, 0]],
+  "cauda_sobe": [[0, 8], [1.6, 8], [1.85, 14], [2.6, 3], [4.8, -2], [5.95, -3], [6.05, -6], [6.28, 20], [6.6, 15], [7.2, 13], [7.8, 6], [8.8, 9], [9.96, 10]]
+ }
+}

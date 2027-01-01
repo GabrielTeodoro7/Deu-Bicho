@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-flags=(-std=c++17 -Wall -Wextra -Werror -ffp-contract=off)
+flags=(-std=c++17 -O1 -Wall -Wextra -Werror -ffp-contract=off)
 if [[ ${SANITIZE:-0} == 1 ]]; then
   flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -g -no-pie)
 fi

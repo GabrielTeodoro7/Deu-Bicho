@@ -1,0 +1,61 @@
+{
+ "unidade": "graus",
+ "eixo_x": "tras + / frente -, como em Express (MartRaccoon.cpp)",
+ "eixo_y": "fora / dentro",
+ "Bandit": {
+  "orelhaE": {
+   "tras": 30,
+   "frente": 27,
+   "fora": 12,
+   "dentro": 6
+  },
+  "orelhaD": {
+   "tras": 30,
+   "frente": 27,
+   "fora": 12,
+   "dentro": 6
+  }
+ },
+ "Chonky": {
+  "orelhaE": {
+   "tras": 60,
+   "frente": 60,
+   "fora": 60,
+   "dentro": 21
+  },
+  "orelhaD": {
+   "tras": 60,
+   "frente": 60,
+   "fora": 60,
+   "dentro": 21
+  }
+ },
+ "Sneaky": {
+  "orelhaE": {
+   "tras": 60,
+   "frente": 60,
+   "fora": 60,
+   "dentro": 60
+  },
+  "orelhaD": {
+   "tras": 60,
+   "frente": 60,
+   "fora": 60,
+   "dentro": 60
+  }
+ },
+ "Sparky": {
+  "orelhaE": {
+   "tras": 60,
+   "frente": 60,
+   "fora": 60,
+   "dentro": 60
+  },
+  "orelhaD": {
+   "tras": 60,
+   "frente": 60,
+   "fora": 60,
+   "dentro": 60
+  }
+ }
+}
