@@ -1894,7 +1894,7 @@ void AMartRaccoon::Shine(float Dt) {
     }
     const bool bEyes = IsLocallyControlled() && IsPlayerControlled(); // the bots are locally controlled too, on the host
     if (bEyes) Channels(); // friends have a light of their own
-    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(Least, Gap < 520 ? FMath::Square(Gap / 520) * FMath::Lerp(.3f, 1.f, Gap / 520) : FMath::Pow(Gap / 520, 1.35f)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
+    const float Left = (Iris = FMath::FInterpTo(Iris, FMath::Max(Least, Gap < 520 ? FMath::Square(Gap / 520) * FMath::Lerp(.3f, 1.f, FMath::Min(1.f, Gap / 220)) : FMath::Pow(Gap / 520, 1.35f)), Dt, 7)) * (!Stage->Soft() && ((Scared > .35f && N > .74f - Scared * .3f) || (bDying && N > -.1f)) ? .3f : 1);
     const float Own4 = bOwn ? Glimmer : 1;
     Torch->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(1.f, 2.6f, Squeeze) * Left * Own4);
     Spill->SetIntensity(bCut ? 0 : Beam * FMath::Lerp(.12f, .02f, Squeeze) * FMath::Min(1.f, Left * 2) * Own4);
