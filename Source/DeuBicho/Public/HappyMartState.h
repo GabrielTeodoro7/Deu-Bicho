@@ -9,6 +9,7 @@
 #include "Rules/Campaign.h"
 #include "Rules/Disaster.h"
 #include "Rules/Lobby.h"
+#include "Rules/Parrot.h"
 #include "HappyMartState.generated.h"
 namespace deubicho { struct FLine; }
 
@@ -232,6 +233,7 @@ public:
     UFUNCTION(Exec) void Cena(int32 What); // testing: 0 opening, 1 homecoming, 2 Dom Guaxin, 3 to 6 endings
     UFUNCTION(Exec) void Planta(); // testing: fly about the empty store. Only from the title
     UFUNCTION(Exec) void Mesa(int32 Food); // testing: end the night now with this much food
+    UFUNCTION(Exec) void Voz(int32 Kind); // testing: what the monster has learnt of this player: 0 talk, 1 from the cage, 2 a scream
     UFUNCTION(Exec) void Manequim(); // testing: it stands ten metres away
     UFUNCTION(Exec) void Paz(); // testing: no Fiscal tonight
     UFUNCTION(Exec) void Roteiro(const FString& Nome); // testing: plays Saved/Nome.txt, one "seconds command" a line, counted from now
@@ -289,6 +291,17 @@ private:
     float Loud = 0;
     void Listen(float Dt);
     UFUNCTION(Server, Unreliable) void ServerSpeak(uint8 Level);
+    // The voices of whoever is playing, see Rules/Parrot.h. Only with his yes, only in memory, gone when the night ends.
+    deubicho::FParrot Parrot, Flock4[4]; // Flock4: what the friends' machines lent, by slot
+    TArray<TArray<uint8>> Outbox;
+    double NextPost = 0;
+    int32 Posted = 0, Relayed = 0; // takes sent tonight; on the server: bytes this player has made it pass on
+    TArray<uint8> HalfTake[4]; // half of a take, by slot
+    void Lend(); // one small piece at a time
+    void Hush(); // forgets every voice
+    void Consent();
+    UFUNCTION(Server, Reliable) void ServerLend(uint8 Kind, uint8 Part, uint8 Parts, const TArray<uint8>& Bytes);
+    UFUNCTION(Client, Reliable) void ClientBorrow(uint8 Who, uint8 Kind, uint8 Part, uint8 Parts, const TArray<uint8>& Bytes);
 public:
     // Comfort settings, saved per machine.
     UPROPERTY(Config) float Sensitivity = 1;
@@ -303,7 +316,7 @@ public:
     double ParkedAt = 0;
     const TCHAR* Before4 = TEXT(""); // the thing in reach there, and what E does to it
     const TCHAR* Verb4 = TEXT("");
-    static constexpr int32 MenuRows = 14;
+    static constexpr int32 MenuRows = 15;
     static constexpr int32 Manual = 9; // Manual: the row that shows every command
     bool bPad = false; // the last thing touched was a gamepad
     FString Key(const TCHAR* Which) const; // what that key is called on what he is holding
@@ -321,6 +334,9 @@ public:
     UFUNCTION(Exec) void Cinema(int32 Which, float From = 0); // testing: 0 opening, 1 entrance, 2 escape, 3 home, 4 hook, 5 short entrance, 6 and 7 the opening with the models, 8 the opening
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     UPROPERTY(Config) bool bMicOpen = true;
+    UPROPERTY(Config) int32 VoiceDeal = 0; // may the monster learn his voice: 0 nobody asked yet, 1 yes, 2 no
+    bool AskVoice() const { return VoiceDeal == 0 && bMicOpen && Mic.IsValid(); }
+    const deubicho::FTake* Voice4(int32 Who, deubicho::ETake Kind) const; // Who: slot, his own too. Null: there is none
     UPROPERTY(Config) int32 Buddies = 3; // computer raccoons in a solo game, 0 to 3
     UPROPERTY(Config) int32 Settled = 0; // which defaults this machine has already been given
     UPROPERTY(Config) FString LastRoom; // the address typed last time

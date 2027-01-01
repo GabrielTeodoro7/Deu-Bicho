@@ -8,6 +8,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "Rules/Parrot.h"
 #include "MartPlay.generated.h"
 
 namespace deubicho { struct FAnnouncement; struct FLine; }
@@ -186,6 +187,7 @@ private:
     void Dress(int32 Hardness);
 public:
     bool PhantomSeen(FVector& Where) const;
+    void Echoed(const deubicho::FTake& Take, const FVector& Where, float Loud, float Stop = 1); // a real player's voice, from where he is not
     float Supplied() const { return Current; } // 1 the store is on, 0 it is not
     bool Soft() const; // the player asked for few flashes
     float EndAge = 0; // since the night was over
@@ -258,11 +260,15 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Slit[2]; // eyes between the products
     float SlitEnd = 0;
     // Somebody is always looking: pairs of eyes in the black, at the edge of the picture. Looked at, or lit, they shut. On each machine its own.
-    static constexpr int32 Watchers = 3;
+    static constexpr int32 Watchers = 12; // three at most, and all of them once in a great many nights
     struct FStare { FVector At = FVector::ZeroVector; float From = 0, End = 0, Seen = 0, Wide = 9; };
     FStare Stare[Watchers];
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Pupil[Watchers * 2];
-    float NextStare = 0, NextStroll = 0;
+    float NextStare = 0, NextStroll = 0, NextKnock = 0;
+    int32 Talker4(const AHappyMartState& State, int32 Me) const; // whose voice may be used on him now, by slot. -1: nobody's
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Flare; // what shows his face for half a second
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Stray; // a chain nobody is holding
+    void Drag(float Age); // where it is now
     void Haunt(const AHappyMartState& State, const class AMartRaccoon& Me, const FVector& Eye, const FVector& Way, bool bQuiet);
     // The ones that go on for a few seconds: things that move by themselves, and paws where there should be none. One at a time.
     void ShowPrank(class AMartRaccoon& Me, const FVector& Eye, const FRotator& View);
@@ -270,7 +276,7 @@ private:
     void Grope(const class AMartRaccoon& Me, const FVector& From, const FQuat& Facing, const FVector& Left, const FVector& Right, float Shut, bool bOne); // his own two paws, held out by nobody whose eyes are at From
     void Stuff(int32 Who); // PrankDoll dressed as this one of the four
     deubicho::EScare Prank = deubicho::EScare::None;
-    float PrankFrom = 0, PrankEnd = 0, FreedAt = -99; // FreedAt: the last moment he was behind bars
+    float PrankFrom = 0, PrankEnd = 0, FreedAt = -99, ChasedAt = -99; // FreedAt: the last moment he was behind bars
     int32 PrankStep = 0, PrankPane = -1;
     FVector PrankAt = FVector::ZeroVector, PrankWay = FVector::ForwardVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> PrankToy; // the cart, the product, the cap or the lock

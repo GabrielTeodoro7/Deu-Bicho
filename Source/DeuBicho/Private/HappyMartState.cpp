@@ -78,7 +78,7 @@ bool AHappyMartState::BeginShift(const TArray<AMartController*>& Players,int32 S
         Incoming.Add(Id);
     }
     Ids=MoveTemp(Incoming);
-    for (auto* PC:Players) PC->Slot=Slots.Emplace(PC);
+    for (auto* PC:Players) { PC->Slot=Slots.Emplace(PC); PC->Relayed=0; }
     Save=UMartSave::Load(this);
     View.Book=Save->Book;
     View.Night=UMartSave::Count(UMartSave::Open(Save->Book));

@@ -20,6 +20,8 @@ int main() {
         const unsigned way[]={ECue::Shelf|ECue::Moving,ECue::Shelf|ECue::Moving,ECue::Moving,ECue::LowTorch|ECue::Moving,ECue::Fruit|ECue::Moving,ECue::Till|ECue::Screen};
         const int c=t%4000; // the cage comes round every 200 s
         n.at=c>=3000 && c<3700 ? ECue::Caged : c>=3700 && c<3900 ? unsigned(ECue::Freed|ECue::Moving) : way[((t/200*2654435761u+s*97u)>>16)%6];
+        if (c>600 && c<1400) n.at|=ECue::Shaken; // he has just got away from him
+        if (s%3) n.at|=ECue::Voices;
         const auto e=f.Step(n,dt); since+=dt;
         if (e==EScare::None) continue;
         assert(n.calm);
@@ -39,7 +41,7 @@ int main() {
     assert(total/700>4 && total/700<20);
   }
   std::printf("no pior minuto: %d sustos\n",minute); assert(minute<=5); // it was 7 with the first eighteen, on this same walk: a second one may follow the first, a third may not
-  for (int i=1;i<int(EScare::Count);++i) { std::printf("%5d  %s\n",seen[i],ScareTable[i].name); assert(seen[i]>200); }
+  for (int i=1;i<int(EScare::Count);++i) { std::printf("%5d  %s\n",seen[i],ScareTable[i].name); assert(ScareTable[i].rare ? seen[i]>20 && seen[i]<200 : seen[i]>200); } // the rare ones: most nights, none
   FScares a,b; a.Start(5,1); b.Start(5,1); FScareNow n; n.calm=n.dark=n.alone=true;
   for (int t=0;t<20000;++t) assert(a.Step(n,dt)==b.Step(n,dt)); // same seed, same night
   FScares c; c.Start(9,3); FScareNow hunted; for (int t=0;t<20000;++t) assert(c.Step(hunted,dt)==EScare::None);
