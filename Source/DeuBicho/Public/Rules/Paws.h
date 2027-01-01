@@ -40,6 +40,7 @@ struct FPawsIn {
   bool shelf=false;                            // the wall is a shelf
   bool lamp=false;                             // the right fist has the torch
   bool body=false;                             // seen from outside: higher, on his own face, and the torch stays in the paw
+  bool one=false;                              // only the torch's paw in the picture: the left one comes up to do something and goes
   bool rest=true;                              // free to play with his paws
 };
 struct FPawsOut {
@@ -90,6 +91,7 @@ public:
     // One thing at a time, and the first real one ends the games.
     const bool sign=act>=EPaw::Thumb && act<=EPaw::Three,mania=act>EPaw::None && act<=EPaw::Own;
     if ((tied && (in.both || act!=EPaw::Fright)) || ((sign || mania) && (in.reach>=0 || in.air)) || (mania && (in.speed>40 || in.fear>.5f || !in.rest))) { act=EPaw::None; still=0; }
+    if (in.one && act==EPaw::Fright) act=EPaw::None;
     const bool quiet=!tied && in.reach<0 && in.rest && !in.air && !in.run && in.speed<12 && in.fear<.35f;
     if (act==EPaw::None) { still=quiet ? still+dt : 0; if (still>=Patience) Start(Pick(in)); }
 
@@ -196,7 +198,7 @@ private:
     const float walk=std::clamp(in.speed/150,0.f,1.7f)*(in.air ? 0 : 1);
     Ease(hurry,in.run && !in.crouch ? 1.f : 0.f,7,dt); Ease(turning,std::clamp((std::fabs(in.yawRate)-50)/200,0.f,1.f),6,dt);
     Ease(scared,std::clamp((fear-.35f)/.3f,0.f,1.f),6,dt); if (fear>.72f) biting=true; if (fear<.6f) biting=false; Ease(nail,biting && !tied && in.speed<40 ? 1.f : 0.f,5,dt);
-    const bool beside=!tied && in.wall<30 && (in.speed>25 || in.corner<30 || turning>.15f) && scared<.5f; Ease(near4,beside ? 1.f : 0.f,beside ? 7.f : 9.f,dt);
+    const bool beside=!in.one && !tied && in.wall<30 && (in.speed>25 || in.corner<30 || turning>.15f) && scared<.5f; Ease(near4,beside ? 1.f : 0.f,beside ? 7.f : 9.f,dt);
     Ease(wide,std::min(in.wall,60.f),14,dt);
 
     // Who has the torch. The fist goes down with it before the bare paw comes up, and the other way round.
@@ -210,6 +212,7 @@ private:
     FWant w[2]={Idle(0,in),Idle(1,in)}; Beside(w[0],in);
     const float ahead=.55f+.45f*std::clamp(in.room,0.f,1.f);
     if (act!=EPaw::None) Do(w,in);
+    else if (in.one) w[0].at={16,-8,Low};
     for (int s=0;s<2;++s) if (tied && (!s || in.both)) {
       const auto& g=PawGrips[int(in.hold)]; w[s].at={in.at[s][0],in.at[s][1],in.at[s][2]}; w[s].turn={g.turn[0],g.turn[1],g.turn[2]}; w[s].fan=0; Close(w[s],g);
       for (int i=0;i<5;++i) w[s].curl[i]+=.03f*std::sin(clock*(1.3f+.2f*i)+i+s);

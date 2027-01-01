@@ -7,7 +7,7 @@
 namespace deubicho {
 enum class EScare : uint8_t {
   None, Peek, Crossing, TorchDies, Shelf, Locker, ChainPass, Steps, Sniff, Name, Register, Silence, CanDrop, Friend, Glass, Tv, Speaker, Psst, Neck,
-  CartBack, BentWheel, Tug, ThirdPaw, Mirror, Scale, Belt, Gloves, Padlock, Plush, Waiting, Behind, Count
+  CartBack, BentWheel, Tug, ThirdPaw, Mirror, Scale, Belt, Gloves, Padlock, Plush, Waiting, Behind, Face, Count
 };
 // Where he has to be, or what he has to be doing, for it to work. Bits.
 namespace ECue { enum : unsigned { Shelf=1, Moving=2, LowTorch=4, Fruit=8, Till=16, Screen=32, Caged=64, Freed=128 }; }
@@ -16,10 +16,10 @@ enum class EHabit : uint8_t { None, Runner, Hider, Loner };
 struct FScareInfo { const char* name; int weight; bool dark, alone, seen; double nearest; unsigned needs=0; EHabit habit=EHabit::None; bool joke=false; };
 inline constexpr FScareInfo ScareTable[]={
   {"",0,false,false,false,0},
-  {"espia no fim do corredor",3,false,false,true,14},
-  {"atravessa correndo",2,false,false,true,16,0,EHabit::Runner},
-  {"a lanterna falha e ele está ali",2,true,false,true,12},
-  {"olhos entre os produtos",3,true,false,true,9},
+  {"espia no fim do corredor",5,false,false,true,14},
+  {"atravessa correndo",4,false,false,true,16,0,EHabit::Runner},
+  {"a lanterna falha e ele está ali",4,false,false,true,12},
+  {"olhos entre os produtos",4,false,false,true,9},
   {"o armário bate sozinho",3,false,false,false,0,0,EHabit::Hider},
   {"a corrente passa atrás",4,false,false,false,12},
   {"passos no teto",3,false,false,false,0},
@@ -29,7 +29,7 @@ inline constexpr FScareInfo ScareTable[]={
   {"tudo fica mudo",2,false,false,false,8},
   {"uma lata cai no corredor do lado",4,false,false,false,0},
   {"a voz de um amigo que não está ali",3,false,true,false,0,0,EHabit::Loner},
-  {"uma cara no vidro da geladeira",2,true,false,true,10},
+  {"uma cara no vidro da geladeira",3,false,false,true,10},
   {"a TV da vitrine liga sozinha no chiado",3,false,false,false,0},
   {"o alto-falante avisa que tem um guaxinim na loja",2,false,false,false,0,0,EHabit::None,true},
   {"alguém faz psiu de dentro de um armário",3,false,true,false,6,0,EHabit::Hider},
@@ -46,6 +46,7 @@ inline constexpr FScareInfo ScareTable[]={
   {"um guaxinim de pelúcia dentro da jaula",3,false,false,false,6,ECue::Caged,EHabit::None,true},
   {"ele estava esperando do lado de fora",9,false,false,true,14,ECue::Freed},
   {"passos atrás que param com você",3,false,true,false,6,ECue::Moving,EHabit::Runner},
+  {"a lanterna pisca e a cara dele está colada na sua",3,false,false,true,12},
 };
 static_assert(sizeof(ScareTable)/sizeof(ScareTable[0])==int(EScare::Count));
 
@@ -66,7 +67,7 @@ struct FScares {
   std::uint32_t seed=1;
   double wait=0;
   int count=0;
-  void Start(std::uint32_t s,int mode) { *this={}; seed=s ? s : 1; pace=mode==0 ? 1.7 : mode==1 ? 1 : mode==2 ? .8 : .6; wait=(30+Roll(25))*pace; }
+  void Start(std::uint32_t s,int mode) { *this={}; seed=s ? s : 1; pace=mode==0 ? 1.7 : mode==1 ? 1 : mode==2 ? .8 : .6; wait=(18+Roll(14))*pace; }
   // Call every frame. The clock only runs while he is calm, so a chase buys silence afterwards.
   EScare Step(const FScareNow& n,double dt) {
     since+=dt;
@@ -90,7 +91,7 @@ struct FScares {
     joked=ScareTable[i].joke;
     // Longer after the big ones, closer together as dawn comes, and one time in six a second one follows while he still laughs at the first.
     quick=!quick && Roll(6)==0; // a second, never a third
-    wait=quick ? 5+Roll(5) : (ScareTable[i].seen ? 55 : 38)*pace*(1.15-.4*std::clamp(n.hour,0.,1.))+Roll(22);
+    wait=quick ? 5+Roll(5) : (ScareTable[i].seen ? 50 : 34)*pace*(1.15-.4*std::clamp(n.hour,0.,1.))+Roll(22);
     return static_cast<EScare>(i);
   }
 private:

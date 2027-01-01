@@ -1413,7 +1413,8 @@ void AMartRaccoon::Peer(float Dt, float FovBase, bool bCalm, float Fear) {
     In.air = GetCharacterMovement()->IsFalling();
     In.calm = bCalm;
     In.lamp = !bAway && FistMesh->GetStaticMesh();
-    In.rest = Able() && !bNarrow;
+    In.rest = false; // in front of his eyes nothing fidgets
+    In.one = true;
     if (In.hold == EHold::Free && Room > .6f) Beside(In, EyeWas, GetViewRotation().Yaw, Tall4);
     static const deubicho::FPawsOut Limp;
     const deubicho::FPawsOut& Life = A ? A->PawLife.Tick(In) : Limp;
@@ -1887,6 +1888,7 @@ void AMartRaccoon::Shine(float Dt) {
     const bool bNear = GetWorld()->LineTraceSingleByChannel(Wall, Torch->GetComponentLocation(), Torch->GetComponentLocation() + Aim.Vector() * Reach5, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
     float Gap = bNear ? Wall.Distance : Reach5, Least = .0015f, Friend = 2400;
     if (const FVector To = Stage->GuardStands() - Torch->GetComponentLocation(); FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) Gap = FMath::Min(Gap, float(To.Size2D())); // pale skin burns out first
+    if (FVector Ghost; Stage->PhantomSeen(Ghost)) { const FVector To = Ghost - Torch->GetComponentLocation(); if (FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .8f) { Gap = FMath::Min(Gap, FMath::Max(60.f, float(To.Size2D()) - 60)); Iris = FMath::Min(Iris, FMath::Square(Gap / 520)); } }
     for (TActorIterator<AMartRaccoon> It(GetWorld()); It; ++It) if (const FVector To = It->GetActorLocation() - Torch->GetComponentLocation(); *It != this && !It->IsHidden() && FVector::DotProduct(To.GetSafeNormal2D(), Aim.Vector().GetSafeNormal2D()) > .93f) {
         FHitResult Between;
         const bool bHid = GetWorld()->LineTraceSingleByChannel(Between, Torch->GetComponentLocation(), It->GetActorLocation(), ECC_Visibility, FCollisionQueryParams(NAME_None, false, this)) && Between.GetActor() != *It;

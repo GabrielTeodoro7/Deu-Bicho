@@ -523,6 +523,7 @@ void AMartStage::BeginPlay() {
     if (Dangler) Hang = Monster(Dangler, 1.3f);
     HireBeasts();
     for (int32 i = 0; i < 2 && Cloud && Shine; ++i) { Slit[i] = Prop(Cloud); Slit[i]->SetMaterial(0, Shine); Slit[i]->SetWorldScale3D(FVector(.02f, .06f, .034f)); Slit[i]->SetCastShadow(false); Slit[i]->SetVisibility(false); }
+    for (auto& P : Pupil) if (Cloud && Shine) { P = Prop(Cloud); P->SetMaterial(0, Shine); P->SetCastShadow(false); P->SetVisibility(false); }
     const auto Bulb = [&](const FVector& Where, FLinearColor Colour, float Reach) {
         auto* L = NewObject<UPointLightComponent>(this);
         L->SetMobility(EComponentMobility::Movable);
@@ -1337,6 +1338,62 @@ void AMartStage::Along(const TCHAR* Name, int32 Variants, const FVector& From, c
     }
 }
 
+bool AMartStage::PhantomSeen(FVector& Where) const {
+    if (!Phantom || !Phantom->IsVisible()) return false;
+    Where = Phantom->GetComponentLocation();
+    return true;
+}
+
+// Between one fright and the next the store is never empty: shoes that walk in the next aisle and stop, and eyes that were there.
+void AMartStage::Haunt(const AHappyMartState& State, const AMartRaccoon& Me, const FVector& Eye, const FVector& Way, bool bQuiet) {
+    const float T = GetWorld()->GetTimeSeconds();
+    const FVector Here = Me.GetActorLocation(), Side(-Way.Y, Way.X, 0);
+    for (int32 i = 0; i < Watchers; ++i) {
+        auto& S = Stare[i];
+        const FVector To = S.At - Eye, Flat(-To.GetSafeNormal().Y, To.GetSafeNormal().X, 0);
+        const float Gap = float(To.Size()), Facing = float(To.GetSafeNormal() | Me.GetControlRotation().Vector());
+        if (T < S.End - .12f && (Gap < 330 || Facing > (Me.bLamp ? .965f : .985f))) { S.Seen += GetWorld()->GetDeltaSeconds(); if (S.Seen > .22f) S.End = FMath::Min(S.End, T + .1f); } // caught: gone
+        const float Age = T - S.From, Blink = FMath::Frac(Age * .37f + i * .4f) > .955f || Age < .05f ? .08f : 1.f, Shut = FMath::Clamp((S.End - T) / .1f, 0.f, 1.f);
+        for (int32 k = 0; k < 2; ++k) if (auto* P = Pupil[i * 2 + k].Get()) {
+            const bool bOn = T < S.End;
+            if (P->IsVisible() != bOn) P->SetVisibility(bOn);
+            if (!bOn) continue;
+            const float Big = FMath::Clamp(Gap / 900, .8f, 1.8f);
+            P->SetWorldLocationAndRotation(S.At + Flat * (k ? S.Wide : -S.Wide), (-To).Rotation());
+            P->SetWorldScale3D(FVector(.012f, .045f, .038f * Blink * Shut + .001f) * Big);
+        }
+    }
+    if (!bQuiet) { NextStare = FMath::Max(NextStare, T + 5); NextStroll = FMath::Max(NextStroll, T + 6); return; }
+    if (T > NextStare) {
+        NextStare = T + FMath::FRandRange(7, 16);
+        for (int32 i = 0; i < Watchers; ++i) if (T > Stare[i].End) {
+            for (int32 Try = 0; Try < 24; ++Try) { // beside what he is looking at, never on it, with nothing in between
+                const float Turn = FMath::FRandRange(17, 38) * (FMath::RandBool() ? 1 : -1), Far = FMath::FRandRange(520, 1700);
+                const FVector Spot4 = FVector(Here.X, Here.Y, 0) + Way.RotateAngleAxis(Turn, FVector::UpVector) * Far;
+                const int32 c = CellOf(FVector(Spot4.X, Spot4.Y, Me.Feet().Z));
+                if (c < 0 || Dock::Outside(c)) continue;
+                const FVector Mark(Spot4.X, Spot4.Y, Ground(Here) + FMath::FRandRange(55, 215));
+                FHitResult Hit;
+                if (GetWorld()->LineTraceSingleByObjectType(Hit, Eye, Mark, FCollisionObjectQueryParams(ECC_WorldStatic))) continue;
+                Stare[i] = {Mark, T, T + FMath::FRandRange(5, 10), 0, FMath::FRandRange(6, 10)};
+                break;
+            }
+            break;
+        }
+    }
+    if (T > NextStroll) { // never where he can see that there is nobody
+        NextStroll = T + FMath::FRandRange(9, 20);
+        const float Left = FMath::RandBool() ? 1 : -1, Aside = FMath::FRandRange(420, 900), Floor4 = Ground(Here);
+        const FVector Lane = FVector(Here.X, Here.Y, Floor4) + Side * Left * Aside;
+        switch (FMath::RandRange(0, 3)) {
+        case 0: Along(TEXT("PassoPiso"), 4, Lane - Way * 700, Lane + Way * 300, 9, .56f, .75f); break;                                     // along with him, one aisle over
+        case 1: Along(TEXT("PassoPiso"), 4, FVector(Here.X, Here.Y, Floor4) - Way * 1100, FVector(Here.X, Here.Y, Floor4) - Way * 330, 7, .62f, .8f); break; // from behind, and it stops
+        case 2: Along(TEXT("PassoPiso"), 4, Lane + Way * 500, Lane - Way * 900, 13, .21f, .7f); break;                                      // it runs
+        default: Along(TEXT("PassoPiso"), 4, Lane + FVector(0, 0, 380), Lane + FVector(0, 0, 380) - Side * Left * 2 * Aside, 8, .6f, .9f); break; // upstairs
+        }
+    }
+}
+
 void AMartStage::Fright(const AHappyMartState& State, float Dt) {
     const auto& V = State.View;
     const float T = GetWorld()->GetTimeSeconds();
@@ -1362,11 +1419,13 @@ void AMartStage::Fright(const AHappyMartState& State, float Dt) {
         if (Acting > 3 && T > PhantomEnd) Omen(3, There, 0); // the lamps dip, and the place is empty
         if (Acting == 2) Phantom->AddWorldOffset(PhantomGo * Dt);
         if (Acting == 3) Phantom->SetVisibility(Age > 1.25f && Age < 1.6f);
+        if (Acting == 6) Phantom->SetVisibility(Age > .85f && Age < 1.34f);
         const bool bStared = Acting == 1 && Age > .5f && PC && FVector::DotProduct(PC->GetControlRotation().Vector().GetSafeNormal2D(), (Phantom->GetComponentLocation() - Eye).GetSafeNormal2D()) > .985f;
         if (bStared) PhantomEnd = FMath::Min(PhantomEnd, T + .7f); // the glass lets him stay a little // looked at, he is not there any more
         if (T > PhantomEnd || V.Alert == int32(EFiscalState::Chase)) { Phantom->SetVisibility(false); Acting = 0; }
     }
     for (int32 i = 0; i < 2; ++i) if (Slit[i]) Slit[i]->SetVisibility(T < SlitEnd && !(SlitEnd - T > .9f && SlitEnd - T < 1.02f)); // it blinks, once
+    if (Me && V.Crew.IsValidIndex(PC->GetSlot())) Haunt(State, *Me, Eye, PC->GetControlRotation().Vector().GetSafeNormal2D(), !V.Outcome && V.Alert == 0 && !Acting && Prank == deubicho::EScare::None && V.Crew[PC->GetSlot()].Status < 2 && PC->GetViewTarget() == Me); // from the first minute
     if (!Me || V.Outcome || !V.Crew.IsValidIndex(PC->GetSlot()) || ShiftAge < AHappyMartState::Opener) return;
     if (Unnerved != V.Night) { Unnerved = V.Night; Nerves.Start(uint32(V.Night * 7919 + PC->GetSlot() * 131 + FMath::Rand()), V.Hardness); }
     const auto& Mine = V.Crew[PC->GetSlot()];
@@ -1485,6 +1544,20 @@ bool AMartStage::Frighten(deubicho::EScare What, const AHappyMartState& State) {
         Hear2D(TEXT("LanternaMorre"), 0, .9f);
         Enter(3, At(c), (Eye - At(c)).Rotation().Yaw, TEXT("F_Imovel"), 1.9f);
         Shock = 1;
+        break;
+    }
+    case EScare::Face: { // black, and when the torch comes back he is on all fours with his nose on the lens
+        if (!Me->bLamp || !Clear(Here + Way * 260) || !Clear(Here + Way * 260 + Side * 45) || !Clear(Here + Way * 260 - Side * 45)) return false;
+        BlindFrom = T;
+        BlindEnd = T + .9;
+        Hear2D(TEXT("LanternaMorre"), 0, .9f);
+        Enter(6, Here + Way * 185, (-Way).Rotation().Yaw, TEXT("F_Quadrupede"), 1.4f);
+        Phantom->SetVisibility(false);
+        FTimerHandle Later;
+        GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this] {
+            Hear2D(TEXT("FiscalAgarra"), 0, 1); Hear2D(TEXT("Baque"), 0, .8f);
+            if (const auto* Mine4 = GetWorld()->GetFirstPlayerController()) if (auto* Him = Mine4->GetPawn<AMartRaccoon>()) Him->Startle(1);
+        }), .87f, false);
         break;
     }
     case EScare::Shelf: {
@@ -2845,6 +2918,11 @@ void AMartController::Isca() {
 void AMartController::Ir(int32 X, int32 Y) {
 #if !UE_BUILD_SHIPPING
     if (HasAuthority() && GetPawn()) GetPawn()->TeleportTo(AMartStage::At(Dock::Index(X, Y)) + FVector(0, 0, 50), GetPawn()->GetActorRotation(), false, true);
+#endif
+}
+void AMartController::Manequim() {
+#if !UE_BUILD_SHIPPING
+    if (auto* State = GetWorld()->GetGameState<AHappyMartState>(); State && HasAuthority()) State->Bring(GetSlot());
 #endif
 }
 void AMartController::Paz() {

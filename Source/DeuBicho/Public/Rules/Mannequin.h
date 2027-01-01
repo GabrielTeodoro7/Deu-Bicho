@@ -9,7 +9,7 @@ namespace deubicho {
 struct Mannequin : Walker {
   // Ticks of 50 ms: .3 s before it dares after a glance, 2.5 s breathing down a neck, .4 s until both hands land,
   // .8 s to finish the blow, 25 s out of the store.
-  static constexpr int Settle=6,Looming=50,Windup=8,Follow=16,Absence=500,Poses=6,Scent=9;
+  static constexpr int Bored=500,Settle=6,Looming=50,Windup=8,Follow=16,Absence=500,Poses=6,Scent=9;
   static constexpr double Pace=260,Near=150,Lost=210,Swing=220,Distance=800;
   static constexpr int Dock7=Dock::Drop;
   // Grocery shelf ends and the toy aisle.
@@ -17,6 +17,8 @@ struct Mannequin : Walker {
   EMannequinAct act=EMannequinAct::Away;
   int pose=0,timer=0,mark=-1,detour=0;
   bool fed=false;
+  bool roams=false; // the real game: it is in the store every night, and comes back on whichever floor somebody is
+  int bored=0;
   unsigned dice=1;
 
   bool Here() const { return act!=EMannequinAct::Away && act!=EMannequinAct::Gone; }
@@ -29,7 +31,7 @@ struct Mannequin : Walker {
       else Return(floor,crew,count);
       return false;
     }
-    if (watched) { Freeze(); return false; }
+    if (watched) { bored=0; Freeze(); return false; }
     if (timer>0) --timer;
     Dock::FFloor mine=floor;
     mine.bTables=true;
@@ -53,7 +55,8 @@ struct Mannequin : Walker {
       return false;
     }
     mark=Quarry(mine,crew,prey,count);
-    if (mark<0) { if (act==EMannequinAct::Stalk) Freeze(); return false; }
+    if (mark<0) { if (act==EMannequinAct::Stalk) Freeze(); if (roams && ++bored>Bored) { bored=0; Begin(EMannequinAct::Gone,Scent*20); } return false; } // nobody near: it goes and stands somewhere else
+    bored=0;
     act=EMannequinAct::Stalk;
     if (Beside(mine,crew,prey,count,Near)) { Begin(EMannequinAct::Loom,Looming); return false; }
     const int goal=CellAt(crew[mark]);
@@ -85,6 +88,19 @@ private:
     Begin(EMannequinAct::Pose,Settle);
   }
   void Return(const Dock::FFloor& floor,const Point* crew,int count) {
+    if (roams && count>0) { // against a shelf or a wall some fifteen metres from one of them, where nobody is looking
+      const int near4=CellAt(crew[Roll()%count]);
+      if (near4<0) return;
+      for (int t=0;t<12;++t) {
+        const int cell=int(Roll()*65536u+Roll())%Dock::Count;
+        if (cell<1 || Dock::Floor(cell)!=Dock::Floor(near4) || Dock::Outside(cell) || Dock::FFloor().Tile(cell)=='H' || !floor.Open(cell) || Dock::FFloor().Tile(cell-1)!='#') continue;
+        if (Dock::Manhattan(cell,near4)>12) continue;
+        bool hidden=true;
+        for (int i=0;i<count;++i) hidden&=Gap(crew[i],Centre(cell))>=Distance && !floor.Clear(CellAt(crew[i]),cell);
+        if (hidden) { Stand(cell); return; }
+      }
+      return;
+    }
     const int cell=Spots[Roll()%6];
     for (int i=0;i<count;++i) if (Gap(crew[i],Centre(cell))<Distance || floor.Clear(CellAt(crew[i]),cell)) return;
     Stand(cell);

@@ -207,6 +207,10 @@ public:
   double Wriggle() const { return double(wriggle)/Fight; }
   const Butcher& Blind() const { return butcher; }
   const Mannequin& Doll() const { return doll; }
+  void Bring(int m) { // testing: the Mannequin, some ten metres from him by the way it walks
+    const auto& way=floor.Route(game.Crew[m].cell);
+    for (int c=1;c<Dock::Count;++c) if (way.Valid(c) && way.Distance[c]==5 && floor.Open(c) && !Dock::Outside(c) && floor.Tile(c)!='H') { doll={}; doll.dice=rng; doll.roams=true; doll.guard=c; doll.body=Walker::Centre(c); doll.Begin(EMannequinAct::Pose,Mannequin::Settle); if (Next()%3==0) return; }
+  }
   const Promoter& Promo() const { return promo; }
   int Habit(int c) const { return c>=0 && c<Dock::Count ? habit[c] : 0; }
   void Doze() { Calm=1<<29; } // testing: he sleeps all night
@@ -651,6 +655,10 @@ private:
       const int gone=Absent();
       if (gone&1) butcher.Arrive(); else if (gone&8) { doll.Arrive(rng); doll.Begin(EMannequinAct::Gone,0); } else if (gone&2) promo.Arrive(rng); else if (gone&4) dangler.Arrive(rng);
       if (gone) { entered|=1<<Beasts; Say(GuestHour,GuestEntry+7); }
+    }
+    if (loose) { // the real game: the Mannequin is in every night from the end of the opener on, and whatever sends it home, it is back
+      if (doll.act==EMannequinAct::Away) { if (!doll.roams) Say(Hour(),GuestLine[3]); doll.Arrive(rng); doll.Begin(EMannequinAct::Gone,0); }
+      doll.roams=true;
     }
     if (lineup) for (int k=0;k<4;++k) if (const double hour=Lineup[int(mode)].guest[k],stay=Lineup[int(mode)].shift; hour>0 && stay>0 && ticks>=At(hour+stay) && !(left>>(Beasts+1+k)&1)) {
       using BA=EButcherAct; using PA=EPromoterAct; using DA=EDanglerAct; using MA=EMannequinAct;

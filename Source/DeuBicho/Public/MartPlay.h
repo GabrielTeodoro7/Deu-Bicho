@@ -185,6 +185,7 @@ private:
     bool Powered(const struct FMartView& V) const;
     void Dress(int32 Hardness);
 public:
+    bool PhantomSeen(FVector& Where) const;
     float Supplied() const { return Current; } // 1 the store is on, 0 it is not
     bool Soft() const; // the player asked for few flashes
     float EndAge = 0; // since the night was over
@@ -256,6 +257,13 @@ private:
     FVector PhantomGo = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Slit[2]; // eyes between the products
     float SlitEnd = 0;
+    // Somebody is always looking: pairs of eyes in the black, at the edge of the picture. Looked at, or lit, they shut. On each machine its own.
+    static constexpr int32 Watchers = 3;
+    struct FStare { FVector At = FVector::ZeroVector; float From = 0, End = 0, Seen = 0, Wide = 9; };
+    FStare Stare[Watchers];
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Pupil[Watchers * 2];
+    float NextStare = 0, NextStroll = 0;
+    void Haunt(const AHappyMartState& State, const class AMartRaccoon& Me, const FVector& Eye, const FVector& Way, bool bQuiet);
     // The ones that go on for a few seconds: things that move by themselves, and paws where there should be none. One at a time.
     void ShowPrank(class AMartRaccoon& Me, const FVector& Eye, const FRotator& View);
     void EndPrank();
