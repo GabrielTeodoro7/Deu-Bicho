@@ -8,6 +8,18 @@ Atualizado em 31/12/2026. Etapa: protótipo funcional a caminho da vertical slic
 
 "Visto" vem do registro de cada commit e das fotos do jogo.
 
+## 01/01/2027, noite: luz reconstruida (referencia pedida: R.E.P.O.)
+
+Compilado e visto na engine (um computador, piloto jogando):
+- `MPC_Loja.Energia`: lampadas, geladeiras, placas, nevoa e o brilho proprio de piso e pecas apagam juntos quando a forca cai (`AMartStage::Supply`). `deu.Energia` e `deu.Lanterna` forcam os estados para comparar.
+- 27 lampadas de emergencia a bateria (26 sobre extintores, 1 na jaula), so acendem sem energia.
+- Brilho proprio do predio de 4,0 para 0,8 e das pecas de 2,6 para 0,6: fora da poca de luz e preto, mesmo com energia.
+- Lanterna alcanca mais longe e fecha de perto. Patas: pulso sem rachadura, manga inteirica. Asfalto sem quadradinhos.
+
+Testado fora da engine: Vigia com facho mais largo, bot congela no maximo 6 s.
+Falhando, sem mexer no limite: Buddy (trio demora 627 s, limite 582 s) e Cage (jogador parado fica 34,8 s preso, limite 26 s).
+Nao visto: a lampada da jaula, rede entre dois computadores.
+
 ## Lanterna em primeira pessoa e abertura sem monstro (31/12/2026)
 Visto no editor da 5.9, sozinho, com filme:
 - `5de9e53` compila; `mapa.py` precisa de `Modelos/Oco.glb` e `OcoFiguras_*.png` (`python3 Art/guaxinim/oco.py Oco.glb`), que faltavam no PC.

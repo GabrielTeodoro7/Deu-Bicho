@@ -15,15 +15,15 @@ def ler(raiz):
 # ================================================================ TOM: tudo o que clareia ou escurece a loja esta aqui. Mudou um numero, rode py mapa.py: os materiais trocam de nome sozinhos
 # A exposicao, a vinheta e a lanterna sao do jogo (C++). Escureca de um lado so.
 TOM = dict(gasto=6, subsolo=2.4, 
-    breu=.085,                                         # sem energia, quanto sobra do luar proprio dos materiais: silhueta a um passo, nada no fundo do corredor
-    luar=3.4,                                           # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
-    luar_predio=4.3,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
-    luar_patio=1.5, placas=2.3,                        # asfalto; brilho das placas
-    poca=(15000, 1700, 50), quente=(1., .70, .40),      # lampada comum: forca, alcance em cm, meio angulo do cone; cor
+    breu=.40,                                          # sem energia, quanto sobra do luar proprio dos materiais: silhueta a um passo, nada no fundo do corredor
+    luar=.60,                                           # quanto da propria cor as PECAS mostram no escuro total (era 1.6; branco da camera perto de 10)
+    luar_predio=.80,                                  # o mesmo para piso, parede e teto: um pouco mais claro que as pecas, para porta, escada e monstro recortarem (era 2.1)
+    luar_patio=1.5, placas=1.1,                        # asfalto; brilho das placas
+    poca=(9000, 1300, 38), quente=(1., .70, .40),      # lampada comum: forca, alcance em cm, meio angulo do cone; cor
     falha=(4200, 1050, 46),                            # a que falha, uma por setor: continua acesa sem energia
     cinza=.78,                                         # 0 = luz do setor na cor pura, 1 = branca. Era 0: o piso ficava verde-neon
-    nevoa=(.70, (.018, .025, .033)),                   # densidade de cada bolha de 22 m e a cor que ela mesma emite: o fundo fica mais claro que o vulto
-    poste=(11000, 1900, 58), lua=32000, marquise=1500, fachada=1700, recorte=1500)
+    nevoa=(.70, (.006, .009, .013)),                   # densidade de cada bolha de 22 m e a cor que ela mesma emite: o fundo fica mais claro que o vulto
+    poste=(11000, 1900, 58), lua=32000, marquise=1500, fachada=900, recorte=900)
 # marco = o que se reconhece de longe e nao apaga com a energia: forca, alcance em cm, altura
 MARCOS = {'Planeta Ervilha': (1100, 800, 1.8), 'Padaria': (3600, 1150, 2.4), 'Hortifrúti': (1500, 900, 3.4), 'Câmara fria': (3400, 1350, 4.6), 'Fliperama': (3000, 1200, 3.6), 'Sala do Fiscal': (2800, 1300, 4.0), 'Segurança': (1300, 850, 2.2), 'Gerador': (2400, 1100, 2.8), 'Caixa 07': (4200, 1500, 4.4), 'Bebidas': (3400, 1350, 2.2), 'Mirante': (1100, 900, 2.6)}
 # ================================================================
@@ -241,7 +241,7 @@ class Plano:
         for n, f, x1, y1, x2, y2, c in s.d['S']:
             if n == 'Estacionamento': continue
             cor = [((c >> k & 255)/255)**2.2 for k in (16, 8, 0)]; cor = pura.get(n) or tuple(round(T['cinza']+(1-T['cinza'])*v/max(cor), 3) for v in cor); w, d = (x2-x1)*C, (y2-y1)*C; z = ALT[f]; no = lambda k: (x1*C+w*k, (y1+y2)*C/2) if w >= d else ((x1+x2)*C/2, y1*C+d*k); nome = n.replace(' ', '')
-            if n in MARCOS: m = MARCOS[n]; x, y = no(.5); s.luzes.append((nome+'0', x, y+(3.6 if n == 'Planeta Ervilha' else 0), z+m[2], cor, m[0], m[1], n in ('Planeta Ervilha', 'Padaria', 'Sala do Fiscal', 'Câmara fria'), False)); pontos = {'Caixa 07': (.14, .86), 'Planeta Ervilha': (), 'Mirante': ()}.get(n, (.86,) if w*d > 430 else ())
+            if n in MARCOS: m = MARCOS[n]; x, y = no(.5); s.luzes.append((nome+'0', x, y+(3.6 if n == 'Planeta Ervilha' else 0), z+m[2], cor, m[0]*.5, m[1]*.85, n in ('Planeta Ervilha', 'Padaria', 'Sala do Fiscal', 'Câmara fria'), False)); pontos = {'Caixa 07': (.14, .86), 'Planeta Ervilha': (), 'Mirante': ()}.get(n, (.86,) if w*d > 430 else ())
             else: pontos = {'Corredor de serviço': (.12, .5, .88)}.get(n, (.2, .8) if w*d > 480 else (.5,))
             for k, q in enumerate(pontos):
                 ruim = k == len(pontos)-1 and n != 'Planeta Ervilha'; m = T['falha' if ruim else 'poca']; x, y = no(q); h = 5.2 if f == 0 else 3.5; s.cones[nome+str(k+1)] = (m[2]+(0 if f == 0 else 14), ruim); s.luzes.append((nome+str(k+1), x, y, z+h, T['quente'] if ruim or f == 0 else (.80, .92, .86), m[0]*(1 if f == 0 else 1.35), m[1], False, not ruim)); s.peca('Luminaria', x, y, z+h+.1)
@@ -287,7 +287,7 @@ def montar_mercado(importar, material):
     import unreal, random
     E = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); ML = unreal.MaterialEditingLibrary; P = unreal.MaterialProperty; V = unreal.Vector; A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); RAIZ = unreal.SystemLibrary.get_project_directory(); mundo = lambda x, y, z: V(20000+x*100, y*100, z*100); giro = lambda g, p=0: unreal.Rotator(roll=0, pitch=p, yaw=g)
     pl = Plano(RAIZ); unreal.log('MERCADO grade confere %s' % pl.confere()); A.destroy_actors([a for a in A.get_all_level_actors() if str(a.get_folder_path()).split('/')[0] == 'Mercado'])
-    import zlib; versao = '_%08x' % zlib.crc32((repr(sorted(TOM.items())) + 'energia3').encode()); [E.delete_asset(q) for q in E.list_assets('/Game/Materiais', False) if re.search(r'/M_ME_(Cor|Luz|Rotulo2?|Placa\w*|PlacaLoja|Predio\d?|Asfalto)(_\w+)*\.', q) and versao not in q]      # tons antigos: o disco agradece
+    import zlib; versao = '_%08x' % zlib.crc32((repr(sorted(TOM.items())) + 'energia4').encode()); [E.delete_asset(q) for q in E.list_assets('/Game/Materiais', False) if re.search(r'/M_ME_(Cor|Luz|Rotulo2?|Placa\w*|PlacaLoja|Predio\d?|Asfalto)(_\w+)*\.', q) and versao not in q]      # tons antigos: o disco agradece
     M_ = lambda n: E.load_asset('/Game/Materiais/' + n); velhas = '/Game/Modelos/Mercado/Mercado/Textures'; glb = os.path.join(RAIZ, 'Modelos', 'Mercado.glb'); disco = os.path.join(RAIZ, 'Content', 'Modelos', 'Mercado', 'Mercado', 'StaticMeshes'); feito = max([os.path.getmtime(os.path.join(disco, f)) for f in os.listdir(disco)], default=0) if os.path.isdir(disco) else 0
     if feito < os.path.getmtime(glb) and E.does_directory_exist(velhas): unreal.log('MERCADO texturas velhas apagadas: %s' % E.delete_directory(velhas))      # a importacao troca as malhas e reaproveita a textura que achar
     me = importar('Mercado'); png = max((f for f in os.listdir(os.path.join(RAIZ, 'Modelos')) if f.startswith('MercadoPlacas_') and f.endswith('.png')), key=lambda f: os.path.getmtime(os.path.join(RAIZ, 'Modelos', f)))[:-4]; pm = importar(png, 'png'); loja = importar('Loja'); placa, rot = (next(a for a in l if isinstance(a, unreal.Texture2D) and k in a.get_name()) for l, k in ((pm, png), (loja, 'otulo'))); AMB = 'float3(.55, .74, 1.)*(.75 + .45*saturate(N.z))'
@@ -326,7 +326,7 @@ float3 U = a.z > .6 ? float3(1, 0, 0) : a.x > a.y ? float3(0, 1, 0) : float3(1, 
         p = '/Game/Materiais/M_ME_Luz' + versao
         if E.does_asset_exist(p): return E.load_asset(p)
         m = T.create_asset('M_ME_Luz' + versao, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew()); no = lambda c, y, x=-900: ML.create_material_expression(m, c, x, y); b = no(unreal.MaterialExpressionVertexColor, 0)
-        custom(m, no, 'return B.rgb*.35;', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, B=(b, '')); custom(m, no, 'float k = dot(B.rgb, float3(.3, .6, .1)); return lerp(k.xxx, B.rgb, .72)*lerp(.05, 7., Liga);', 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 300, B=(b, ''), Liga=(energia(m, no, 500), '')); return fecha_(m)
+        custom(m, no, 'return B.rgb*.35;', 'CMOT_FLOAT3', P.MP_BASE_COLOR, 0, B=(b, '')); custom(m, no, 'float k = dot(B.rgb, float3(.3, .6, .1)); return lerp(k.xxx, B.rgb, .72)*lerp(.05, 3.2, Liga);', 'CMOT_FLOAT3', P.MP_EMISSIVE_COLOR, 300, B=(b, ''), Liga=(energia(m, no, 500), '')); return fecha_(m)
     mats = {'cor': ambiente('M_ME_Cor', None, .5), 'rotulo': ambiente('M_ME_Rotulo2', rot, .4, .25), 'placa': ambiente('M_ME_Placa_' + png[-8:], placa, .5, TOM['placas']), 'luz': aceso()}; [(m.set_editor_property('used_with_instanced_static_meshes', True), ML.recompile_material(m), E.save_loaded_asset(m)) for m in mats.values() if not m.get_editor_property('used_with_instanced_static_meshes')]; S = {a.get_name().replace('SM_', ''): a for a in loja if isinstance(a, unreal.StaticMesh)}; troca = {'M_HM_Luz': mats['luz'], 'M_HM_Cor': mats['cor'], 'M_HM_Rotulo': mats['rotulo'], 'M_HM_Placa': ambiente('M_ME_PlacaLoja', next(a for a in loja if isinstance(a, unreal.Texture2D) and 'laca' in a.get_name()), .5, TOM['placas']*.7)}
     for a in me:
         if not isinstance(a, unreal.StaticMesh): continue
