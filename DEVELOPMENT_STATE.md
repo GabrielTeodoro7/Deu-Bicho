@@ -8,6 +8,17 @@ Atualizado em 31/12/2026. Etapa: protótipo funcional a caminho da vertical slic
 
 "Visto" vem do registro de cada commit e das fotos do jogo.
 
+## 01/01/2027, fim da noite: terror psicologico e voz dos jogadores (ESCRITO, ainda nao compilado nem ouvido)
+
+- `Rules/Parrot.h`: guarda ate 3 pedacos (0,5 a 3 s) de cada tipo: conversa, pedido na jaula, grito. Nao entende palavras, usa o momento e o volume. So com o sim do jogador (Y/U no estacionamento, ultima linha das configuracoes), so na memoria, apagado no fim da noite.
+- Coop: o pedaco vai comprimido (24 KB no maximo) pelo servidor para quem esta na partida. Ate 8 por noite. Quem desiste e esquecido em todas as maquinas.
+- Sustos 31 a 39: cara na lanterna, voz de quem joga, socorro cortado, guaxinim falso, falsa fuga, corrente viva, terror da jaula, e dois raros (uma noite em 35).
+- Fiscal bate de leve no armario de quem se escondeu. Dez segundos de silencio antes de cada susto.
+- Manequim em toda noite, olhos no escuro, passos no corredor ao lado, so a mao da lanterna na tela.
+- `Voz 0-2` no console toca o que o monstro aprendeu.
+
+Testado fora da engine: Parrot, Scares, HappyMart. Falta: compilar, ouvir, e a voz entre dois computadores.
+
 ## 01/01/2027, noite: luz reconstruida (referencia pedida: R.E.P.O.)
 
 Compilado e visto na engine (um computador, piloto jogando):
